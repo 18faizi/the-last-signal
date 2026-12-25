@@ -360,7 +360,7 @@ export class FacilityArt {
   private placeStairhead(leaf: AbstractMesh): void {
     const { x, z } = leaf.getAbsolutePosition();
     const zone = this.lights.zone('generator');
-    const steel = this.surfaces.get('treadPlate', zone);
+    const steel = this.surfaces.get('galvanised', zone);
     for (const [name, w, h, d, dx, y, dz] of [
       ['west', 0.06, 1.2, 1.5, -0.58, 0.75, 0.86],
       ['east', 0.06, 1.2, 1.5, 0.58, 0.75, 0.86],
@@ -726,14 +726,23 @@ export class FacilityArt {
     const screen = new StandardMaterial(`${source.name}-tube`, this.scene);
     screen.emissiveTexture = source.diffuseTexture;
     screen.diffuseColor = new Color3(0.01, 0.015, 0.012);
-    screen.specularColor = new Color3(0.35, 0.35, 0.35);
+    screen.specularColor = new Color3(0.004, 0.004, 0.004);
     screen.specularPower = 90;
+    screen.backFaceCulling = false; // the tube is a single open sheet
+    screen.twoSidedLighting = true;
     for (const mesh of art.part('screen')?.getChildMeshes(true) ?? []) {
       mesh.material = screen;
-      const uv = mesh.getVerticesData(VertexBuffer.UVKind);
-      if (uv === null) continue;
-      // glTF counts v downwards, the drawn texture upwards.
-      for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - nth(uv, i);
+      const points = mesh.getVerticesData(VertexBuffer.PositionKind);
+      if (points === null) continue;
+      // Spread the picture over the tube as seen by someone facing it.
+      const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
+      const uv: number[] = [];
+      for (let i = 0; i < points.length; i += 3) {
+        uv.push(
+          (maximum.x - nth(points, i)) / (maximum.x - minimum.x),
+          (nth(points, i + 1) - minimum.y) / (maximum.y - minimum.y),
+        );
+      }
       (mesh as Mesh).makeGeometryUnique();
       mesh.setVerticesData(VertexBuffer.UVKind, uv);
     }

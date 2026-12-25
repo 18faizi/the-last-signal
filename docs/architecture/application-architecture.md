@@ -11,7 +11,7 @@ overlays (loading, fatal error, debug) are plain DOM elements declared in
 main.ts
   └─ createApplicationContext()          (config, stores, error reporter, DOM refs)
   └─ new GameApplication(context).start()
-       ├─ EngineFactory  → AbstractEngine + EngineCapabilities (WebGPU → WebGL)
+       ├─ EngineFactory  → AbstractEngine + EngineCapabilities (WebGL 2, or WebGPU on request)
        ├─ PhysicsService → Havok WASM runtime (loaded once, cached)
        ├─ InputManager   → raw keyboard/pointer/wheel/focus state
        ├─ AudioManager   → Howler buses (no audio played in 0.1)
@@ -51,7 +51,7 @@ transition, so calling `start()` twice or resurrecting a stopped app throws.
 
 ## Engine creation and fallback
 
-`EngineFactory` checks `navigator.gpu` and `WebGPUEngine.IsSupportedAsync`,
+With `?renderer=webgpu`, `EngineFactory` checks `navigator.gpu` and `WebGPUEngine.IsSupportedAsync`,
 attempts the WebGPU engine, and falls back to the WebGL `Engine` if creation
 or initialization fails. The chosen backend plus device metadata is captured
 in `EngineCapabilities` and mirrored into the application store for the

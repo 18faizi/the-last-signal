@@ -72,7 +72,7 @@ function paintGlass(scene: Scene, lit: boolean): StandardMaterial {
   const material = new StandardMaterial(name, scene);
   material.emissiveTexture = texture;
   material.diffuseColor = Color3.Black();
-  material.specularColor = new Color3(0.4, 0.42, 0.45);
+  material.specularColor = new Color3(0.005, 0.005, 0.006);
   material.specularPower = 80;
   return material;
 }

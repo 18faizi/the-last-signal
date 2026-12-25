@@ -82,7 +82,7 @@ stops it, `Escape` closes the panel.
 
 - Node.js >= 20
 - pnpm 10 (`corepack enable` or `npm i -g pnpm`)
-- A browser with WebGL2 (WebGPU used automatically where available)
+- A browser with WebGL2 (WebGPU can be tried with `?renderer=webgpu`)
 
 ## Installation
 
@@ -127,7 +127,7 @@ included `vercel.json`. See `docs/production/deployment.md`.
 - `src/main.ts` — minimal entry point: locate DOM, build context, start app.
 - `src/app/` — `GameApplication` orchestrator, explicit `ApplicationContext`
   (no globals), lifecycle state machine, disposal primitives.
-- `src/core/` — services: engine factory (WebGPU→WebGL fallback), scene
+- `src/core/` — services: engine factory (WebGL 2; WebGPU opt-in), scene
   manager, Havok physics service, input manager, audio buses (Howler), typed
   asset manifest/manager, debug overlay, typed error system.
 - `src/state/` — Zustand vanilla stores for coarse application/settings

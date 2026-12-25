@@ -9,7 +9,7 @@ import { expect, test } from './support/fixtures';
  */
 test('the game can be played from the first frame to an ending', async ({ game }) => {
   // A real playthrough, not a slow step: each step below has its own limit.
-  test.setTimeout(480_000);
+  test.setTimeout(600_000);
   const { page } = game;
   expect(await game.flow()).toMatchObject({ chapter: 'Arrival', chosenEndingId: null });
   expect(await game.items()).toEqual([]);

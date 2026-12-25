@@ -12,7 +12,7 @@ export interface CreatedEngine {
 }
 
 /**
- * Creates the Babylon engine, preferring WebGPU and falling back to WebGL.
+ * Creates the Babylon engine: WebGL 2, or WebGPU when the address asks for it.
  *
  * A failed WebGPU attempt is treated as recoverable: it is logged in
  * development and the factory proceeds to WebGL. Only when no backend can be
@@ -36,7 +36,10 @@ export class EngineFactory {
     let engine: AbstractEngine | null = null;
     let backend: EngineCapabilities['backend'] = 'unknown';
 
-    if (await this.isWebGpuAvailable()) {
+    // The station's look is verified on WebGL 2; WebGPU is opt-in until it has
+    // been checked on real hardware.
+    const wantsWebGpu = new URLSearchParams(window.location.search).get('renderer') === 'webgpu';
+    if (wantsWebGpu && (await this.isWebGpuAvailable())) {
       try {
         const webgpuEngine = new WebGPUEngine(canvas, engineOptions);
         await webgpuEngine.initAsync();
@@ -53,6 +56,7 @@ export class EngineFactory {
       try {
         engine = new Engine(canvas, engineOptions.antialias, {
           adaptToDeviceRatio: engineOptions.adaptToDeviceRatio,
+          powerPreference: 'high-performance',
         });
         backend = 'webgl';
       } catch (error) {

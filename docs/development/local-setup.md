@@ -47,7 +47,6 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/chrome pnpm test:e2e
 
 ## WebGPU vs WebGL locally
 
-The engine tries WebGPU first and logs the chosen backend to the console in
-development. To force the WebGL path for testing, disable WebGPU in your
-browser (e.g. chrome://flags) — the app must behave identically apart from
-the backend line in the debug overlay.
+The game runs on WebGL 2. Add `?renderer=webgpu` to try WebGPU; the chosen
+backend is logged to the console in development. The station's look has not
+yet been checked on WebGPU hardware.
