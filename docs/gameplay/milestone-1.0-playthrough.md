@@ -8,18 +8,24 @@ Milestone 1.0 connects all previous vertical slice systems (Milestones 0.1 throu
 
 ## Chapter Breakdown & Flow
 
-| Chapter Index | Chapter Name                    | Primary Objective                                 | Key Progression Gate                                                                           | Checkpoint                                      |
-| :------------ | :------------------------------ | :------------------------------------------------ | :--------------------------------------------------------------------------------------------- | :---------------------------------------------- |
-| **01**        | **Arrival**                     | Reach perimeter gate & enter facility             | Open perimeter gate, enter security gatehouse, read station log (`doc-security-log`)           | `fg-cp-spawn`, `fg-cp-gate`, `fg-cp-courtyard`  |
-| **02**        | **Power Restoration**           | Restore emergency generator power                 | Navigate service tunnel, prime fuel pump, clear air intake, engage starter crank               | `fg-cp-tunnel-entrance`, `fg-cp-generator-room` |
-| **03**        | **Primary Routing**             | Route main breaker power to substation            | Engage Generator Main Breaker in breaker closet                                                | `fg-cp-distribution-panel`                      |
-| **04**        | **Secondary Routing**           | Power Receiver Room & Control Lobby               | Rebalance distribution bus at 4-breaker panel (Substation, Receiver, Antenna, Bunkhouse)       | `fg-cp-distribution-panel`                      |
-| **05**        | **Signal Interception**         | Boot receiver console & tune frequency            | Access receiver console, sweep band to 1420.405 MHz, tune azimuth to 042.8°                    | `fg-cp-receiver`                                |
-| **06**        | **Signal Decoding**             | Lock carrier signal & demodulate packet           | Engage frequency lock, maintain signal stability > 85%, complete demodulation                  | `fg-cp-receiver`                                |
-| **07**        | **Antenna Realignment**         | Align rooftop dish & route waveguides             | Access rooftop gantry, calibrate azimuth/elevation servos, rotate waveguide switch             | `fg-cp-rooftop`                                 |
-| **08**        | **Source Analysis**             | Perform triangulation & local loopback test       | Return to receiver terminal, run source bearing analysis, discover local loop                  | `fg-cp-receiver`                                |
-| **09**        | **Threat Encounter**            | Survive entity manifestation & reach safety       | Hide in locker or break line-of-sight during heightened suspicion, reach safe zone             | `fg-cp-encounter-start`, `fg-cp-supervisor`     |
-| **10**        | **Final Decision & Resolution** | Access command console & decide transmission fate | Interact with command terminal (`fg-command-terminal`), select ending protocol, confirm choice | `fg-cp-command-terminal`                        |
+| #   | Chapter               | What the player does                                                                        | Ends when                                                   |
+| :-- | :-------------------- | :------------------------------------------------------------------------------------------ | :---------------------------------------------------------- |
+| 1   | Arrival               | Walk the approach road to the station                                                       | The security booth is reached                               |
+| 2   | CompoundEntry         | Take the gate key from the booth, unlock the pedestrian gate, cross to the control building | The lobby is entered                                        |
+| 3   | FacilityInvestigation | Search the control room                                                                     | The generator key is taken (or the generator hall is found) |
+| 4   | PowerRestoration      | Start the generator east of the courtyard, then energize the control room circuit           | The control room has power                                  |
+| 5   | SignalDiscovery       | Tune the receiver and decode the transmission                                               | The transmission is decoded                                 |
+| 6   | SourceAnalysis        | Get to the roof, fix the east waveguide, align and sample three arrays, compare             | The local loop is revealed                                  |
+| 7   | ThreatAftermath       | Return to the control room; hide, or run to the lobby when chased                           | The encounter is survived                                   |
+| 8   | FinalDecision         | Use the command terminal                                                                    | A protocol is confirmed                                     |
+| 9   | Ending                | Watch the ending sequence                                                                   | It finishes or is skipped                                   |
+| 10  | PostCompletion        | Debriefing: restart or keep exploring                                                       | Restart                                                     |
+
+### Getting to the roof
+
+The antenna deck needs the **antenna access card**: supervisor key in the staff quarters storage
+room → supervisor's office → card on the desk. From the control building lobby, the east stairs
+lead to the upper corridor, and the stairs at its west end lead to the roof door.
 
 ---
 
@@ -37,9 +43,9 @@ Milestone 1.0 connects all previous vertical slice systems (Milestones 0.1 throu
 If a player spends time without completing an active step, the hint system gradually escalates guidance without breaking immersion:
 
 1. **Tier 0 (None)**: Normal unassisted gameplay.
-2. **Tier 1 (Subtle)**: Thematic environmental hints pointing toward the problem space (e.g., _"The perimeter gate requires a manual release lever."_).
-3. **Tier 2 (Directional)**: Spatial orientation hints (e.g., _"The generator is located in the basement service tunnel beneath the courtyard."_).
-4. **Tier 3 (Specific)**: Actionable operational guidance (e.g., _"Prime the fuel valve to 100% before activating the starter ignition."_).
+2. **Tier 1 (Subtle)**: Thematic environmental hints pointing toward the problem space (e.g., _"The compound gate is secured with a physical padlock."_).
+3. **Tier 2 (Directional)**: Spatial orientation hints (e.g., _"The generator building is on the east side of the courtyard."_).
+4. **Tier 3 (Specific)**: Actionable operational guidance (e.g., _"Open the fuel valve, connect the battery, release the emergency stop…"_).
 
 - Any progress resets the hint tier and timer to preserve player agency.
 
@@ -47,20 +53,20 @@ If a player spends time without completing an active step, the hint system gradu
 
 ## Decision Terminal & Ending Protocols
 
-Located in the Control Room overlooking the facility courtyard (`(-2, 1.1, 23.5)`), the Central Command Terminal presents three mutually exclusive protocols:
+Located in the Control Room overlooking the facility courtyard (`(-2, 1.1, 23.5)`), the Central Command Terminal presents three mutually exclusive protocols. It stays locked until the encounter has been survived:
 
 1. **Protocol Omega — SILENCE** (`SILENCE`)
-   - _Requirement_: Always accessible.
+   - _Requirement_: The encounter survived and the terminal reached.
    - _Action_: Emergency carrier disconnect and memory buffer wipe.
    - _Outcome_: The loop is severed, the entity dissipates, and Station Echo goes silent forever.
 
 2. **Protocol Sigma — RESPONSE** (`RESPONSE`)
-   - _Requirement_: Demodulated anomalous transmission (`FirstTransmissionDecoded`) + aligned rooftop antenna (`AntennaAligned`).
+   - _Requirement_: Demodulated anomalous transmission (`FirstTransmissionDecoded`) + aligned rooftop antenna (`AntennaAligned`) + source analysed + rooftop circuit energized.
    - _Action_: Reverse-phase telemetry burst transmitted into the dark.
    - _Outcome_: An acknowledgment pulse is fired outward; an unknown receiver acknowledges station coordinates.
 
 3. **Protocol Delta — ARCHIVE** (`ARCHIVE`)
-   - _Requirement_: Local loop source confirmed (`LocalLoopResultRevealed`) + historical anomaly file inspected (`ArchiveEvidenceDiscovered`).
+   - _Requirement_: Local loop source confirmed (`LocalLoopResultRevealed`) + archive located + historical anomaly file read (`ArchiveEvidenceDiscovered`).
    - _Action_: High-density magnetic tape extraction of raw carrier signal before physical disconnect.
    - _Outcome_: The evidence is safely extracted onto physical media for future investigation.
 
@@ -72,4 +78,4 @@ Following the cinematic conclusion:
 
 - **Audit Debriefing**: Summarizes playtime, narrative facts unlocked, readable documents discovered, and checkpoints reached.
 - **Restart Mission**: Cleanly resets all state, systems, inventory, and doors to Chapter 1 Arrival at the spawn point.
-- **Continue Exploring**: Re-enables player traversal in the solved facility with objectives cleared for unrestricted lore investigation.
+- **Continue Exploring**: Re-enables player traversal in the solved facility with objectives cleared for unrestricted lore investigation. The chosen ending stays recorded; another needs a restart.

@@ -440,29 +440,36 @@ session — same documented precedent as M0.7's dev-reset ×3.
 
 ## Milestone 0.9: threat foundation browser tests
 
-`tests/e2e/threat.spec.ts` follows the same shared-session/bridge
-discipline as `antenna.spec.ts`, with one stricter rule stated in its
-header: the bridge NEVER sets threat state, suspicion, detection, event
-completion or encounter completion. It performs setup shortcuts
-(generator/circuits/decode/antenna alignment — real domain actions),
-movement/positioning assists (`teleportTo`/`teleportToPosition`) and
-read-only snapshots; every threat outcome flows through the real
-perception model. Detection is provoked with REAL key presses (footstep
-stimuli + the real vision/LOS integration) via a retrying helper that
-repositions the player inside the threat's forward cone — the threat
-keeps moving, so a single fixed placement is not reliable under degraded
-SwiftShader frame pacing.
+The bridge NEVER sets threat state, suspicion, detection, event completion or encounter
+completion. Tests position the player and press real keys; every threat outcome flows through the
+real perception model. Detection uses a retrying helper that places the player in the threat's
+forward cone, because the threat keeps moving. The suite was restructured in Milestone 1.0; see
+below.
 
-The shared serial session covers spec sections 46-48 in one expensive
-bring-up: the full real progression (generator → circuits → decode →
-antenna reveal), Events A→B→C, real sound-driven investigation, fully
-hidden avoidance with exact transform restore, the one detection/pursuit,
-capture → `ENCOUNTER RESET` → checkpoint retry with all major progression
-verified preserved, the safe-zone resolution, completion one-shot + no
-replay + no double-fired events, hide/exit repetition (6 cycles — scaled
-down from a nominal 10; the whole session already pays the full
-progression cost once, same documented reduction precedent as M0.7/M0.8)
-and repeated dev-reset stability. Cheap standalone tests cover the
-dormant zero-cost guarantee, director inertness pre-reveal, hiding-prompt
-gating, F1 toggling, hidden-by-default UI, and dev-reset stability on an
-untouched scene.
+## Milestone 1.0: full playthrough, endings and recovery
+
+Shared support lives in `tests/e2e/support/`:
+
+- `game.ts`: the `Game` driver. It aims and moves the player and reads snapshots. Activation goes
+  through the real `InteractionSystem`, so locks and prerequisites refuse as they would for a
+  player. It never sets inventory, power, signal, antenna, threat, objective or ending state.
+- `fixtures.ts`: `game` (freshly booted), `revealed` (just after the source reveal) and `survived`
+  (just after the encounter). Every test fails on console, page or soft-lock errors.
+
+**Saves instead of shared sessions.** Tests that need late-game state restore a save that was made
+earlier in the same run by playing to that point. It is restored through the game's own validated
+path and cached in the output directory, which Playwright clears at the start of each run.
+Whichever test needs a save first makes it, so any test can run alone and one failure cannot stop
+others from running. `recovery.spec.ts` tests that restore path itself.
+
+| Suite                 | Covers                                                                                      |
+| :-------------------- | :------------------------------------------------------------------------------------------ |
+| `playthrough.spec.ts` | One complete game from the first frame to an ending, on foot, with no saved state           |
+| `endings.spec.ts`     | Silence, Response and Archive to completion; locks, cancel, failed commit, no second ending |
+| `recovery.spec.ts`    | Invalid saves, saves in several chapters, checkpoints, restart twice                        |
+| `threat.spec.ts`      | Eleven independent encounter tests (previously one 900 s serial session)                    |
+| `tests/production`    | The built bundle: starts a game, contains no test bridge (`pnpm test:e2e:production`)       |
+
+Waits follow game progress rather than wall-clock time where the game sets the pace (antenna
+motors, for example), because software rendering runs slower than real time. Set `TLS_E2E_PORT` to
+run the suites beside another dev server.

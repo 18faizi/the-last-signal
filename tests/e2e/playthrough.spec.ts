@@ -91,7 +91,9 @@ test('the game can be played from the first frame to an ending', async ({ game }
     await game.walkTo(12, -5);
     await game.walkTo(0.4, 10);
     await game.walkTo(0.4, 14);
-    await game.walkTo(0, 18);
+    await game.walkTo(-1, 18);
+    await game.walkTo(-1.4, 20.2);
+    await game.walkTo(-8.2, 20.2);
     await game.walkTo(-8.4, 18);
     await game.setCircuit('Control Room', true);
     await expect.poll(async () => (await game.flow()).chapter).toBe('SignalDiscovery');
@@ -103,8 +105,9 @@ test('the game can be played from the first frame to an ending', async ({ game }
   });
 
   await test.step('climb to the roof and find the source', async () => {
-    await game.walkTo(-8, 19.5);
-    await game.walkTo(0, 18);
+    await game.walkTo(-8.2, 20.2);
+    await game.walkTo(-1.4, 20.2);
+    await game.walkTo(0, 17.6);
     await game.walkTo(0.4, 14.6);
     await game.walkTo(2.4, 13.2);
     await game.climbTo(9, 13.2, 3.1);

@@ -24,7 +24,7 @@
     "test:e2e:systems": "playwright test --project=power --project=signal --project=antenna",
     "test:e2e:threat": "playwright test --project=threat",
     "test:e2e:full": "playwright test --project=full-playthrough --project=endings --project=recovery",
-    "test:e2e:production": "playwright test --project=production-smoke",
+    "test:e2e:production": "playwright test --project=production-smoke && playwright test -c playwright.production.config.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
