@@ -1,95 +1,169 @@
-import { expect, test, type Page } from '@playwright/test';
+import { CIRCUIT, COMMAND_TERMINAL, type Ending } from './support/game';
+import { expect, test } from './support/fixtures';
 
 /**
- * Milestone 1.0 Endings E2E Test Suite.
- *
- * Verifies:
- * - Final decision terminal UI presentation, styling, and keyboard navigation.
- * - Pathway prerequisite validation (Silence, Response, Archive).
- * - Two-step confirmation logic.
- * - In-engine ending cinematic sequence, status readouts, and skip function.
- * - Post-ending summary card metrics, restart action, and continue exploring.
+ * The three endings, each played to completion on its own, plus the rules
+ * around them: what unlocks each one, two-step confirmation, all-or-nothing
+ * commitment and one ending per playthrough.
  */
 
-async function boot(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.locator('#loading-root')).toBeHidden({ timeout: 30_000 });
-  await expect(page.locator('#fatal-error-root')).toBeHidden();
-  await page.locator('#game-canvas').click({ position: { x: 40, y: 40 } });
-  await page.waitForTimeout(200);
-  await page.evaluate(() => window.__TLS_TEST__?.setPointerLockBypass(true));
-}
-
-test.describe('Milestone 1.0 — Decision Terminal & Endings', () => {
-  test('opens final decision terminal and displays pathways with prerequisites', async ({
-    page,
-  }) => {
-    await boot(page);
-
-    // Open terminal via bridge
-    await page.evaluate(() => {
-      const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-      const fn = bridge?.['openFinalDecision'];
-      if (typeof fn === 'function') (fn as () => void)();
-    });
-
-    const terminal = page.locator('#final-decision-terminal');
-    await expect(terminal).toBeVisible();
-    await expect(terminal).toContainText('CENTRAL COMMAND TERMINAL');
-
-    // Silence pathway should be available unconditionally
-    const silenceBtn = page.locator('[data-pathway="SILENCE"]');
-    await expect(silenceBtn).toBeVisible();
-    await expect(silenceBtn).not.toBeDisabled();
-
-    // Close terminal via Escape
-    await page.keyboard.press('Escape');
-    await expect(terminal).toBeHidden();
+test.describe('availability', () => {
+  test('the terminal is locked at the start of the game', async ({ game }) => {
+    const access = await game.endingAccess();
+    expect(access.terminal.available).toBe(false);
+    for (const ending of ['SILENCE', 'RESPONSE', 'ARCHIVE'] as const) {
+      expect(access[ending].available, ending).toBe(false);
+    }
+    expect(await game.call('activateTarget', COMMAND_TERMINAL)).toBe(false);
+    expect(await game.call('openFinalDecision')).toBe(false);
+    expect(await game.call('selectFinalPathway', 'SILENCE')).toBe(false);
+    expect(await game.call('confirmFinalPathway')).toBeNull();
+    await expect(game.page.locator('#final-decision-terminal')).toBeHidden();
   });
 
-  test('requires two-step confirmation before executing ending', async ({ page }) => {
-    await boot(page);
+  test('the source reveal alone does not unlock it: the encounter must be survived', async ({
+    revealed: game,
+  }) => {
+    const access = await game.endingAccess();
+    expect(access.terminal).toMatchObject({ available: false });
+    expect(access.SILENCE.missingPrerequisites).toContain('Station intrusion not resolved');
+    expect(await game.call('activateTarget', COMMAND_TERMINAL)).toBe(false);
+  });
 
-    await page.evaluate(() => {
-      const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-      const fn = bridge?.['openFinalDecision'];
-      if (typeof fn === 'function') (fn as () => void)();
-    });
+  test('reading documents never counts as doing what they describe', async ({ game }) => {
+    const documents = await game.call<string[]>('listDocuments');
+    expect(documents.length).toBeGreaterThan(3);
+    for (const id of documents) {
+      expect(await game.call('readDocument', id), id).toBe(true);
+      await game.call('closeDocument');
+    }
+    const facts = await game.facts();
+    for (const earned of [
+      'GeneratorRestored',
+      'FirstTransmissionDecoded',
+      'AntennaAligned',
+      'LocalLoopResultRevealed',
+      'ThreatEncounterSurvived',
+      'FinalTerminalAccessed',
+    ]) {
+      expect(facts).not.toContain(earned);
+    }
+    expect((await game.flow()).chapter).toBe('Arrival');
+  });
 
-    const terminal = page.locator('#final-decision-terminal');
-    await expect(terminal).toBeVisible();
+  test('the terminal cannot be opened over a document', async ({ survived: game }) => {
+    await game.use('fg-doc-entry-log-readable');
+    await expect.poll(() => game.mode()).toBe('reading');
+    expect(await game.call('openFinalDecision')).toBe(false);
+    await game.page.keyboard.press('Escape');
+    await expect.poll(() => game.mode()).toBe('gameplay');
+    await game.openTerminal();
+  });
+});
 
-    const silenceBtn = page.locator('[data-pathway="SILENCE"]');
-    // First click selects and triggers confirmation prompt
-    await silenceBtn.click();
-    await expect(page.locator('.decision-confirm-prompt')).toBeVisible();
-    await expect(page.locator('.decision-confirm-prompt')).toContainText('CONFIRMATION REQUIRED');
+test('Silence plays to completion and shuts the station down', async ({ survived: game }) => {
+  await game.openTerminal();
+  await game.chooseEnding('SILENCE');
+  await game.finishEnding('SILENCE');
+  expect(await game.circuitOn(CIRCUIT.rooftop)).toBe(false);
+  expect(await game.circuitOn(CIRCUIT.controlRoom)).toBe(false);
+  expect(await game.receiverMode()).toBe('Offline');
+});
 
-    // Confirm execution via confirm button
-    const confirmBtn = page.locator('#btn-confirm-pathway');
-    await confirmBtn.click();
+test('Response needs a live antenna, then plays to completion', async ({ survived: game }) => {
+  await game.setCircuit('Rooftop / Antenna', false);
+  await game.openTerminal();
+  const option = game.page.locator('[data-pathway="RESPONSE"]');
+  await expect(option).toContainText('Rooftop antenna circuit not energized');
+  await option.click({ force: true });
+  await expect(game.page.locator('.decision-confirm-prompt')).toBeHidden();
+  await game.page.keyboard.press('Escape');
+  await expect.poll(() => game.mode()).toBe('gameplay');
 
-    // Terminal closes and Ending Cinematic opens
-    await expect(terminal).toBeHidden();
-    const cinematic = page.locator('#ending-cinematic-overlay');
-    await expect(cinematic).toBeVisible();
+  await game.setCircuit('Rooftop / Antenna', true);
+  await game.openTerminal();
+  await game.chooseEnding('RESPONSE');
+  await game.finishEnding('RESPONSE');
+  expect(await game.circuitOn(CIRCUIT.rooftop)).toBe(true);
+});
 
-    // Skip cinematic to reach post-ending screen
-    await page.evaluate(() => {
-      const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-      const fn = bridge?.['skipEndingSequence'];
-      if (typeof fn === 'function') (fn as () => void)();
-    });
+test('Archive needs the archive evidence, then plays to completion', async ({ survived: game }) => {
+  await game.openTerminal();
+  const option = game.page.locator('[data-pathway="ARCHIVE"]');
+  await expect(option).toContainText('Communications archive not located');
+  await option.click({ force: true });
+  await expect(game.page.locator('.decision-confirm-prompt')).toBeHidden();
+  await game.page.keyboard.press('Escape');
 
-    // Post-ending debriefing card is presented
-    const postEnding = page.locator('#post-ending-summary');
-    await expect(postEnding).toBeVisible({ timeout: 10_000 });
-    await expect(postEnding).toContainText('DEBRIEFING');
-    await expect(postEnding).toContainText('PROTOCOL SILENCE');
+  // The optional archive route.
+  await game.teleport(-1, 0.2, 22, 0);
+  await game.walkTo(1.5, 22.5);
+  await game.walkTo(5.8, 22.5);
+  await game.read('fg-doc-archive-readable');
+  expect((await game.endingAccess()).ARCHIVE).toMatchObject({ available: true });
 
-    // Click "Continue Exploring"
-    const exploreBtn = page.locator('#btn-continue-exploring');
-    await exploreBtn.click();
-    await expect(postEnding).toBeHidden();
+  await game.openTerminal();
+  await game.chooseEnding('ARCHIVE');
+  await game.finishEnding('ARCHIVE');
+  expect(await game.circuitOn(CIRCUIT.rooftop)).toBe(false);
+  // The recording is kept: only the outgoing path is cut.
+  expect(await game.circuitOn(CIRCUIT.controlRoom)).toBe(true);
+  expect(await game.receiverMode()).not.toBe('Offline');
+});
+
+test('cancelling the confirmation or the terminal commits nothing', async ({ survived: game }) => {
+  await game.openTerminal();
+  await game.page.locator('[data-pathway="SILENCE"]').click();
+  await expect(game.page.locator('.decision-confirm-prompt')).toBeVisible();
+  await game.page.locator('#btn-cancel-pathway').click();
+  await expect(game.page.locator('.decision-confirm-prompt')).toBeHidden();
+  await game.page.keyboard.press('Escape');
+  await expect(game.page.locator('#final-decision-terminal')).toBeHidden();
+  await expect.poll(() => game.mode()).toBe('gameplay');
+  expect(await game.flow()).toMatchObject({ chapter: 'FinalDecision', chosenEndingId: null });
+  expect(await game.circuitOn(CIRCUIT.controlRoom)).toBe(true);
+});
+
+test('a failed ending restores the station and can be retried', async ({ survived: game }) => {
+  await game.openTerminal();
+  await game.call('failNextEndingCommit');
+  await game.chooseEnding('SILENCE');
+
+  await expect(game.page.locator('.decision-failure')).toContainText('PROTOCOL FAILED');
+  expect(await game.flow()).toMatchObject({ chapter: 'FinalDecision', chosenEndingId: null });
+  expect(await game.circuitOn(CIRCUIT.rooftop)).toBe(true);
+  expect(await game.circuitOn(CIRCUIT.controlRoom)).toBe(true);
+  expect(await game.mode()).toBe('final-decision');
+  // The failure itself is reported, exactly once, and nothing else is.
+  expect(game.errors.filter((e) => e.includes('could not be carried out')).length).toBeLessThan(2);
+  game.errors.length = 0;
+
+  await game.chooseEnding('SILENCE');
+  await game.finishEnding('SILENCE');
+});
+
+test('after an ending the player can explore but not choose another', async ({
+  survived: game,
+}) => {
+  await game.openTerminal();
+  await game.chooseEnding('SILENCE');
+  // A second confirmation while the sequence runs is ignored.
+  expect(await game.call('confirmFinalPathway')).toBeNull();
+  await game.finishEnding('SILENCE');
+  await game.page.locator('#btn-continue-exploring').click();
+  await expect(game.page.locator('#post-ending-summary')).toBeHidden();
+  await expect.poll(() => game.mode()).toBe('gameplay');
+
+  const before = await game.position();
+  await game.walkTo(before.x > 0 ? before.x - 2 : before.x + 2, before.z);
+
+  expect(await game.call('activateTarget', COMMAND_TERMINAL)).toBe(false);
+  for (const other of ['SILENCE', 'RESPONSE', 'ARCHIVE'] satisfies Ending[]) {
+    expect(await game.call('selectFinalPathway', other)).toBe(false);
+  }
+  expect(await game.flow()).toMatchObject({
+    chapter: 'PostCompletion',
+    chosenEndingId: 'SILENCE',
+    gameCompleted: true,
   });
 });

@@ -1,167 +1,178 @@
-import { expect, test, type Page } from '@playwright/test';
+import { CHAPTERS, CIRCUIT, ENCOUNTER_ID, EVENTS } from './support/game';
+import { expect, test } from './support/fixtures';
 
 /**
- * Milestone 1.0 Playthrough E2E Test Suite.
- *
- * Verifies start-to-finish greybox playthrough:
- * - Chapter flow transitions from Arrival through FinalDecision.
- * - Objective HUD presentation, [Q] key toggle, and step completion tracking.
- * - Context-sensitive hint system escalation and progress reset.
+ * The whole game in one sitting: from the first frame of a new game, on
+ * foot, to an ending. No saved state and no shortcuts past a lock, a puzzle
+ * or the encounter. The driver aims for the player and re-positions them
+ * during the chase; everything else is walked, pressed or clicked.
  */
+test('the game can be played from the first frame to an ending', async ({ game }) => {
+  // A real playthrough, not a slow step: each step below has its own limit.
+  test.setTimeout(480_000);
+  const { page } = game;
+  expect(await game.flow()).toMatchObject({ chapter: 'Arrival', chosenEndingId: null });
+  expect(await game.items()).toEqual([]);
 
-async function boot(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.locator('#loading-root')).toBeHidden({ timeout: 30_000 });
-  await expect(page.locator('#fatal-error-root')).toBeHidden();
-  await page.locator('#game-canvas').click({ position: { x: 40, y: 40 } });
-  await page.waitForTimeout(200);
-  await page.evaluate(() => window.__TLS_TEST__?.setPointerLockBypass(true));
-}
-
-function getFlowSnapshot(page: Page) {
-  return page.evaluate(() => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['getGameFlowSnapshot'];
-    if (typeof fn === 'function') {
-      return (
-        fn as () => {
-          chapter: string;
-          activeObjectiveIds: string[];
-          completedObjectiveIds: string[];
-          unlockedEndingIds: string[];
-          chosenEndingId: string | null;
-          gameCompleted: boolean;
-        }
-      )();
-    }
-    return undefined;
-  });
-}
-
-function getObjectiveSnapshot(page: Page) {
-  return page.evaluate(() => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['getObjectiveSnapshot'];
-    if (typeof fn === 'function') {
-      return (
-        fn as () => {
-          activeObjectiveId: string | null;
-          completedObjectiveIds: string[];
-          objectiveStates: Record<string, string>;
-        }
-      )();
-    }
-    return undefined;
-  });
-}
-
-function getHintSnapshot(page: Page) {
-  return page.evaluate(() => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['getHintSnapshot'];
-    if (typeof fn === 'function') {
-      return (
-        fn as () => {
-          activeObjectiveId: string | null;
-          currentTier: string;
-          elapsedSeconds: number;
-          hintText: string | null;
-        }
-      )();
-    }
-    return undefined;
-  });
-}
-
-function teleportTo(page: Page, id: string) {
-  return page.evaluate((teleportId: string) => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['teleportTo'];
-    return typeof fn === 'function' ? (fn as (tId: string) => boolean)(teleportId) : false;
-  }, id);
-}
-
-function openDoor(page: Page, id: string) {
-  return page.evaluate((doorId: string) => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['openDoor'];
-    return typeof fn === 'function' ? (fn as (dId: string) => boolean)(doorId) : false;
-  }, id);
-}
-
-function collectPickup(page: Page, id: string) {
-  return page.evaluate((pickupId: string) => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['collectPickup'];
-    return typeof fn === 'function' ? (fn as (pId: string) => boolean)(pickupId) : false;
-  }, id);
-}
-
-function inspectDocument(page: Page, id: string) {
-  return page.evaluate((docId: string) => {
-    const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-    const fn = bridge?.['readDocument'];
-    return typeof fn === 'function' ? (fn as (dId: string) => boolean)(docId) : false;
-  }, id);
-}
-
-test.describe('Milestone 1.0 — Narrative Playthrough & Objectives', () => {
-  test('initializes with Arrival chapter and shows Objective HUD', async ({ page }) => {
-    await boot(page);
-
-    const flow = await getFlowSnapshot(page);
-    expect(flow?.chapter).toBe('Arrival');
-
-    const objSnap = await getObjectiveSnapshot(page);
-    expect(objSnap?.activeObjectiveId).toBe('obj-reach-gate');
-
-    // Objective HUD is mounted and displays active objective title
-    const hud = page.locator('#objective-hud');
-    await expect(hud).toBeVisible();
-    await expect(hud).toContainText('Reach the Station Perimeter');
-
-    // Pressing 'Q' toggles HUD visibility
-    await page.keyboard.press('KeyQ');
-    await expect(hud).toBeHidden();
-    await page.keyboard.press('KeyQ');
-    await expect(hud).toBeVisible();
+  await test.step('enter the compound', async () => {
+    await game.walkTo(-22.5, 5.5);
+    await game.walkTo(-19.3, 5.2);
+    await game.take('fg-pickup-compound-gate-key', 'fg-compound-gate-key');
+    await expect.poll(async () => (await game.flow()).chapter).toBe('CompoundEntry');
+    expect(await game.activeObjective()).toBe('obj-unlock-gate');
+    await game.walkTo(-22.5, 5.2);
+    await game.walkTo(-22.2, 3.6);
+    await game.openDoor('fg-door-compound-gate', -20, 4);
+    await game.walkTo(-21.5, 3.3);
+    await game.walkTo(-17.5, 3.2);
   });
 
-  test('hint system tracks active objective and provides tiered guidance', async ({ page }) => {
-    await boot(page);
-
-    const hint = await getHintSnapshot(page);
-    expect(hint?.activeObjectiveId).toBe('obj-reach-gate');
-    expect(hint?.currentTier).toBe('None');
-    expect(hint?.hintText).toBeFalsy();
+  await test.step('search the control building', async () => {
+    await game.walkTo(0, 9.8);
+    await game.openDoor('fg-door-control-entrance', 0, 12);
+    await game.walkTo(0.4, 14);
+    await expect.poll(async () => (await game.flow()).chapter).toBe('FacilityInvestigation');
+    await game.walkTo(0, 18.2);
+    // Nothing works yet: no power, no terminal.
+    expect(await game.call('activateTarget', 'fg-receiver')).toBe(false);
+    expect((await game.endingAccess()).terminal.available).toBe(false);
+    await game.walkTo(1.4, 18);
+    await game.take('fg-pickup-generator-key', 'fg-generator-key');
+    await expect.poll(async () => (await game.flow()).chapter).toBe('PowerRestoration');
+    expect(await game.activeObjective()).toBe('obj-restore-power');
   });
 
-  test('progresses through early facility chapters and unlocks narrative facts', async ({
-    page,
-  }) => {
-    await boot(page);
+  await test.step('start the generator', async () => {
+    await game.walkTo(0, 17.6);
+    await game.walkTo(0.4, 14);
+    await game.walkTo(0.4, 10);
+    await game.walkTo(36, -9);
+    await game.walkTo(43.5, -7.8);
+    await game.openDoor('fg-door-generator', 43.5, -6);
+    await game.walkTo(43.5, -4);
+    await game.walkTo(51, -3.6);
+    await game.walkTo(51, 5.2);
+    await game.walkTo(46.5, 5.2);
+    await game.startGenerator();
+  });
 
-    // Read the facility entry log
-    await inspectDocument(page, 'doc-facility-entry-log');
-    await page.evaluate(() => {
-      const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-      const fn = bridge?.['closeDocument'];
-      if (typeof fn === 'function') (fn as () => void)();
-    });
+  await test.step('collect the roof access card', async () => {
+    await game.walkTo(51, 5.2);
+    await game.walkTo(51, -3.6);
+    await game.walkTo(43.5, -4);
+    await game.walkTo(43.5, -8);
+    await game.walkTo(48, -8.5);
+    await game.walkTo(48, -11.6);
+    await game.walkTo(46, -15);
+    await game.walkTo(56.5, -17.8);
+    await game.walkTo(56.5, -20.2);
+    await game.take('fg-pickup-supervisor-key', 'fg-supervisor-key');
+    await game.walkTo(56.5, -17.8);
+    await game.walkTo(46, -15);
+    await game.walkTo(48, -11.6);
+    await game.walkTo(48, -8.5);
+    await game.walkTo(36, -10);
+    await game.walkTo(36, -24);
+    await game.walkTo(23.3, -24);
+    await game.openDoor('fg-door-supervisor', 23.3, -22);
+    await game.walkTo(24.4, -24);
+    await game.walkTo(24.4, -20);
+    await game.walkTo(25.4, -16.4);
+    await game.take('fg-pickup-antenna-access-card', 'fg-antenna-access-card');
+  });
 
-    const narrative = await page.evaluate(() => {
-      const bridge = window.__TLS_TEST__ as unknown as Record<string, unknown>;
-      const fn = bridge?.['getNarrativeSnapshot'];
-      return typeof fn === 'function' ? (fn as () => { discoveredFacts: string[] })() : undefined;
-    });
-    expect(narrative?.discoveredFacts).toContain('SecurityLogRead');
+  await test.step('power the control room and decode the transmission', async () => {
+    await game.walkTo(24.4, -20);
+    await game.walkTo(24.4, -24);
+    await game.walkTo(17, -24);
+    await game.walkTo(12, -5);
+    await game.walkTo(0.4, 10);
+    await game.walkTo(0.4, 14);
+    await game.walkTo(0, 18);
+    await game.walkTo(-8.4, 18);
+    await game.setCircuit('Control Room', true);
+    await expect.poll(async () => (await game.flow()).chapter).toBe('SignalDiscovery');
+    await game.setCircuit('Rooftop / Antenna', true);
+    await game.walkTo(-8.4, 22);
+    await game.decodeTransmission();
+    expect((await game.flow()).chapter).toBe('SourceAnalysis');
+    expect(await game.activeObjective()).toBe('obj-analyze-source');
+  });
 
-    // Collect gate keycard and pass through the gate
-    await collectPickup(page, 'fg-keycard-entry');
-    await teleportTo(page, 'tp-gate');
-    await openDoor(page, 'fg-door-gate');
+  await test.step('climb to the roof and find the source', async () => {
+    await game.walkTo(-8, 19.5);
+    await game.walkTo(0, 18);
+    await game.walkTo(0.4, 14.6);
+    await game.walkTo(2.4, 13.2);
+    await game.climbTo(9, 13.2, 3.1);
+    await game.walkTo(8.4, 16.4);
+    await game.walkTo(-6.8, 17);
+    await game.walkTo(-7.2, 14.5);
+    await game.climbTo(0, 14.5, 6.05);
+    await game.walkTo(0, 15.6);
+    await game.openDoor('fg-door-rooftop', 0, 17);
+    await game.walkTo(0, 18.6);
+    await game.walkTo(3, 19.6);
+    await game.routeEastWaveguide();
+    await game.walkTo(-7.8, 21.2);
+    await game.analyseSource();
+    expect((await game.flow()).chapter).toBe('ThreatAftermath');
+    expect((await game.endingAccess()).terminal.available).toBe(false);
+  });
 
-    const flow = await getFlowSnapshot(page);
-    expect(['Arrival', 'PerimeterBreach']).toContain(flow?.chapter);
+  await test.step('survive the encounter', async () => {
+    await game.reachEncounter();
+    await game.surviveEncounter();
+    await expect.poll(async () => (await game.flow()).chapter).toBe('FinalDecision');
+    expect(await game.activeObjective()).toBe('obj-execute-decision');
+  });
+
+  await test.step('choose and complete an ending', async () => {
+    await game.teleport(0, 0.2, 18, 0);
+    await game.walkTo(-2, 21.8);
+    await game.openTerminal();
+    await game.chooseEnding('SILENCE');
+    await game.finishEnding('SILENCE');
+    expect(await game.activeObjective()).toBeNull();
+  });
+
+  await test.step('nothing happened twice', async () => {
+    expect(await game.chapterHistory()).toEqual([...CHAPTERS, 'Ending', 'PostCompletion']);
+    for (const id of Object.values(EVENTS)) expect(await game.eventFireCount(id), id).toBe(1);
+    expect((await game.threatRuntime()).completedEncounterIds).toEqual([ENCOUNTER_ID]);
+    const facts = await game.facts();
+    expect(new Set(facts).size).toBe(facts.length);
+    expect(await game.circuitOn(CIRCUIT.rooftop)).toBe(false);
+    await page.locator('#btn-continue-exploring').click();
+    await expect.poll(() => game.mode()).toBe('gameplay');
+  });
+});
+
+test('a new game shows the first objective, and [Q] toggles it', async ({ game }) => {
+  expect((await game.flow()).chapter).toBe('Arrival');
+  expect(await game.activeObjective()).toBe('obj-reach-gate');
+  const hud = game.page.locator('#objective-hud');
+  await expect(hud).toBeVisible();
+  await expect(hud).toContainText('Reach the Station Perimeter');
+  await game.page.keyboard.press('KeyQ');
+  await expect(hud).toBeHidden();
+  await game.page.keyboard.press('KeyQ');
+  await expect(hud).toBeVisible();
+});
+
+test('hints follow the active objective and start silent', async ({ game }) => {
+  expect(await game.call('getHintSnapshot')).toMatchObject({
+    activeObjectiveId: 'obj-reach-gate',
+    currentTier: 'None',
+  });
+});
+
+test('a locked door refuses [E] without its key', async ({ game }) => {
+  await game.teleport(43.5, 0.1, -7.8, 0);
+  await game.pressE('fg-door-generator', 43.5, -6);
+  await expect(game.page.getByText('REQUIRES GENERATOR KEY')).toBeVisible();
+  expect(await game.call('getDoorState', 'fg-door-generator')).toMatchObject({
+    physical: 'closed',
+    access: 'locked',
   });
 });

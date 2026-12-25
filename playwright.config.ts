@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5199;
+const PORT = Number(process.env['TLS_E2E_PORT'] ?? 5199);
 
 // Sandboxed dev environments ship a pre-installed Chromium that may not
 // match this Playwright version's expected build; point at it explicitly

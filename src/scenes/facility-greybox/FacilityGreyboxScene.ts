@@ -989,6 +989,8 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       },
     });
     const syncFlow = (): void => flowCoordinator.sync();
+    /** Every chapter entered since boot, for diagnostics and duplicate checks. */
+    const chapterHistory: string[] = [];
     const flowUnsubscribers: Array<() => void> = [
       zoneRegistry.onZoneEvent(syncFlow),
       inventory.subscribe(syncFlow),
@@ -1006,7 +1008,9 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         }
       }),
       gameFlowState.subscribe((event) => {
-        if (event.kind === 'ChapterChanged') reportSoftLocks(`entering ${event.chapter}`);
+        if (event.kind !== 'ChapterChanged') return;
+        chapterHistory.push(event.chapter);
+        reportSoftLocks(`entering ${event.chapter}`);
       }),
     ];
     const reportSoftLocks = (when: string): void => {
@@ -1752,9 +1756,11 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
 
         // ----- Milestone 1.0: Test Bridge methods ---------------------------
         b['getGameFlowSnapshot'] = () => gameFlowState.captureSnapshot();
+        b['getChapterHistory'] = () => [...chapterHistory];
         b['getObjectiveSnapshot'] = () => objectiveController.captureSnapshot();
         b['getHintSnapshot'] = () => hintController.captureSnapshot();
         b['getNarrativeSnapshot'] = () => narrativeRegistry.captureSnapshot();
+        b['listDocuments'] = () => FACILITY_DOCUMENTS.map((d) => d.id);
         b['readDocument'] = (docId: string) => {
           return documentController.open(docId, () => {});
         };
@@ -1972,6 +1978,12 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
             delete b['getAtmospherePhase'];
             delete b['setAtmospherePhase'];
             delete b['getGameFlowSnapshot'];
+            delete b['getChapterHistory'];
+            delete b['failNextEndingCommit'];
+            delete b['getEndingAccess'];
+            delete b['listDocuments'];
+            delete b['readDocument'];
+            delete b['closeDocument'];
             delete b['getObjectiveSnapshot'];
             delete b['getHintSnapshot'];
             delete b['getNarrativeSnapshot'];
