@@ -18,26 +18,19 @@ import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_emissive_strength';
 import type { GraphicsTier } from '../../../core/engine/graphicsTier';
 import type { LightZone } from './StationLights';
 
-interface GltfMaterial {
-  normalTexture?: unknown;
-  occlusionTexture?: unknown;
-  pbrMetallicRoughness?: { metallicRoughnessTexture?: unknown };
-}
-
-/** The simple tier shows colour only, so the other maps are never fetched. */
-function dropDetailMaps({ json }: { json: object }): void {
-  for (const material of (json as { materials?: GltfMaterial[] }).materials ?? []) {
-    delete material.normalTexture;
-    delete material.occlusionTexture;
-    delete material.pbrMetallicRoughness?.metallicRoughnessTexture;
-  }
-}
-
 /** Meshes whose material has been cloned for them alone. */
 const OWN_MATERIAL = new WeakSet<AbstractMesh>();
 
 /** Assets live in `public/art`; the decoder is served locally, not from a CDN. */
 export const ART_ROOT = `${import.meta.env.BASE_URL}art/`;
+
+/** The simple tier uses a light copy of the art: colour maps only, smaller. */
+export function artRootFor(tier: GraphicsTier): string {
+  return tier.pbr ? ART_ROOT : `${ART_ROOT}lite/`;
+}
+
+/** Unpacking everything at once can exhaust a phone's memory. */
+const PARALLEL_LOADS = 6;
 
 interface TemplatePart {
   readonly pivot: Vector3;
@@ -104,17 +97,20 @@ export class ArtLibrary {
     private readonly scene: Scene,
     private readonly tier: GraphicsTier,
   ) {
+    if (!tier.pbr) scene.ambientColor.setAll(1); // scaled by each material's own
     MeshoptCompression.Configuration.decoder.url = `${ART_ROOT}meshopt_decoder.js`;
   }
 
   async load(names: readonly string[], onProgress?: (done: number) => void): Promise<void> {
     let finished = 0;
-    await Promise.all(
-      names.map(async (name) => {
+    const queue = [...names];
+    const loadNext = async (): Promise<void> => {
+      for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
         this.templates.set(name, await this.loadTemplate(name));
         onProgress?.(++finished / names.length);
-      }),
-    );
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL_LOADS }, loadNext));
   }
 
   place(name: string, options: PlacementOptions): PlacedArt {
@@ -211,6 +207,8 @@ export class ArtLibrary {
       simple.diffuseColor = material.albedoColor.clone();
       simple.emissiveColor = material.emissiveColor.clone();
       simple.emissiveTexture = material.emissiveTexture;
+      // Stands in for the reflected light that keeps metal from going black.
+      simple.ambientColor.setAll(0.13);
       simple.specularColor.setAll(0.04);
       simple.alpha = material.alpha;
       simple.maxSimultaneousLights = this.tier.maxLightsPerSurface;
@@ -224,15 +222,16 @@ export class ArtLibrary {
   }
 
   private async loadTemplate(name: string): Promise<Template> {
-    const container = await LoadAssetContainerAsync(`${ART_ROOT}models/${name}.glb`, this.scene, {
-      // Repeated parts (breakers, lamps) each need geometry of their own.
-      pluginOptions: {
-        gltf: {
-          createInstances: false,
-          ...(this.tier.pbr ? {} : { onParsed: dropDetailMaps }),
+    const container = await LoadAssetContainerAsync(
+      `${artRootFor(this.tier)}models/${name}.glb`,
+      this.scene,
+      {
+        // Repeated parts (breakers, lamps) each need geometry of their own.
+        pluginOptions: {
+          gltf: { createInstances: false },
         },
       },
-    });
+    );
     const parts = new Map<string, { pivot: Vector3; meshes: Mesh[] }>();
     for (const node of container.transformNodes) node.computeWorldMatrix(true);
     for (const abstract of container.meshes) {

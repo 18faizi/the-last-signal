@@ -16,7 +16,13 @@ import { isReceiverPowered } from '../../../game/receiver/ReceiverMode';
 import type { FacilitySceneContext } from '../FacilitySceneContext';
 import { WAVEGUIDE_EAST_RELAY_ID } from '../antenna/facilityAntennaDefinitions';
 import { FACILITY_POWER_CIRCUITS } from '../power/facilityPowerDefinitions';
-import { ArtLibrary, ART_ROOT, type PlacedArt, type PlacementOptions } from './ArtLibrary';
+import {
+  ArtLibrary,
+  ART_ROOT,
+  artRootFor,
+  type PlacedArt,
+  type PlacementOptions,
+} from './ArtLibrary';
 import { buildFences } from './Fences';
 import { Gauge, Hinge, Lamp, PushButton, type Tick } from './liveControls';
 import { PLACEMENTS, REPLACEMENTS } from './placements';
@@ -96,7 +102,7 @@ export class FacilityArt {
       this.cleanups.push(() => engine.setHardwareScalingLevel(before));
     }
     this.library = new ArtLibrary(scene, this.tier);
-    this.surfaces = new SurfaceMaterials(scene, this.tier, ART_ROOT);
+    this.surfaces = new SurfaceMaterials(scene, this.tier, artRootFor(this.tier));
   }
 
   /** Downloads the models; safe to run while the level is still being built. */
@@ -169,7 +175,7 @@ export class FacilityArt {
       this.cleanups.push(() => binding.dispose());
     });
 
-    const sky = new Sky(scene, ART_ROOT, lights.moon.direction);
+    const sky = new Sky(scene, artRootFor(this.tier), lights.moon.direction);
     this.cleanups.push(() => sky.dispose());
     this.ticks.push((seconds, now) => sky.update(seconds, now, signalStrength()));
     const snow = new Snowfall(scene, camera, this.tier.snowParticles);

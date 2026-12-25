@@ -33,6 +33,7 @@ pip install bpy pillow numpy
 export ART_OUT=build/art
 sh art/station/run.sh python3 power:generator yard:bunk   # model and bake
 node art/pack.mjs build/art/glb public/art/models         # compress
+node art/lite.mjs public/art                              # light copy for phones and low quality
 ```
 
 `art/fetch.py`, `art/library.py` and `art/surfaces.py` download and trim the

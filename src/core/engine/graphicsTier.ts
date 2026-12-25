@@ -57,10 +57,27 @@ export const GRAPHICS_TIERS: Readonly<Record<GraphicsQualityPreset, GraphicsTier
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const MODEST_RENDERER = /adreno|mali|powervr|intel.*(hd|uhd) graphics|videocore/i;
 
-/** Picks a preset from the GPU name; `?graphics=low|medium|high` overrides it. */
-export function chooseGraphicsPreset(renderer: string, search: string): GraphicsQualityPreset {
+/**
+ * Phones and tablets have too little memory for the full art, and Apple's all
+ * report the same GPU name as its desktop machines. An iPad claims to be a Mac,
+ * but no Mac has a touch screen.
+ */
+export function isHandheld(userAgent: string, maxTouchPoints: number): boolean {
+  return (
+    /iphone|ipad|ipod|android/i.test(userAgent) ||
+    (/macintosh/i.test(userAgent) && maxTouchPoints > 1)
+  );
+}
+
+/** Picks a preset from the device and GPU name; `?graphics=low|medium|high` overrides it. */
+export function chooseGraphicsPreset(
+  renderer: string,
+  search: string,
+  handheld = false,
+): GraphicsQualityPreset {
   const requested = new URLSearchParams(search).get('graphics');
   if (requested === 'low' || requested === 'medium' || requested === 'high') return requested;
+  if (handheld) return 'low';
   if (SOFTWARE_RENDERER.test(renderer)) return 'low';
   if (MODEST_RENDERER.test(renderer)) return 'medium';
   return 'high';
@@ -72,7 +89,18 @@ export function detectGraphicsTier(engine: AbstractEngine): GraphicsTier {
     vendor: '',
     renderer: 'software',
   };
-  return GRAPHICS_TIERS[
-    chooseGraphicsPreset(`${info.vendor} ${info.renderer}`, globalThis.location?.search ?? '')
-  ];
+  const handheld = isHandheld(
+    globalThis.navigator?.userAgent ?? '',
+    globalThis.navigator?.maxTouchPoints ?? 0,
+  );
+  const tier =
+    GRAPHICS_TIERS[
+      chooseGraphicsPreset(
+        `${info.vendor} ${info.renderer}`,
+        globalThis.location?.search ?? '',
+        handheld,
+      )
+    ];
+  // A phone is short of memory, not speed, and is held close to the eye.
+  return handheld ? { ...tier, pixelSize: Math.min(tier.pixelSize, 1.3) } : tier;
 }

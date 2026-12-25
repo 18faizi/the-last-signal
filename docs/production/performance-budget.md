@@ -32,11 +32,11 @@ initial bundle well under budget (≈ 1.8 MB raw / ≈ 0.4 MB gzip today).
 `src/core/engine/graphicsTier.ts` picks a level from the graphics card and
 `?graphics=low|medium|high` overrides it.
 
-| Level  | Shading                                              | Effects                                          | Used for                            |
-| ------ | ---------------------------------------------------- | ------------------------------------------------ | ----------------------------------- |
-| high   | physically based, normal maps, room and moon shadows | ambient occlusion, bloom, 4× antialiasing, grain | desktop graphics cards              |
-| medium | physically based, moon shadow                        | bloom                                            | integrated and mobile graphics      |
-| low    | simple lit textures, half resolution                 | none                                             | software rendering, automated tests |
+| Level  | Shading                                              | Effects                                          | Used for                                             |
+| ------ | ---------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------- |
+| high   | physically based, normal maps, room and moon shadows | ambient occlusion, bloom, 4× antialiasing, grain | desktop graphics cards                               |
+| medium | physically based, moon shadow                        | bloom                                            | integrated and mobile graphics                       |
+| low    | simple lit textures, half resolution                 | none                                             | phones, tablets, software rendering, automated tests |
 
 If the frame rate stays under 42 fps, `PostProcessing` gives up ambient
 occlusion, then antialiasing, then resolution. The art takes 24 MB of the

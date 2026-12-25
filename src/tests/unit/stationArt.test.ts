@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chooseGraphicsPreset } from '../../core/engine/graphicsTier';
+import { chooseGraphicsPreset, isHandheld } from '../../core/engine/graphicsTier';
 import { PLACEMENTS, REPLACEMENTS } from '../../scenes/facility-greybox/art/placements';
 import { SURFACES } from '../../scenes/facility-greybox/art/Surfaces';
 import { groundHeight } from '../../scenes/facility-greybox/art/Terrain';
@@ -17,6 +17,23 @@ describe('graphics preset', () => {
   it('lets the address override the choice, and ignores nonsense', () => {
     expect(chooseGraphicsPreset('Google SwiftShader', '?graphics=high')).toBe('high');
     expect(chooseGraphicsPreset('Google SwiftShader', '?graphics=ultra')).toBe('low');
+  });
+});
+
+describe('phones and tablets', () => {
+  const mac =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+  it('recognises them, including an iPad posing as a Mac', () => {
+    expect(isHandheld('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', 5)).toBe(true);
+    expect(isHandheld('Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5)).toBe(true);
+    expect(isHandheld(mac, 5)).toBe(true);
+    expect(isHandheld(mac, 0)).toBe(false);
+    expect(isHandheld('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 10)).toBe(false);
+  });
+  it('gives them the light art unless the address says otherwise', () => {
+    expect(chooseGraphicsPreset('Apple GPU', '', true)).toBe('low');
+    expect(chooseGraphicsPreset('Apple GPU', '', false)).toBe('high');
+    expect(chooseGraphicsPreset('Apple GPU', '?graphics=medium', true)).toBe('medium');
   });
 });
 
@@ -52,8 +69,10 @@ describe('rooms and models', () => {
       ...Object.values(PLACEMENTS).flatMap((list) => list.map(([model]) => model)),
     ];
     const missing = [
-      ...models.map((m) => `public/art/models/${m}.glb`),
-      ...Object.values(SURFACES).map((s) => `public/art/surfaces/${s.texture}_diff.webp`),
+      ...['public/art', 'public/art/lite'].flatMap((root) => [
+        ...models.map((m) => `${root}/models/${m}.glb`),
+        ...Object.values(SURFACES).map((s) => `${root}/surfaces/${s.texture}_diff.webp`),
+      ]),
     ].filter((file) => !existsSync(file));
     expect(missing).toEqual([]);
   });
