@@ -4,21 +4,22 @@
  * Coordinates atomic state capture and deterministic scene restoration:
  * 1. Pauses physics simulation and acquires input lock.
  * 2. Restores subsystems in strict deterministic order:
- *    Zones/Checkpoints -> Power Network -> Inventory & Items -> Doors/Access ->
- *    Signal/Antenna -> Threat & Event Director -> Player Transform.
+ *    Zones/Checkpoints -> Signal/Antenna progression -> Power Network ->
+ *    Inventory & Items -> Doors/Access -> Antenna mechanics ->
+ *    Threat & Event Director -> Player Transform.
  * 3. Releases locks and unpauses physics simulation.
  */
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { FirstPersonController } from '../../game/player/FirstPersonController';
 import type { FacilityRuntimeState } from '../../game/facility/FacilityRuntimeState';
 import type { ProgressionPhase } from '../../game/facility/ProgressionPhase';
 import type { ZoneRegistry } from '../../game/facility/ZoneRegistry';
 import type { CheckpointRegistry } from '../../game/facility/Checkpoint';
 import type { PowerNetwork } from '../../game/power/PowerNetwork';
-import type { PowerCircuitId } from '../../game/power/PowerCircuitId';
-import type { PowerSourceId } from '../../game/power/PowerSourceId';
+import type { WaveguideController } from '../../game/waveguide/WaveguideController';
+import type { ReceiverRuntimeState } from '../../game/receiver/ReceiverRuntimeState';
+import type { AntennaRuntimeState } from '../../game/antenna/AntennaRuntimeState';
 import type { GeneratorController } from '../../game/generator/GeneratorController';
 import type { GeneratorState } from '../../game/generator/GeneratorState';
 import type { InventoryService } from '../../game/inventory/InventoryService';
@@ -38,7 +39,7 @@ import type { ObjectiveController } from '../../game/objectives/ObjectiveControl
 import type { HintController } from '../../game/hints/HintController';
 import type { HintTier } from '../../game/hints/HintTypes';
 import type { GameFlowState } from '../../game/flow/GameFlowState';
-import type { GameChapter } from '../../game/flow/GameChapter';
+import { ALL_GAME_CHAPTERS, type EndingPathway } from '../../game/flow/GameChapter';
 import type { InvestigationStore } from '../investigation/InvestigationStore';
 import { SaveManager } from './SaveManager';
 import {
@@ -48,6 +49,20 @@ import {
   validateSaveSnapshot,
   migrateSaveSnapshot,
 } from './schema';
+
+/**
+ * Scene-side steps that need objects this service does not own (breakers,
+ * threat bindings, flow coordinator). Optional so the service stays testable
+ * with plain domain objects.
+ */
+export interface SaveRestoreHooks {
+  /** Rebuild the power network so exactly these circuits end up energized. */
+  restoreCircuits(activeCircuitIds: readonly string[]): void;
+  /** Put the threat sequence into a consistent state for this save. */
+  restoreThreat(encounterResolved: boolean): void;
+  /** Everything is restored and input is unlocked: re-derive chapters, objectives and facts. */
+  afterRestore(snapshot: SaveSnapshot): void;
+}
 
 export interface SaveRestoreContext {
   readonly scene?: Scene | null;
@@ -70,6 +85,12 @@ export interface SaveRestoreContext {
   readonly hintController: HintController;
   readonly gameFlowState: GameFlowState;
   readonly investigationStore?: InvestigationStore | null;
+  readonly waveguideController?: WaveguideController;
+  readonly receiverRuntimeState?: ReceiverRuntimeState;
+  readonly antennaRuntimeState?: AntennaRuntimeState;
+  /** Live set of opened documents, shown in the debriefing. */
+  readonly readDocumentIds?: Set<string>;
+  readonly hooks?: SaveRestoreHooks;
 }
 
 export class SaveRestoreService {
@@ -156,6 +177,7 @@ export class SaveRestoreService {
           .getAllCircuits()
           .filter((c) => ctx.powerNetwork.isCircuitEnergized(c.id))
           .map((c) => c.id),
+        generator: ctx.generatorController.snapshot,
         powerPhase: facilitySnap.power.powerNetworkOperational ? 'Operational' : 'Restricted',
       },
       signal: {
@@ -165,6 +187,10 @@ export class SaveRestoreService {
         lockConfidence: rxSnap.metrics?.effectiveSignalStrength ?? 0,
         decodedSignalIds: [...rxSnap.decodedSignalIds],
         signalPhase: rxSnap.mode,
+        controls: rxSnap.controls,
+        ...(ctx.receiverRuntimeState
+          ? { progression: ctx.receiverRuntimeState.getSnapshot() }
+          : {}),
       },
       antenna: {
         azimuth: selectedArray
@@ -179,6 +205,23 @@ export class SaveRestoreService {
         waveguideRoute: 'Direct',
         telemetryReport: ctx.sourceAnalysisController?.analysisState === 'Resolved',
         selectedArray,
+        ...(ctx.waveguideController
+          ? {
+              waveguidePorts: Object.fromEntries(
+                ctx.waveguideController.getAllSnapshots().map((w) => [w.id, w.currentPortId]),
+              ),
+            }
+          : {}),
+        ...(ctx.antennaRuntimeState ? { progression: ctx.antennaRuntimeState.getSnapshot() } : {}),
+        ...(ctx.sourceAnalysisController
+          ? {
+              analysis: {
+                state: ctx.sourceAnalysisController.getSnapshot().state,
+                samples: ctx.sourceAnalysisController.getSnapshot().samples,
+                result: ctx.sourceAnalysisController.getSnapshot().result,
+              },
+            }
+          : {}),
       },
       threat: {
         threatPhase: ctx.threatRuntimeState.threatPhase,
@@ -190,7 +233,7 @@ export class SaveRestoreService {
       },
       narrative: {
         revealedFacts: [...narrativeSnap.discoveredFacts],
-        readDocumentIds: [],
+        readDocumentIds: [...(ctx.readDocumentIds ?? [])],
       },
       investigation: ctx.investigationStore
         ? ctx.investigationStore.captureSnapshot()
@@ -211,6 +254,9 @@ export class SaveRestoreService {
         activeHintLevel: hintSnap.currentTier,
         struggleTimeSeconds: hintSnap.elapsedSinceProgressSeconds,
       },
+      ...(ctx.gameFlowState.chosenEndingId !== null
+        ? { ending: { chosenEndingId: ctx.gameFlowState.chosenEndingId as EndingPathway } }
+        : {}),
     };
 
     return snapshot;
@@ -218,8 +264,7 @@ export class SaveRestoreService {
 
   /**
    * Restores the complete game state from a SaveSnapshot in strict deterministic order:
-   * Zones/Checkpoints -> Power Network -> Inventory & Items -> Doors/Access ->
-   * Signal/Antenna -> Threat & Event Director -> Player Transform.
+   * see the class comment.
    */
   async restoreSaveSnapshot(rawSnapshot: unknown): Promise<boolean> {
     const validated = migrateSaveSnapshot(rawSnapshot);
@@ -241,8 +286,16 @@ export class SaveRestoreService {
     try {
       await Promise.resolve();
       // 1. Zones / Checkpoints / Flow
-      if (snap.metadata.chapterId) {
-        ctx.gameFlowState.forceChapter(snap.metadata.chapterId as GameChapter);
+      const chapter = ALL_GAME_CHAPTERS.find((c) => c === snap.metadata.chapterId);
+      if (chapter !== undefined) {
+        ctx.gameFlowState.restoreSnapshot({
+          chapter,
+          activeObjectiveIds: [],
+          completedObjectiveIds: [],
+          unlockedEndingIds: [],
+          chosenEndingId: snap.ending?.chosenEndingId ?? null,
+          gameCompleted: snap.ending !== undefined,
+        });
       }
       ctx.zoneRegistry.restoreDiscoveredZones(snap.facility.discoveredZoneIds);
       ctx.checkpointRegistry.restoreActivated(
@@ -257,54 +310,46 @@ export class SaveRestoreService {
         collectedPickupIds: snap.facility.collectedPickupIds,
       });
 
-      // 2. Power Network
-      if (snap.power.generatorState) {
-        ctx.generatorController.restoreFrom({
+      // 2. Signal/antenna progression comes before power: energizing a circuit
+      // makes the scene bindings reconcile against these states.
+      ctx.receiverController.reset();
+      ctx.receiverController.restoreSnapshot({
+        currentFrequencyMHz: snap.signal.currentFrequencyMHz,
+        bandwidth: snap.signal.bandwidth,
+        decodedSignalIds: snap.signal.decodedSignalIds,
+        ...(snap.signal.controls ? { controls: snap.signal.controls } : {}),
+      });
+      if (snap.signal.progression) {
+        ctx.receiverRuntimeState?.restoreSnapshot(snap.signal.progression);
+      }
+      for (const [pathId, portId] of Object.entries(snap.antenna.waveguidePorts ?? {})) {
+        ctx.waveguideController?.setPort(pathId, portId);
+      }
+      if (snap.antenna.progression) {
+        ctx.antennaRuntimeState?.restoreSnapshot(snap.antenna.progression);
+      }
+      if (snap.antenna.analysis) {
+        ctx.sourceAnalysisController?.restoreSnapshot(snap.antenna.analysis);
+      }
+
+      // 3. Power Network
+      const running = snap.power.generatorState === 'Running';
+      const turning = running || snap.power.generatorState === 'RunningUnstable';
+      ctx.generatorController.restoreFrom(
+        snap.power.generator ?? {
           state: snap.power.generatorState as GeneratorState,
-          fuelValve:
-            snap.power.generatorState === 'Running' ||
-            snap.power.generatorState === 'RunningUnstable'
-              ? 'Open'
-              : 'Closed',
-          starterBattery:
-            snap.power.generatorState === 'Running' ||
-            snap.power.generatorState === 'RunningUnstable'
-              ? 'Connected'
-              : 'Disconnected',
+          fuelValve: turning ? 'Open' : 'Closed',
+          starterBattery: turning ? 'Connected' : 'Disconnected',
           emergencyStop: 'Released',
           selector: 'Manual',
-          mainBreaker: snap.power.generatorState === 'Running' ? 'Closed' : 'Open',
-          warmUpProgress: snap.power.generatorState === 'Running' ? 1 : 0,
+          mainBreaker: running ? 'Closed' : 'Open',
+          warmUpProgress: running ? 1 : 0,
           inspected: true,
-        });
+        },
+      );
+      ctx.hooks?.restoreCircuits(snap.power.activeCircuitIds);
 
-        if (snap.power.generatorState === 'Running') {
-          try {
-            ctx.powerNetwork.setSourceAvailability(
-              'pwr-src-generator' as PowerSourceId,
-              'available',
-            );
-          } catch {
-            // Source not registered in test harness
-          }
-        }
-      }
-
-      if (Array.isArray(snap.power.activeCircuitIds)) {
-        for (const circuitId of snap.power.activeCircuitIds) {
-          try {
-            ctx.powerNetwork.requestCircuit(
-              circuitId as PowerCircuitId,
-              'pwr-src-generator' as PowerSourceId,
-              'on',
-            );
-          } catch {
-            // Ignore circuit errors
-          }
-        }
-      }
-
-      // 3. Inventory & Items
+      // 4. Inventory & Items
       ctx.inventory.reset();
       for (const itemId of snap.inventory.itemIds) {
         try {
@@ -314,19 +359,12 @@ export class SaveRestoreService {
         }
       }
 
-      for (const pickupId of snap.facility.collectedPickupIds) {
-        ctx.facilityState.recordPickupCollected(pickupId);
-        const pickup = ctx.pickupRegistry.get(pickupId);
-        if (pickup && !pickup.isCollected) {
-          (pickup as { isCollected?: boolean }).isCollected = true;
-          for (const m of (pickup as { meshes?: readonly AbstractMesh[] }).meshes ?? []) {
-            m.setEnabled(false);
-            m.isPickable = false;
-          }
-        }
+      const collected = new Set(snap.facility.collectedPickupIds);
+      for (const pickup of ctx.pickupRegistry.getAll()) {
+        pickup.setCollected(collected.has(pickup.id));
       }
 
-      // 4. Doors & Access
+      // 5. Doors & Access
       const openedSet = new Set(snap.facility.openedDoorIds);
       const unlockedSet = new Set(snap.facility.unlockedDoorIds);
       for (const door of ctx.doorRegistry.getAll()) {
@@ -343,40 +381,42 @@ export class SaveRestoreService {
         }
       }
 
-      // 5. Signal & Antenna
-      ctx.receiverController.restoreSnapshot({
-        receiverState: snap.signal.receiverState,
-        currentFrequencyMHz: snap.signal.currentFrequencyMHz,
-        bandwidth: snap.signal.bandwidth,
-        decodedSignalIds: snap.signal.decodedSignalIds,
-      });
-
+      // 6. Antenna mechanics (needs the rooftop circuit from step 3)
       ctx.antennaController.restoreSnapshot({
         selectedArray: snap.antenna.selectedArray,
         azimuth: snap.antenna.azimuth,
         elevation: snap.antenna.elevation,
       });
 
-      // 6. Threat & Event Director / Narrative / Objectives / Hints
-      ctx.threatRuntimeState.restoreSnapshot({
-        threatPhase: snap.threat.threatPhase as ThreatProgressionPhase,
-        completedEventIds: snap.threat.completedEventIds,
-      });
+      // 7. Threat & Event Director / Narrative / Objectives / Hints
+      const encounterResolved = snap.threat.encounterSurvivals > 0;
+      if (ctx.hooks) {
+        ctx.hooks.restoreThreat(encounterResolved);
+      } else {
+        ctx.threatRuntimeState.restoreSnapshot({
+          threatPhase: snap.threat.threatPhase as ThreatProgressionPhase,
+          completedEventIds: snap.threat.completedEventIds,
+        });
+      }
 
       ctx.narrativeRegistry.restoreSnapshot({
         discoveredFacts: snap.narrative.revealedFacts as NarrativeFactId[],
         discoveryTimestamps: {},
       });
 
+      ctx.readDocumentIds?.clear();
+      for (const id of snap.narrative.readDocumentIds) ctx.readDocumentIds?.add(id);
+
       if (snap.investigation && ctx.investigationStore) {
         ctx.investigationStore.restoreSnapshot(snap.investigation);
       }
 
-      if (snap.objectives.activeObjectiveId) {
-        ctx.objectiveController.activateObjective(snap.objectives.activeObjectiveId);
-      }
+      ctx.objectiveController.reset();
       for (const compId of snap.objectives.completedObjectiveIds) {
         ctx.objectiveController.completeObjective(compId);
+      }
+      if (snap.objectives.activeObjectiveId) {
+        ctx.objectiveController.activateObjective(snap.objectives.activeObjectiveId);
       }
 
       ctx.hintController.restoreSnapshot({
@@ -386,19 +426,19 @@ export class SaveRestoreService {
         lastHintText: null,
       });
 
-      // 7. Player Transform
+      // 8. Player Transform
       ctx.controller.teleportTo(
         new Vector3(snap.player.position[0], snap.player.position[1], snap.player.position[2]),
         snap.player.yaw,
         snap.player.pitch ?? 0,
       );
-
-      return true;
     } finally {
       // Release locks and resume physics
       ctx.controller.releaseInputLock(lockToken);
       physicsEngine?.setTimeStep(1 / 60);
     }
+    ctx.hooks?.afterRestore(snap);
+    return true;
   }
 
   /**

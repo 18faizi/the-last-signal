@@ -83,7 +83,7 @@ export class PostEndingView {
 
       <div style="padding: 14px 18px; background: rgba(25, 38, 54, 0.6); border-left: 4px solid #64b5f6; border-radius: 3px;">
         <div style="font-size: 12px; color: #90caf9; font-weight: 600;">
-          AUTHORIZED DIRECTIVE: PROTOCOL ${stats.pathway} — ${option.code}
+          ENDING: ${stats.pathway} — AUTHORIZED DIRECTIVE: PROTOCOL ${stats.pathway} — ${option.code}
         </div>
         <div style="font-size: 16px; font-weight: 600; color: #ffffff; margin-top: 2px;">
           ${option.title}

@@ -65,6 +65,17 @@ export class CheckpointSnapshotManager {
     return snapshot;
   }
 
+  /** Soft-lock check of the live state, without storing a snapshot. */
+  public validateCurrent(now: number = Date.now()): ValidationResult {
+    if (!this.snapshotProvider) return { isValid: true, issues: [] };
+    return ProgressionRecoveryValidator.validateSnapshot({
+      ...this.snapshotProvider(),
+      schemaVersion: 1,
+      timestamp: now,
+      checkpointId: this.latestCheckpointId ?? 'live',
+    });
+  }
+
   public getSnapshot(checkpointId: string): RuntimeCheckpointSnapshot | undefined {
     return this.snapshots.get(checkpointId);
   }

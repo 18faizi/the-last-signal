@@ -24,39 +24,39 @@ export const HINT_CATALOG: readonly ObjectiveHintDefinition[] = [
   },
   {
     objectiveId: 'obj-enter-facility',
-    subtle: 'The facility reception area looks dark and deserted.',
-    directional: 'Head into the lobby reception desk to see if anything was left behind.',
-    specific: 'Read the Security Guard Entry Log document resting on the main desk.',
+    subtle: 'The building is running on emergency lighting only.',
+    directional: 'Someone must have kept the generator building key near the duty station.',
+    specific: 'Take the generator key from the duty desk in the control room, just past the lobby.',
   },
   {
     objectiveId: 'obj-restore-power',
-    subtle: 'The electrical circuits are cold. Heavy conduits lead downstairs.',
-    directional: 'Take the basement stairwell down to the generator room.',
+    subtle: 'The circuits are cold. The station generator is in its own building.',
+    directional: 'The generator building is on the east side of the courtyard.',
     specific:
-      'Ignite the diesel generator unit, then switch on the breaker feeding the second floor control room.',
+      'Open the fuel valve, connect the battery, release the emergency stop, set the selector to manual, hold the starter, close the main breaker, then energize the control room circuit at the distribution panel.',
   },
   {
     objectiveId: 'obj-decode-signal',
-    subtle: 'Static hiss emanates from the main radio console on the upper floor.',
-    directional: 'Upstairs in the control room, inspect the receiver console.',
+    subtle: 'Static hiss comes from the receiver in the control room.',
+    directional: 'Use the receiver console on the west wall of the control room.',
     specific:
-      'Tune the receiver frequency to the anomalous carrier, match the filter band, and press Demodulate.',
+      'Scan the channels for activity, tune the frequency until the signal peaks, then adjust gain, filter and phase until it locks and decodes.',
   },
   {
     objectiveId: 'obj-analyze-source',
-    subtle: 'The telemetry dishes on the tower require physical realignment for full SNR.',
+    subtle: 'The antennas on the roof are not pointing at anything useful.',
     directional:
-      'Calibrate the antenna elevation and azimuth controls, then return to the terminal.',
+      'Energize the rooftop circuit, then use the antenna cabinet and waveguide junction on the roof.',
     specific:
-      'Align antenna waveguides on the roof/tower, then run source analysis on the telemetry terminal.',
+      'Route the east relay waveguide to Receiver Input B, align and sample each of the three arrays, then run the comparison.',
   },
   {
     objectiveId: 'obj-survive-threat',
-    subtle: 'Heavy metallic footsteps reverberate through the ventilation ducts.',
+    subtle: 'You are not alone in the control building.',
     directional:
       'Stay low, break line of sight, and hide in lockers or shadowed alcoves if detected.',
     specific:
-      'Wait for the entity to move away or patrol past, then sprint to the control room entrance.',
+      'If it chases you, sprint through the control room doorway into the lobby. It will not follow you there.',
   },
   {
     objectiveId: 'obj-execute-decision',

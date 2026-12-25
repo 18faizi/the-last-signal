@@ -23,8 +23,6 @@ export interface ReceiverBindingsHandle {
 }
 
 export function bindFacilityReceiver(ctx: FacilitySceneContext): ReceiverBindingsHandle {
-  let receiverActivatedRecorded = false;
-
   const powerBinding = PoweredStateBinding.forCircuit(
     ctx.powerNetwork,
     CIRCUIT_CONTROL_ROOM_ID,
@@ -39,8 +37,8 @@ export function bindFacilityReceiver(ctx: FacilitySceneContext): ReceiverBinding
   );
 
   const unsubscribeMode = ctx.receiverController.subscribeMode((mode) => {
-    if (mode === 'Idle' && !receiverActivatedRecorded) {
-      receiverActivatedRecorded = true;
+    // Every call below is idempotent, so a restarted game records it again.
+    if (mode === 'Idle') {
       ctx.facilityState.recordReceiverActivated();
       ctx.facilityState.tryAdvancePhase('ReceiverActivated');
       ctx.facilityState.tryAdvancePhase('PowerNetworkOperational');

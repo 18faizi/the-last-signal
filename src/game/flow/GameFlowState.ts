@@ -4,7 +4,12 @@
  * Coordinates chapter-level progression, critical-path flow, ending selection,
  * and completion state without duplicating individual domain internals.
  */
-import { type GameChapter, canTransitionChapter, assertChapterTransition } from './GameChapter';
+import {
+  ALL_GAME_CHAPTERS,
+  type GameChapter,
+  canTransitionChapter,
+  assertChapterTransition,
+} from './GameChapter';
 
 export interface GameFlowSnapshot {
   readonly chapter: GameChapter;
@@ -163,6 +168,13 @@ export class GameFlowState {
     this.emit({ kind: 'EndingChosen', endingId });
   }
 
+  /** Undoes chooseEnding() when the ending could not be carried out. */
+  revokeEndingChoice(): void {
+    if (this.endingCompleted) return;
+    this.chosenEnding = null;
+    if (this.currentChapter === 'Ending') this.forceChapter('FinalDecision');
+  }
+
   completeEnding(): void {
     if (this.endingCompleted) return;
     this.endingCompleted = true;
@@ -182,10 +194,6 @@ export class GameFlowState {
   syncObjectives(active: readonly string[], completed: readonly string[]): void {
     this.activeObjectiveIds = [...active];
     this.completedObjectiveIds = [...completed];
-  }
-
-  recordEndingChoice(endingId: string): void {
-    this.chosenEnding = endingId;
   }
 
   captureSnapshot(): GameFlowSnapshot {
@@ -224,6 +232,9 @@ export class GameFlowState {
     this._unlockedEndings = new Set(snapshot.unlockedEndingIds);
     this.chosenEnding = snapshot.chosenEndingId;
     this.endingCompleted = snapshot.gameCompleted;
+    this.finalDecisionUnlocked =
+      ALL_GAME_CHAPTERS.indexOf(snapshot.chapter) >= ALL_GAME_CHAPTERS.indexOf('FinalDecision');
+    this.postEndingActive = snapshot.chapter === 'PostCompletion';
   }
 
   reset(): void {

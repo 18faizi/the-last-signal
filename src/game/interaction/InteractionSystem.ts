@@ -243,6 +243,29 @@ export class InteractionSystem implements Disposable {
     return true;
   }
 
+  /**
+   * Enters a full-screen mode owned by the scene (final decision terminal,
+   * ending sequence). Refused unless the player is in plain gameplay, so it
+   * can never stack on hiding, a panel, a document or the inventory. The one
+   * allowed hand-over is final-decision -> ending.
+   */
+  enterSceneMode(mode: 'final-decision' | 'ending'): boolean {
+    if (this.mode === 'final-decision' && mode === 'ending') {
+      this.transition('ending');
+      return true;
+    }
+    if (this.mode !== 'gameplay') return false;
+    this.transition('transitioning');
+    this.enterOverlayMode(mode);
+    return true;
+  }
+
+  leaveSceneMode(): void {
+    if (this.mode === 'final-decision' || this.mode === 'ending') {
+      this.transition('gameplay');
+    }
+  }
+
   private openInventory(): void {
     const viewer = this.deps.inventoryViewer;
     if (viewer === undefined || viewer === null) {
@@ -357,6 +380,12 @@ export class InteractionSystem implements Disposable {
         this.interactQueued = false;
         session.close();
       }
+      return;
+    }
+
+    if (this.mode === 'final-decision' || this.mode === 'ending') {
+      // Owned by the scene, which calls leaveSceneMode() when it closes.
+      this.interactQueued = false;
       return;
     }
 
@@ -612,7 +641,15 @@ export class InteractionSystem implements Disposable {
   }
 
   private enterOverlayMode(
-    mode: 'inspecting' | 'reading' | 'power-panel' | 'receiver' | 'antenna-panel' | 'hiding',
+    mode:
+      | 'inspecting'
+      | 'reading'
+      | 'power-panel'
+      | 'receiver'
+      | 'antenna-panel'
+      | 'hiding'
+      | 'final-decision'
+      | 'ending',
   ): void {
     this.transition(mode);
     this.cancelHoldIfActive();

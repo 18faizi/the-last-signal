@@ -87,6 +87,14 @@ export class AntennaRuntimeState {
     this.emit({ kind: 'reset' });
   }
 
+  /** Save restore. Silent: the scene re-syncs its own flow afterwards. */
+  restoreSnapshot(snapshot: AntennaRuntimeSnapshot): void {
+    this.phase = snapshot.antennaPhase;
+    this.sampledArrayIds.clear();
+    for (const id of snapshot.sampledArrayIds) this.sampledArrayIds.add(id);
+    this.complete = snapshot.revealComplete;
+  }
+
   subscribe(listener: AntennaRuntimeListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

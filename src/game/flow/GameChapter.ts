@@ -58,21 +58,21 @@ export const CHAPTER_DEFINITIONS: Readonly<Record<GameChapter, ChapterDefinition
     id: 'Arrival',
     displayName: 'The Approach',
     summary: 'Arrive at the mountain road leading to the abandoned Northern Relay Station.',
-    primaryObjectiveId: 'obj-reach-station',
+    primaryObjectiveId: 'obj-reach-gate',
     allowedNextChapters: ['CompoundEntry'],
   },
   CompoundEntry: {
     id: 'CompoundEntry',
     displayName: 'Perimeter Breach',
     summary: 'Find a way past the locked perimeter gate into the facility compound.',
-    primaryObjectiveId: 'obj-enter-compound',
+    primaryObjectiveId: 'obj-unlock-gate',
     allowedNextChapters: ['FacilityInvestigation'],
   },
   FacilityInvestigation: {
     id: 'FacilityInvestigation',
     displayName: 'Silent Facility',
     summary: 'Investigate the dead control building and discover the primary power outage.',
-    primaryObjectiveId: 'obj-investigate-facility',
+    primaryObjectiveId: 'obj-enter-facility',
     allowedNextChapters: ['PowerRestoration'],
   },
   PowerRestoration: {
@@ -87,7 +87,7 @@ export const CHAPTER_DEFINITIONS: Readonly<Record<GameChapter, ChapterDefinition
     displayName: 'The Signal',
     summary:
       'Operate receiver unit R-2, tune the anomalous frequency, and isolate the transmission.',
-    primaryObjectiveId: 'obj-isolate-transmission',
+    primaryObjectiveId: 'obj-decode-signal',
     allowedNextChapters: ['SourceAnalysis'],
   },
   SourceAnalysis: {
@@ -95,7 +95,7 @@ export const CHAPTER_DEFINITIONS: Readonly<Record<GameChapter, ChapterDefinition
     displayName: 'The Loop',
     summary:
       'Align rooftop antenna arrays, correct the waveguide route, and determine signal origin.',
-    primaryObjectiveId: 'obj-determine-source',
+    primaryObjectiveId: 'obj-analyze-source',
     allowedNextChapters: ['ThreatAftermath'],
   },
   ThreatAftermath: {
@@ -103,7 +103,7 @@ export const CHAPTER_DEFINITIONS: Readonly<Record<GameChapter, ChapterDefinition
     displayName: 'The Presence',
     summary:
       'Survive the disturbance sequence and avoid the anomalous presence in the control building.',
-    primaryObjectiveId: 'obj-avoid-presence',
+    primaryObjectiveId: 'obj-survive-threat',
     allowedNextChapters: ['FinalDecision'],
   },
   FinalDecision: {
@@ -111,21 +111,21 @@ export const CHAPTER_DEFINITIONS: Readonly<Record<GameChapter, ChapterDefinition
     displayName: 'Final Decision',
     summary:
       'Access the primary control console and decide the fate of the signal transmission loop.',
-    primaryObjectiveId: 'obj-final-decision',
+    primaryObjectiveId: 'obj-execute-decision',
     allowedNextChapters: ['Ending'],
   },
   Ending: {
     id: 'Ending',
     displayName: 'Resolution',
     summary: 'The chosen sequence executes across the facility systems.',
-    primaryObjectiveId: 'obj-final-decision',
+    primaryObjectiveId: 'obj-execute-decision',
     allowedNextChapters: ['PostCompletion'],
   },
   PostCompletion: {
     id: 'PostCompletion',
     displayName: 'Station Logged',
     summary: 'The outcome has settled. Review findings, restart, or continue exploration.',
-    primaryObjectiveId: 'obj-final-decision',
+    primaryObjectiveId: 'obj-execute-decision',
     allowedNextChapters: ['Arrival'], // Can restart to Arrival
   },
 };

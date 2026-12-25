@@ -172,6 +172,15 @@ export class SourceAnalysisController {
     this.sequenceCounter = 0;
   }
 
+  /** Save restore. Silent: no sample/resolution events are replayed. */
+  restoreSnapshot(snapshot: Pick<SourceAnalysisSnapshot, 'state' | 'samples' | 'result'>): void {
+    this.samples.clear();
+    for (const sample of snapshot.samples) this.samples.set(sample.arrayId, sample);
+    this.sequenceCounter = snapshot.samples.length;
+    this.state = snapshot.state;
+    this.result = snapshot.result;
+  }
+
   subscribe(listener: (event: SourceAnalysisEvent) => void): () => void {
     return this.bus.subscribe(listener);
   }

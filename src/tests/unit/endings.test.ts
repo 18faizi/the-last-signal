@@ -4,74 +4,129 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { FinalDecisionController } from '../../game/decision/FinalDecisionController';
+import { applyAtomically } from '../../game/endings/AtomicEffects';
 import { EndingSequenceController } from '../../game/endings/EndingSequenceController';
 import { RestartController } from '../../game/flow/RestartController';
 import { NarrativeFactRegistry } from '../../game/narrative/NarrativeFactRegistry';
 
+type FactId = Parameters<NarrativeFactRegistry['unlockFact']>[0];
+
+/** Everything true once the encounter is over and the terminal has been opened. */
+const AT_TERMINAL: FactId[] = [
+  'LocalLoopResultRevealed',
+  'ThreatEncounterSurvived',
+  'FinalTerminalAccessed',
+];
+
+function setup(facts: FactId[], world = { rooftop: false, archive: false }) {
+  const narrative = new NarrativeFactRegistry();
+  for (const fact of facts) narrative.unlockFact(fact);
+  const decision = new FinalDecisionController(narrative, {
+    isRooftopCircuitEnergized: () => world.rooftop,
+    isArchiveAreaDiscovered: () => world.archive,
+  });
+  return { narrative, decision, world };
+}
+
 describe('FinalDecisionController', () => {
-  it('allows SILENCE pathway unconditionally', () => {
-    const narrative = new NarrativeFactRegistry();
-    const decision = new FinalDecisionController(narrative);
-
-    const check = decision.checkPrerequisites('SILENCE');
-    expect(check.available).toBe(true);
-    expect(check.missingPrerequisites.length).toBe(0);
-
-    const selected = decision.selectPathway('SILENCE');
-    expect(selected).toBe(true);
-    expect(decision.getSelectedPathway()).toBe('SILENCE');
-
-    const confirmed = decision.confirmSelectedPathway();
-    expect(confirmed).toBe('SILENCE');
-    expect(decision.getConfirmedPathway()).toBe('SILENCE');
+  it('keeps the terminal locked until the source is known and the encounter survived', () => {
+    const { narrative, decision } = setup([]);
+    expect(decision.checkTerminalAccess()).toMatchObject({ available: false });
+    narrative.unlockFact('LocalLoopResultRevealed');
+    expect(decision.checkTerminalAccess()).toMatchObject({ available: false });
+    narrative.unlockFact('ThreatEncounterSurvived');
+    expect(decision.checkTerminalAccess()).toEqual({ available: true });
   });
 
-  it('blocks RESPONSE until prerequisites are met in NarrativeFactRegistry', () => {
-    const narrative = new NarrativeFactRegistry();
-    const decision = new FinalDecisionController(narrative);
+  it('SILENCE needs the encounter survived and the terminal accessed', () => {
+    const { narrative, decision } = setup([]);
+    expect(decision.checkPrerequisites('SILENCE').missingPrerequisites).toHaveLength(2);
+    expect(decision.selectPathway('SILENCE')).toBe(false);
 
-    // Initial check: missing both facts
-    const initialCheck = decision.checkPrerequisites('RESPONSE');
-    expect(initialCheck.available).toBe(false);
-    expect(initialCheck.missingPrerequisites.length).toBe(2);
+    narrative.unlockFact('ThreatEncounterSurvived');
+    expect(decision.selectPathway('SILENCE')).toBe(false);
 
-    expect(decision.selectPathway('RESPONSE')).toBe(false);
+    narrative.unlockFact('FinalTerminalAccessed');
+    expect(decision.selectPathway('SILENCE')).toBe(true);
+    expect(decision.confirmSelectedPathway()).toBe('SILENCE');
+  });
 
-    // Unlock one prerequisite
+  it('RESPONSE lists exactly what is missing, including a dark rooftop circuit', () => {
+    const { narrative, decision, world } = setup(AT_TERMINAL);
+    expect(decision.checkPrerequisites('RESPONSE').missingPrerequisites).toHaveLength(3);
     narrative.unlockFact('FirstTransmissionDecoded');
-    const midCheck = decision.checkPrerequisites('RESPONSE');
-    expect(midCheck.available).toBe(false);
-    expect(midCheck.missingPrerequisites.length).toBe(1);
-
-    // Unlock both prerequisites
     narrative.unlockFact('AntennaAligned');
-    const finalCheck = decision.checkPrerequisites('RESPONSE');
-    expect(finalCheck.available).toBe(true);
+    expect(decision.checkPrerequisites('RESPONSE').missingPrerequisites).toEqual([
+      'Rooftop antenna circuit not energized',
+    ]);
+    world.rooftop = true;
     expect(decision.selectPathway('RESPONSE')).toBe(true);
   });
 
-  it('blocks ARCHIVE until source analysis and archive document are discovered', () => {
-    const narrative = new NarrativeFactRegistry();
-    const decision = new FinalDecisionController(narrative);
-
-    expect(decision.checkPrerequisites('ARCHIVE').available).toBe(false);
-
-    narrative.unlockFact('LocalLoopResultRevealed');
+  it('ARCHIVE needs the archive located and its evidence read', () => {
+    const { narrative, decision, world } = setup(AT_TERMINAL);
+    expect(decision.checkPrerequisites('ARCHIVE').missingPrerequisites).toHaveLength(2);
+    world.archive = true;
+    expect(decision.selectPathway('ARCHIVE')).toBe(false);
     narrative.unlockFact('ArchiveEvidenceDiscovered');
-
-    expect(decision.checkPrerequisites('ARCHIVE').available).toBe(true);
     expect(decision.selectPathway('ARCHIVE')).toBe(true);
   });
 
-  it('handles cancellation and reset correctly', () => {
-    const narrative = new NarrativeFactRegistry();
-    const decision = new FinalDecisionController(narrative);
+  it('re-checks the world at confirmation time', () => {
+    const { decision, world } = setup(
+      [...AT_TERMINAL, 'FirstTransmissionDecoded', 'AntennaAligned'],
+      { rooftop: true, archive: false },
+    );
+    decision.selectPathway('RESPONSE');
+    world.rooftop = false;
+    expect(decision.confirmSelectedPathway()).toBeNull();
+    expect(decision.getConfirmedPathway()).toBeNull();
+  });
 
+  it('commits once: no duplicate confirm, no reselection, terminal locked', () => {
+    const { decision } = setup(AT_TERMINAL);
     decision.selectPathway('SILENCE');
-    expect(decision.getSelectedPathway()).toBe('SILENCE');
+    expect(decision.confirmSelectedPathway()).toBe('SILENCE');
+    expect(decision.confirmSelectedPathway()).toBeNull();
+    expect(decision.selectPathway('SILENCE')).toBe(false);
+    expect(decision.checkTerminalAccess()).toMatchObject({ available: false });
+  });
 
+  it('allows another attempt after a revoked confirmation', () => {
+    const { decision } = setup(AT_TERMINAL);
+    decision.selectPathway('SILENCE');
+    decision.confirmSelectedPathway();
+    decision.revokeConfirmation();
+    expect(decision.selectPathway('SILENCE')).toBe(true);
+    expect(decision.confirmSelectedPathway()).toBe('SILENCE');
+  });
+
+  it('cancels a selection', () => {
+    const { decision } = setup(AT_TERMINAL);
+    decision.selectPathway('SILENCE');
     decision.cancelSelection();
     expect(decision.getSelectedPathway()).toBeNull();
+  });
+});
+
+describe('applyAtomically', () => {
+  it('undoes applied effects in reverse order when a later one throws', () => {
+    const log: string[] = [];
+    const effect = (label: string) => ({
+      label,
+      apply: () => {
+        log.push(`+${label}`);
+        return () => log.push(`-${label}`);
+      },
+    });
+    const bad = {
+      label: 'bad',
+      apply: () => {
+        throw new Error('boom');
+      },
+    };
+    expect(() => applyAtomically([effect('a'), effect('b'), bad, effect('c')])).toThrow('bad');
+    expect(log).toEqual(['+a', '+b', '-b', '-a']);
   });
 });
 

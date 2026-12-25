@@ -12,14 +12,21 @@ import type { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { FacilitySceneContext } from '../FacilitySceneContext';
+import type { TerminalAccess } from '../../../game/decision/FinalDecisionController';
 import type { InteractionTarget } from '../../../game/interaction/InteractionTarget';
 
 export const COMMAND_TERMINAL_TARGET_ID = 'fg-command-terminal';
 
+export interface CommandTerminalPort {
+  checkAccess(): TerminalAccess;
+  /** Returns false when the terminal could not be opened. */
+  onActivate(): boolean;
+}
+
 export function buildCommandTerminal(
   ctx: FacilitySceneContext,
   scene: Scene,
-  onActivate: () => void,
+  terminal: CommandTerminalPort,
 ): void {
   // Main desk / terminal podium
   const terminalMesh = CreateBox(
@@ -99,12 +106,15 @@ export function buildCommandTerminal(
       verb: 'ACCESS',
       label: 'COMMAND PROTOCOL TERMINAL',
     }),
-    getAvailability: () => ({
-      status: 'available',
-    }),
+    getAvailability: () => {
+      const access = terminal.checkAccess();
+      return access.available
+        ? { status: 'available' }
+        : { status: 'disabled', reason: access.reason };
+    },
     interact: () => {
+      if (!terminal.onActivate()) return { status: 'failed', message: 'TERMINAL UNAVAILABLE' };
       ctx.checkpointRegistry.activate('fg-cp-command-terminal');
-      onActivate();
       return { status: 'completed' };
     },
   };

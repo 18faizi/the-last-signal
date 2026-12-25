@@ -9,7 +9,8 @@ import { type FinalDecisionController } from '../../game/decision/FinalDecisionC
 import type { EndingPathway } from '../../game/flow/GameChapter';
 
 export interface FinalDecisionViewCallbacks {
-  readonly onConfirmed: (pathway: EndingPathway) => void;
+  /** The owner confirms the selected pathway; on failure it calls showFailure(). */
+  readonly onConfirm: () => void;
   readonly onClose: () => void;
 }
 
@@ -150,10 +151,18 @@ export class FinalDecisionView {
   }
 
   private confirm(): void {
-    const pathway = this.controller.confirmSelectedPathway();
-    if (pathway) {
-      this.callbacks.onConfirmed(pathway);
-    }
+    this.callbacks.onConfirm();
+  }
+
+  /** Back to the option list with an error line, ready for another attempt. */
+  public showFailure(message: string): void {
+    this.render();
+    const alert = document.createElement('div');
+    alert.className = 'decision-failure';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = message;
+    Object.assign(alert.style, { color: '#e28774', fontSize: '13px', marginTop: '12px' });
+    this.contentContainer.appendChild(alert);
   }
 
   public render(): void {

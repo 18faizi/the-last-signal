@@ -96,6 +96,12 @@ export interface ThreatBindingsHandle {
   getDebugFields(): ReadonlyArray<readonly [string, string]>;
   /** Full dev reset of every threat/event/hiding/safe-zone runtime state. */
   resetAll(): void;
+  /**
+   * Save restore. A resolved encounter stays resolved; anything earlier
+   * restarts the authored sequence from the antenna reveal, so a save made
+   * mid-encounter can never load into a half-played, unfinishable state.
+   */
+  restore(encounterResolved: boolean): void;
   dispose(): void;
 }
 
@@ -690,6 +696,32 @@ export function bindFacilityThreat(deps: ThreatBindingsDeps): ThreatBindingsHand
   }
   director.evaluate();
 
+  const resetAll = (): void => {
+    hidingSession.close();
+    hidingController.reset();
+    threatController.reset();
+    manifestationController.reset();
+    stimuli.reset();
+    stimulusAdapter.reset();
+    director.reset();
+    threatRuntimeState.reset();
+    props.reset();
+    hidingPromptGate.enabled = false;
+    detectionMeter.hide();
+    encounterStatus.hideAll();
+    losBlocked = true;
+    exposure = 1;
+    playerWasInSafeZone = false;
+    resetInFlight = false;
+    manifestationDirector.reset(lightProxies);
+    maybeDetachHeavyObserver();
+    // Re-run first-bind reconciliation for the fresh playthrough.
+    if (ctx.antennaRuntimeState.isRevealComplete) {
+      threatRuntimeState.tryAdvancePhase('AntennaAftermathPending');
+    }
+    director.evaluate();
+  };
+
   return {
     director,
     getDevMessages: () => devMessages,
@@ -725,30 +757,18 @@ export function bindFacilityThreat(deps: ThreatBindingsDeps): ThreatBindingsHand
         ],
       ];
     },
-    resetAll: () => {
-      hidingSession.close();
-      hidingController.reset();
-      threatController.reset();
-      manifestationController.reset();
-      stimuli.reset();
-      stimulusAdapter.reset();
-      director.reset();
-      threatRuntimeState.reset();
-      props.reset();
-      hidingPromptGate.enabled = false;
-      detectionMeter.hide();
-      encounterStatus.hideAll();
-      losBlocked = true;
-      exposure = 1;
-      playerWasInSafeZone = false;
-      resetInFlight = false;
-      manifestationDirector.reset(lightProxies);
-      maybeDetachHeavyObserver();
-      // Re-run first-bind reconciliation for the fresh playthrough.
-      if (ctx.antennaRuntimeState.isRevealComplete) {
-        threatRuntimeState.tryAdvancePhase('AntennaAftermathPending');
-      }
-      director.evaluate();
+    resetAll,
+    restore: (encounterResolved) => {
+      resetAll();
+      if (!encounterResolved) return;
+      threatController.restoreResolved();
+      director.restoreFired(FACILITY_THREAT_EVENTS.filter((e) => e.oneShot).map((e) => e.id));
+      threatRuntimeState.restoreSnapshot({
+        threatPhase: 'ThreatFoundationComplete',
+        completedEncounterIds: [FIRST_CONTACT_RESET_PLAN.encounterId],
+        safeZoneReached: true,
+      });
+      hidingPromptGate.enabled = true;
     },
     manifestationDirector,
     dispose: () => {

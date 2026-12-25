@@ -102,14 +102,27 @@ export class InspectablePickupTarget implements InspectableTarget {
     }
     this.collected = true;
     this.inventory.add(this.def.itemId, this.def.quantity ?? 1);
-    for (const mesh of this.meshes) {
-      mesh.isVisible = false;
-      mesh.isPickable = false;
-    }
+    this.applyMeshState();
     this.onCollect?.();
   }
 
   get isCollected(): boolean {
     return this.collected;
+  }
+
+  /**
+   * Sets the collected state without touching the inventory (restart and
+   * save restore own the inventory separately).
+   */
+  setCollected(collected: boolean): void {
+    this.collected = collected;
+    this.applyMeshState();
+  }
+
+  private applyMeshState(): void {
+    for (const mesh of this.meshes) {
+      mesh.setEnabled(!this.collected);
+      mesh.isPickable = !this.collected;
+    }
   }
 }

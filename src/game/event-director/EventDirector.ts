@@ -164,6 +164,18 @@ export class EventDirector {
     this.clock = 0;
   }
 
+  /** Save restore: marks events as already fired without running their actions. */
+  restoreFired(eventIds: readonly string[]): void {
+    for (const id of eventIds) {
+      const runtime = this.events.get(id);
+      if (runtime === undefined) continue;
+      runtime.state = 'Fired';
+      runtime.delayRemaining = 0;
+      runtime.firedAtClock = this.clock;
+      runtime.fireCount = 1;
+    }
+  }
+
   dispose(): void {
     this.events.clear();
     this.listeners.clear();

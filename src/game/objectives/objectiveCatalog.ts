@@ -21,20 +21,25 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     id: 'obj-unlock-gate',
     chapterId: 'ch-compound-entry',
     title: 'Gain Entry to the Compound',
-    description: 'Unlock the perimeter gate and cross the exterior courtyard to the facility door.',
+    description: 'Unlock the perimeter gate and cross the courtyard north to the control building.',
     category: 'Access',
-    hintText: 'Locate the gate key in the guard kiosk or inspect the lock mechanism.',
+    hintText: 'The gate key is in the security booth beside the gate.',
   },
   // Chapter 3: Facility Investigation
   {
     id: 'obj-enter-facility',
     chapterId: 'ch-facility-investigation',
-    title: 'Investigate Facility Ground Floor',
-    description: 'Enter the main lobby, assess station status, and search for access logs.',
+    title: 'Investigate the Control Building',
+    description:
+      'The station has no main power. Search the control room for a way into the generator building.',
     category: 'Investigate',
-    hintText: 'Inspect the document binder on the lobby security desk.',
+    hintText: 'Check the duty desk in the control room.',
     steps: [
-      { id: 'step-read-log', description: 'Review the security guard entry log', completed: false },
+      {
+        id: 'step-find-generator-key',
+        description: 'Find the generator building key',
+        completed: false,
+      },
     ],
   },
   // Chapter 4: Power Restoration
@@ -43,14 +48,14 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     chapterId: 'ch-power-restoration',
     title: 'Restore Station Power',
     description:
-      'Navigate to the basement generator room, ignite the diesel engine, and route power to the control wing.',
+      'Cross the courtyard east to the generator building, start the generator, then route power to the control room.',
     category: 'Restore',
-    hintText: 'Head down the maintenance stairs to the basement generator vault.',
+    hintText: 'The distribution panel is on the west wall of the control room.',
     steps: [
       { id: 'step-start-gen', description: 'Start the diesel generator', completed: false },
       {
         id: 'step-route-breaker',
-        description: 'Route breaker power to the upper control deck',
+        description: 'Energize the control room circuit at the distribution panel',
         completed: false,
       },
     ],
@@ -60,8 +65,7 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     id: 'obj-decode-signal',
     chapterId: 'ch-signal-discovery',
     title: 'Tune and Decode Signal',
-    description:
-      'Access the second floor control room, calibrate the receiver tuner, and decode the incoming packet.',
+    description: 'Calibrate the receiver in the control room and decode the incoming transmission.',
     category: 'Operate',
     hintText: 'Interact with the receiver console in the control room.',
     steps: [
@@ -83,18 +87,18 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     chapterId: 'ch-source-analysis',
     title: 'Analyze Signal Source',
     description:
-      'Align the antenna array to maximize telemetry and run origin analysis on the telemetry terminal.',
+      'Power the rooftop antenna circuit, correct the waveguide, align all three arrays and compare their samples.',
     category: 'Operate',
-    hintText: 'Align the exterior antenna mast and use the telemetry computer.',
+    hintText: 'The antenna cabinet and waveguide junction are on the roof of the control building.',
     steps: [
       {
         id: 'step-align-antenna',
-        description: 'Align azimuth and elevation waveguides',
+        description: 'Align an antenna array',
         completed: false,
       },
       {
         id: 'step-run-telemetry',
-        description: 'Run loopback source telemetry analysis',
+        description: 'Compare the samples from all three arrays',
         completed: false,
       },
     ],
@@ -105,9 +109,9 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     chapterId: 'ch-threat-aftermath',
     title: 'Survive Threat Encounter',
     description:
-      'The facility grid has suffered an emergency trip. Evade anomalous entity and re-enter the control deck.',
+      'Something is inside the control building. Return to the control room, stay out of sight, and get back to the lobby.',
     category: 'Survive',
-    hintText: 'Use lockers or dark corners to break line of sight if the entity patrols near.',
+    hintText: 'Hide in lockers or under the desk. If it chases you, run for the lobby.',
   },
   // Chapter 8: Final Decision
   {

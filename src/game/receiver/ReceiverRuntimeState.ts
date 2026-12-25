@@ -85,6 +85,14 @@ export class ReceiverRuntimeState {
     this.emit({ kind: 'reset' });
   }
 
+  /** Save restore. Silent: the scene re-syncs its own flow afterwards. */
+  restoreSnapshot(snapshot: ReceiverRuntimeSnapshot): void {
+    this.phase = snapshot.signalPhase;
+    this.decodedSignalIds.clear();
+    for (const id of snapshot.decodedSignalIds) this.decodedSignalIds.add(id);
+    this.complete = snapshot.puzzleComplete;
+  }
+
   subscribe(listener: ReceiverRuntimeListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

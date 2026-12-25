@@ -213,6 +213,16 @@ export class DoorController {
     this.updateColor();
   }
 
+  /** Back to how the door starts a new game: closed, and locked if it has a lock. */
+  resetToInitial(): void {
+    if (this.lockDef !== null) {
+      this.forceLock();
+    } else {
+      this.forceUnlock();
+    }
+    this.forceClosed();
+  }
+
   /**
    * Per-frame update. Call from the scene's onBeforeRender observer.
    * deltaSeconds: time since last frame, capped externally.

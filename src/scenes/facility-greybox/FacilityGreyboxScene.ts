@@ -96,6 +96,8 @@ import {
   FACILITY_POWER_LOADS,
   GENERATOR_SOURCE_ID,
   BATTERY_SOURCE_ID,
+  CIRCUIT_CONTROL_ROOM_ID,
+  CIRCUIT_ROOFTOP_ANTENNA_ID,
 } from './power/facilityPowerDefinitions';
 import { buildDistributionPanel } from './power/buildDistributionPanel';
 import { buildPoweredIndicators, INDICATORS } from './power/buildPoweredIndicators';
@@ -154,6 +156,9 @@ import {
   FACILITY_SAFE_ZONES,
   FACILITY_MANIFESTATIONS,
   FACILITY_HIDING_SPOTS,
+  ENCOUNTER_FIRST_CONTACT_ID,
+  LIGHT_CTRL_CORRIDOR,
+  PHONE_DUTY_DESK,
 } from './threat/facilityThreatDefinitions';
 import { FACILITY_THREAT_EVENTS } from './threat/facilityEncounterDefinitions';
 import { buildThreatProps } from './threat/buildThreatManifestation';
@@ -164,8 +169,14 @@ import type { EndingPathway, GameChapterId } from '../../game/flow/GameChapter';
 import { ObjectiveController } from '../../game/objectives/ObjectiveController';
 import { ObjectiveHUDView } from '../../ui/objectives/ObjectiveHUDView';
 import { HintController } from '../../game/hints/HintController';
-import { NarrativeFactRegistry } from '../../game/narrative/NarrativeFactRegistry';
+import {
+  NARRATIVE_FACT_DEFINITIONS,
+  NarrativeFactRegistry,
+} from '../../game/narrative/NarrativeFactRegistry';
+import { GameError } from '../../core/errors/GameError';
 import { CheckpointSnapshotManager } from '../../game/checkpoint/CheckpointSnapshotManager';
+import { GameFlowCoordinator, isEarnedFact } from '../../game/flow/GameFlowCoordinator';
+import { applyAtomically, type AtomicEffect } from '../../game/endings/AtomicEffects';
 import { FinalDecisionController } from '../../game/decision/FinalDecisionController';
 import { FinalDecisionView } from '../../ui/decision/FinalDecisionView';
 import { EndingSequenceController } from '../../game/endings/EndingSequenceController';
@@ -312,10 +323,14 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       devSpeedupMultiplier: context.environment.isDevelopment ? 5.0 : 1.0,
     });
     const checkpointSnapshotManager = new CheckpointSnapshotManager();
-    const finalDecisionController = new FinalDecisionController(narrativeRegistry);
+    const finalDecisionController = new FinalDecisionController(narrativeRegistry, {
+      isRooftopCircuitEnergized: () => powerNetwork.isCircuitEnergized(CIRCUIT_ROOFTOP_ANTENNA_ID),
+      isArchiveAreaDiscovered: () => zoneRegistry.isDiscovered('fg-zone-archive'),
+    });
+    const readDocumentIds = new Set<string>();
     const endingSequenceController = new EndingSequenceController();
     const restartController = new RestartController();
-    let openFinalDecisionHandler: () => void = () => {};
+    let openFinalDecisionHandler: () => boolean = () => false;
 
     // ----- Register static definitions -------------------------------------
     for (const itemDef of FACILITY_ITEM_DEFS) {
@@ -338,10 +353,16 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     }
 
     investigationStore.subscribeEvents((event) => {
-      if (event.kind === 'clue-discovered' && event.clue.narrativeFactId) {
-        narrativeRegistry.unlockFact(event.clue.narrativeFactId);
-      } else if (event.kind === 'chain-resolved' && event.chain.resolvedFactId) {
-        narrativeRegistry.unlockFact(event.chain.resolvedFactId);
+      const factId =
+        event.kind === 'clue-discovered'
+          ? event.clue.narrativeFactId
+          : event.kind === 'chain-resolved'
+            ? event.chain.resolvedFactId
+            : undefined;
+      // Reading about something is not doing it: earned facts stay with the
+      // systems that observe the real event (see GameFlowCoordinator).
+      if (factId !== undefined && !isEarnedFact(factId)) {
+        narrativeRegistry.unlockFact(factId);
       }
     });
     for (const zone of FACILITY_ZONES) {
@@ -517,7 +538,10 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     buildRooftopAntennaDeck(ctx, scene);
     buildDistributionPanel(ctx, scene);
     buildReceiverConsole(ctx, scene);
-    buildCommandTerminal(ctx, scene, () => openFinalDecisionHandler());
+    buildCommandTerminal(ctx, scene, {
+      checkAccess: () => finalDecisionController.checkTerminalAccess(),
+      onActivate: () => openFinalDecisionHandler(),
+    });
     buildAntennaControls(ctx, scene);
     buildWaveguideNetwork(ctx, scene);
     const dishAssemblyPositions = new Map<string, Vector3>([
@@ -739,6 +763,23 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         controller.releaseInputLock(decisionInputLock);
         decisionInputLock = null;
       }
+      finalDecisionController.cancelSelection();
+      interaction.leaveSceneMode();
+      controller.setPointerLockPromptSuppressed(false);
+      objectiveHUDView.setModalSuppressed(false);
+    };
+
+    /** Tears down the ending overlays and hands input back to the player. */
+    const closeEnding = () => {
+      activeEndingCinematicView?.dispose();
+      activeEndingCinematicView = null;
+      activePostEndingView?.dispose();
+      activePostEndingView = null;
+      if (endingInputLock) {
+        controller.releaseInputLock(endingInputLock);
+        endingInputLock = null;
+      }
+      interaction.leaveSceneMode();
       controller.setPointerLockPromptSuppressed(false);
       objectiveHUDView.setModalSuppressed(false);
     };
@@ -748,87 +789,155 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         pathway,
         elapsedSeconds: gameFlowState.elapsedPlaytimeSeconds,
         discoveredFactsCount: narrativeRegistry.getDiscoveredFacts().length,
-        totalFactsCount: 9,
-        readDocumentsCount: 6,
-        totalDocumentsCount: 6,
+        totalFactsCount: Object.keys(NARRATIVE_FACT_DEFINITIONS).length,
+        readDocumentsCount: FACILITY_DOCUMENTS.filter((d) => readDocumentIds.has(d.id)).length,
+        totalDocumentsCount: FACILITY_DOCUMENTS.length,
         checkpointsCount: checkpointRegistry.activatedCount,
         totalCheckpointsCount: checkpointRegistry.totalCount,
       };
 
       activePostEndingView = new PostEndingView(context.overlayParent, stats, {
-        onRestart: () => {
-          if (activePostEndingView) {
-            activePostEndingView.dispose();
-            activePostEndingView = null;
-          }
-          if (endingInputLock) {
-            controller.releaseInputLock(endingInputLock);
-            endingInputLock = null;
-          }
-          controller.setPointerLockPromptSuppressed(false);
-          objectiveHUDView.setModalSuppressed(false);
-          restartController.restart();
-        },
-        onContinueExploring: () => {
-          if (activePostEndingView) {
-            activePostEndingView.dispose();
-            activePostEndingView = null;
-          }
-          if (endingInputLock) {
-            controller.releaseInputLock(endingInputLock);
-            endingInputLock = null;
-          }
-          controller.setPointerLockPromptSuppressed(false);
-          objectiveHUDView.setModalSuppressed(false);
-          if (gameFlowState.canAdvanceTo('FinalDecision')) {
-            gameFlowState.transitionChapter('FinalDecision');
-          } else {
-            gameFlowState.forceChapter('FinalDecision');
-          }
-          objectiveController.activateObjective('obj-execute-decision');
-        },
+        onRestart: () => restartController.restart(),
+        // The outcome stays recorded: the terminal remains locked until restart.
+        onContinueExploring: () => closeEnding(),
       });
+    };
+
+    const operateBreaker = (circuitId: PowerCircuitId, closed: boolean): AtomicEffect => ({
+      label: `${closed ? 'close' : 'open'} breaker ${circuitId}`,
+      apply: () => {
+        const breaker = breakers.get(circuitId);
+        if (breaker === undefined) throw new Error(`No breaker for ${circuitId}`);
+        if (breaker.isClosed === closed) return () => {};
+        const result = closed ? breaker.close() : breaker.open();
+        if (!result.ok) throw new Error(result.reason ?? 'BREAKER REJECTED');
+        return () => {
+          if (closed) breaker.open();
+          else breaker.close();
+        };
+      },
+    });
+    const isolateWaveguides = (): AtomicEffect[] =>
+      waveguideController.getAllSnapshots().map(({ id, currentPortId }) => ({
+        label: `isolate waveguide ${id}`,
+        apply: () => {
+          const { correctPortId } = waveguideController.getDefinition(id) ?? {};
+          const idlePort = waveguideController
+            .listPortOptions(id)
+            .find((port) => port.id !== correctPortId);
+          if (idlePort === undefined) throw new Error(`No idle port on ${id}`);
+          waveguideController.setPort(id, idlePort.id);
+          return () => waveguideController.setPort(id, currentPortId);
+        },
+      }));
+    const disturbLight = (lightId: string): AtomicEffect => ({
+      label: `disturb ${lightId}`,
+      apply: () => {
+        const light = threatProps.lights.get(lightId);
+        if (light === undefined) throw new Error(`No fixture ${lightId}`);
+        const previous = light.mode;
+        light.setMode('blink');
+        return () => light.setMode(previous);
+      },
+    });
+
+    /** What each protocol does to the station, through the same controls the player uses. */
+    const endingEffects = (pathway: EndingPathway): AtomicEffect[] => {
+      switch (pathway) {
+        case 'SILENCE': // receiver path cut, antennas dark, receiver unpowered
+          return [
+            ...isolateWaveguides(),
+            operateBreaker(CIRCUIT_ROOFTOP_ANTENNA_ID, false),
+            operateBreaker(CIRCUIT_CONTROL_ROOM_ID, false),
+          ];
+        case 'RESPONSE': // array keeps transmitting; something in the building answers
+          return [
+            operateBreaker(CIRCUIT_ROOFTOP_ANTENNA_ID, true),
+            disturbLight(LIGHT_CTRL_CORRIDOR),
+            disturbLight(PHONE_DUTY_DESK),
+          ];
+        case 'ARCHIVE': // recording preserved on site, no path left to transmit
+          return [...isolateWaveguides(), operateBreaker(CIRCUIT_ROOFTOP_ANTENNA_ID, false)];
+      }
+    };
+    /** Dev-only fault injection for the commit-failure path. */
+    let failNextEndingCommit = false;
+
+    /**
+     * Confirms the selected protocol. World effects, flow state and the
+     * recorded choice either all apply or none do; on failure the terminal
+     * stays open, usable and reports the problem.
+     */
+    const confirmEnding = (): EndingPathway | null => {
+      const pathway = finalDecisionController.confirmSelectedPathway();
+      if (pathway === null) return null;
+      try {
+        const effects = endingEffects(pathway);
+        if (failNextEndingCommit) {
+          failNextEndingCommit = false;
+          effects.push({
+            label: 'injected fault',
+            apply: () => {
+              throw new Error('Injected ending fault');
+            },
+          });
+        }
+        effects.push({
+          label: 'record ending',
+          apply: () => {
+            gameFlowState.chooseEnding(pathway);
+            return () => gameFlowState.revokeEndingChoice();
+          },
+        });
+        applyAtomically(effects);
+      } catch (error) {
+        finalDecisionController.revokeConfirmation();
+        activeFinalDecisionView?.showFailure(
+          'PROTOCOL FAILED — STATION STATE RESTORED. SELECT A DIRECTIVE TO RETRY.',
+        );
+        context.errorReporter.reportRecoverable(
+          GameError.wrap('unexpected', error, `Ending '${pathway}' could not be carried out`),
+        );
+        return null;
+      }
+      gameFlowState.unlockEnding(pathway);
+      flowCoordinator.onEndingCommitted();
+      startEndingFlow(pathway);
+      return pathway;
     };
 
     const startEndingFlow = (pathway: EndingPathway) => {
       endingInputLock = controller.acquireInputLock('ending');
-      controller.setPointerLockPromptSuppressed(true);
-      if (document.pointerLockElement !== null) {
-        document.exitPointerLock();
+      interaction.enterSceneMode('ending');
+      activeFinalDecisionView?.dispose();
+      activeFinalDecisionView = null;
+      if (decisionInputLock) {
+        controller.releaseInputLock(decisionInputLock);
+        decisionInputLock = null;
       }
-      objectiveHUDView.setModalSuppressed(true);
 
-      gameFlowState.unlockEnding(pathway);
-      gameFlowState.recordEndingChoice(pathway);
-      if (gameFlowState.canAdvanceTo('Ending')) {
-        gameFlowState.transitionChapter('Ending');
-      } else {
-        gameFlowState.forceChapter('Ending');
-      }
-      endingSequenceController.startEnding(pathway);
-
+      // The view subscribes first, or the opening phase would never be shown.
       activeEndingCinematicView = new EndingCinematicView(
         context.overlayParent,
         endingSequenceController,
         {
           onComplete: () => {
-            if (activeEndingCinematicView) {
-              activeEndingCinematicView.dispose();
-              activeEndingCinematicView = null;
-            }
-            if (gameFlowState.canAdvanceTo('PostCompletion')) {
-              gameFlowState.transitionChapter('PostCompletion');
-            } else {
-              gameFlowState.forceChapter('PostCompletion');
-            }
+            activeEndingCinematicView?.dispose();
+            activeEndingCinematicView = null;
+            gameFlowState.completeEnding();
+            gameFlowState.enterPostCompletion();
             showPostEndingSummary(pathway);
+            void saveRestoreService.saveGame('autosave').catch(() => {});
           },
         },
       );
+      endingSequenceController.startEnding(pathway);
     };
 
     openFinalDecisionHandler = () => {
-      if (activeFinalDecisionView || activeEndingCinematicView || activePostEndingView) return;
+      if (!finalDecisionController.checkTerminalAccess().available) return false;
+      // Refused while hiding, reading, inspecting, in the inventory or at a panel.
+      if (!interaction.enterSceneMode('final-decision')) return false;
       decisionInputLock = controller.acquireInputLock('final-decision');
       controller.setPointerLockPromptSuppressed(true);
       if (document.pointerLockElement !== null) {
@@ -837,40 +946,79 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       objectiveHUDView.setModalSuppressed(true);
       narrativeRegistry.unlockFact('FinalTerminalAccessed');
       hintController.notifyProgress();
-      if (gameFlowState.canAdvanceTo('FinalDecision')) {
-        gameFlowState.transitionChapter('FinalDecision');
-      }
 
       activeFinalDecisionView = new FinalDecisionView(
         context.overlayParent,
         finalDecisionController,
-        {
-          onClose: () => closeFinalDecision(),
-          onConfirmed: (pathway) => {
-            closeFinalDecision();
-            startEndingFlow(pathway);
-          },
-        },
+        { onClose: () => closeFinalDecision(), onConfirm: () => confirmEnding() },
       );
+      return true;
+    };
+
+    const requiredSignalIds = FACILITY_SIGNALS.filter((s) => s.requiredForProgression).map(
+      (s) => s.id,
+    );
+    const flowCoordinator = new GameFlowCoordinator({
+      flow: gameFlowState,
+      objectives: objectiveController,
+      hints: hintController,
+      narrative: narrativeRegistry,
+      readMilestones: () => {
+        const generator = generatorController.generatorState;
+        const generatorRunning = generator === 'Running' || generator === 'RunningUnstable';
+        const transmissionDecoded = requiredSignalIds.every((id) =>
+          receiverController.isDecoded(id),
+        );
+        return {
+          perimeterReached:
+            zoneRegistry.isDiscovered('fg-zone-security-booth') ||
+            zoneRegistry.isDiscovered('fg-zone-courtyard'),
+          controlBuildingEntered: zoneRegistry.isDiscovered('fg-zone-control-lobby'),
+          generatorAccessFound:
+            generatorRunning ||
+            inventory.has('fg-generator-key') ||
+            zoneRegistry.isDiscovered('fg-zone-generator-hall'),
+          generatorRunning,
+          controlRoomPowered: powerNetwork.isCircuitEnergized(CIRCUIT_CONTROL_ROOM_ID),
+          signalLocked:
+            transmissionDecoded || receiverController.getSnapshot().lockState === 'Locked',
+          transmissionDecoded,
+          sourceAnalysisResolved: antennaRuntimeState.isRevealComplete,
+          encounterSurvived: threatRuntimeState.hasCompletedEncounter(ENCOUNTER_FIRST_CONTACT_ID),
+        };
+      },
+    });
+    const syncFlow = (): void => flowCoordinator.sync();
+    const flowUnsubscribers: Array<() => void> = [
+      zoneRegistry.onZoneEvent(syncFlow),
+      inventory.subscribe(syncFlow),
+      generatorController.subscribe(syncFlow),
+      powerNetwork.subscribe(syncFlow),
+      antennaRuntimeState.subscribe(syncFlow),
+      threatRuntimeState.subscribe(syncFlow),
+      receiverController.subscribe((event) => {
+        syncFlow();
+        if (event.kind === 'DecodeCompleted' && event.signalId !== undefined) {
+          // The receiver panel shows the transcript itself, timestamp included.
+          const transcript = receiverController.getSignalDefinition(event.signalId);
+          if (transcript !== undefined) readDocumentIds.add(transcript.transcriptDocumentId);
+          narrativeRegistry.unlockFact('ImpossibleTimestampNoticed');
+        }
+      }),
+      gameFlowState.subscribe((event) => {
+        if (event.kind === 'ChapterChanged') reportSoftLocks(`entering ${event.chapter}`);
+      }),
+    ];
+    const reportSoftLocks = (when: string): void => {
+      for (const issue of checkpointSnapshotManager.validateCurrent().issues) {
+        console.warn(`[ProgressionRecovery] ${when}: ${issue.code} — ${issue.message}`);
+      }
     };
 
     const startGame = () => {
       gameFlowState.startGame();
-      if (gameFlowState.canAdvanceTo('Arrival')) {
-        gameFlowState.transitionChapter('Arrival');
-      }
-      objectiveController.activateObjective('obj-reach-gate');
-      hintController.setActiveObjective('obj-reach-gate');
+      flowCoordinator.sync();
     };
-
-    let gameStartOverlay: GameStartOverlay | null = null;
-    if (!context.environment.isDevelopment) {
-      gameStartOverlay = new GameStartOverlay(context.overlayParent, {
-        onStart: startGame,
-      });
-    } else {
-      startGame();
-    }
 
     checkpointSnapshotManager.registerProvider(() => {
       const snap = controller.getDebugSnapshot();
@@ -959,7 +1107,21 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       if (snapshot.threat.detectionScore >= 1.0) {
         threatBindings.resetAll();
       }
+      // The world itself was never rolled back, so progress since is still real.
+      flowCoordinator.sync();
+      reportSoftLocks('checkpoint restore');
     });
+
+    let gameStartOverlay: GameStartOverlay | null = null;
+    if (!context.environment.isDevelopment) {
+      gameStartOverlay = new GameStartOverlay(context.overlayParent, {
+        onStart: startGame,
+      });
+    } else {
+      startGame();
+    }
+
+    reportSoftLocks('boot');
 
     const saveManager = new SaveManager();
     const saveRestoreService = new SaveRestoreService(
@@ -984,6 +1146,36 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         hintController,
         gameFlowState,
         investigationStore,
+        waveguideController,
+        receiverRuntimeState,
+        antennaRuntimeState,
+        readDocumentIds,
+        hooks: {
+          restoreCircuits: (activeCircuitIds) => {
+            pushWaveguideQuality();
+            for (const breaker of breakers.values()) breaker.reset();
+            powerNetwork.reset();
+            emergencyPower.initializeEmergencyPower();
+            if (generatorController.snapshot.mainBreaker === 'Closed') {
+              emergencyPower.onGeneratorMainBreakerClosed();
+            }
+            for (const id of activeCircuitIds) {
+              const circuitId = id as PowerCircuitId;
+              if (!powerNetwork.isCircuitEnergized(circuitId)) breakers.get(circuitId)?.close();
+            }
+            mirrorGenerator();
+          },
+          restoreThreat: (encounterResolved) => threatBindings.restore(encounterResolved),
+          afterRestore: (snapshot) => {
+            closeFinalDecision();
+            endingSequenceController.reset();
+            closeEnding();
+            finalDecisionController.restoreConfirmed(snapshot.ending?.chosenEndingId ?? null);
+            gameFlowState.startGame();
+            flowCoordinator.sync();
+            reportSoftLocks('save restore');
+          },
+        },
       },
       saveManager,
     );
@@ -1025,28 +1217,12 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
 
     const unsubDocs = documentController.subscribeOpened((docId) => {
       hintController.notifyProgress();
+      readDocumentIds.add(docId);
       investigationStore.discoverDocument(docId);
       if (docId === 'doc-facility-entry-log') {
         narrativeRegistry.unlockFact('SecurityLogRead');
-        objectiveController.completeStep('obj-enter-facility', 'step-read-log');
       } else if (docId === 'doc-archive-report') {
         narrativeRegistry.unlockFact('ArchiveEvidenceDiscovered');
-      } else if (docId === 'doc-transmission-first-anomalous') {
-        narrativeRegistry.unlockFact('FirstTransmissionDecoded');
-        narrativeRegistry.unlockFact('ImpossibleTimestampNoticed');
-      }
-    });
-
-    const unsubThreatCompleted = threatRuntimeState.subscribe((event) => {
-      if (event.kind === 'encounter-completed' || event.kind === 'safe-zone-reached') {
-        narrativeRegistry.unlockFact('ThreatEncounterSurvived');
-        objectiveController.completeObjective('obj-survive-threat');
-        if (gameFlowState.currentChapterId === 'ThreatAftermath') {
-          gameFlowState.transitionChapter('FinalDecision');
-          objectiveController.activateObjective('obj-execute-decision');
-          hintController.setActiveObjective('obj-execute-decision');
-        }
-        hintController.notifyProgress();
       }
     });
 
@@ -1058,52 +1234,66 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       }
     });
 
-    const unsubSourceEvents = sourceAnalysisController.subscribe((event) => {
-      if (event.kind === 'AnalysisResolved') {
-        narrativeRegistry.unlockFact('LocalLoopResultRevealed');
-        objectiveController.completeStep('obj-analyze-source', 'step-run-telemetry');
-        objectiveController.completeObjective('obj-analyze-source');
-        if (gameFlowState.currentChapterId === 'SourceAnalysis') {
-          gameFlowState.transitionChapter('ThreatAftermath');
-          objectiveController.activateObjective('obj-survive-threat');
-          hintController.setActiveObjective('obj-survive-threat');
-        }
-        hintController.notifyProgress();
+    const pushWaveguideQuality = (): void => {
+      for (const array of FACILITY_ANTENNA_ARRAYS) {
+        antennaController.setWaveguideQuality(
+          array.id,
+          waveguideController.getSnapshot(array.waveguidePathId)?.continuity ?? 0,
+        );
       }
-    });
+    };
+
+    // Zone/trigger polling skips stationary frames by caching this position.
+    const lastCheckedPosition = new Vector3(NaN, NaN, NaN);
 
     restartController.registerSystem({
       reset: () => {
+        // Overlays first, so nothing is left holding input or a mode.
+        inspection.close();
+        documentController.close();
+        inventoryViewer.close();
+        fieldNotesUI.close();
+        powerPanelSession.close();
+        receiverPanelSession.close();
+        antennaPanelSession.close();
+        closeFinalDecision();
+        endingSequenceController.reset();
+        closeEnding();
+
+        // Stops flow syncing until startGame() below.
         gameFlowState.reset();
         narrativeRegistry.reset();
         objectiveController.reset();
         hintController.reset();
         finalDecisionController.reset();
-        endingSequenceController.reset();
+        investigationStore.reset();
+        readDocumentIds.clear();
+        checkpointSnapshotManager.clear();
+
         facilityState.reset();
-        powerNetwork.reset();
         generatorController.reset();
-        for (const breaker of breakers.values()) {
-          breaker.reset();
-        }
-        powerPanelSession.close();
-        receiverPanelSession.close();
+        // Breakers before the network: opening them emits the power-loss
+        // events that switch lights and equipment off.
+        for (const breaker of breakers.values()) breaker.reset();
+        powerNetwork.reset();
         receiverController.reset();
         receiverRuntimeState.reset();
-        antennaPanelSession.close();
         antennaController.reset();
         waveguideController.reset();
         sourceAnalysisController.reset();
         antennaRuntimeState.reset();
-        for (const array of FACILITY_ANTENNA_ARRAYS) {
-          antennaController.setWaveguideQuality(
-            array.id,
-            waveguideController.getSnapshot(array.waveguidePathId)?.continuity ?? 0,
-          );
-        }
+        pushWaveguideQuality();
         emergencyPower.initializeEmergencyPower();
-        threatBindings.resetAll();
+
+        inventory.reset();
+        for (const pickup of pickupRegistry.getAll()) pickup.setCollected(false);
+        for (const door of doorRegistry.getAll()) door.resetToInitial();
         controller.teleportTo(SPAWN_POSITION, SPAWN_YAW);
+        zoneRegistry.reset();
+        checkpointRegistry.reset();
+        triggerVolumes.reset();
+        lastCheckedPosition.set(NaN, NaN, NaN);
+        threatBindings.resetAll();
         startGame();
       },
     });
@@ -1231,7 +1421,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     }
 
     // ----- Power/generator event wiring → facilityState mirror + progression -
-    const unsubGeneratorEvents = generatorController.subscribe((event) => {
+    const mirrorGenerator = (): void => {
       const snap = generatorController.snapshot;
       facilityState.recordGeneratorState(snap.state);
       facilityState.recordFuelValve(snap.fuelValve);
@@ -1239,6 +1429,10 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       facilityState.recordEmergencyStop(snap.emergencyStop);
       facilityState.recordControlSelector(snap.selector);
       facilityState.recordMainBreaker(snap.mainBreaker);
+    };
+    const unsubGeneratorEvents = generatorController.subscribe((event) => {
+      const snap = generatorController.snapshot;
+      mirrorGenerator();
 
       if (event.kind === 'GeneratorStarted') {
         facilityState.tryAdvancePhase('GeneratorStarted');
@@ -1582,22 +1776,22 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         b['openFinalDecision'] = () => openFinalDecisionHandler();
         b['selectFinalPathway'] = (pathway: EndingPathway) =>
           finalDecisionController.selectPathway(pathway);
-        b['confirmFinalPathway'] = () => {
-          const res = finalDecisionController.confirmSelectedPathway();
-          if (res) {
-            closeFinalDecision();
-            startEndingFlow(res);
-          }
-          return res;
+        b['confirmFinalPathway'] = () => confirmEnding();
+        b['failNextEndingCommit'] = () => {
+          failNextEndingCommit = true;
         };
+        b['getEndingAccess'] = () => ({
+          terminal: finalDecisionController.checkTerminalAccess(),
+          SILENCE: finalDecisionController.checkPrerequisites('SILENCE'),
+          RESPONSE: finalDecisionController.checkPrerequisites('RESPONSE'),
+          ARCHIVE: finalDecisionController.checkPrerequisites('ARCHIVE'),
+        });
         b['skipEndingSequence'] = () => endingSequenceController.skipToCompletion();
         b['restartGame'] = () => restartController.restart();
       }
     }
 
     // ----- AABB polling — zone + trigger per-frame update ------------------
-    // Position caching avoids redundant AABB checks on stationary frames.
-    const lastCheckedPosition = new Vector3(NaN, NaN, NaN);
 
     const zoneObserver = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
@@ -1824,9 +2018,8 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         unsubSignalCounters();
         unsubCheckpoint();
         unsubDocs();
-        unsubThreatCompleted();
         unsubAntennaEvents();
-        unsubSourceEvents();
+        for (const unsubscribe of flowUnsubscribers) unsubscribe();
         receiverBindings.dispose();
         antennaBindings.dispose();
         threatBindings.dispose();

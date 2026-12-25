@@ -346,6 +346,12 @@ export class ThreatController {
     }
   }
 
+  /** Save restore: the encounter was already resolved, so the threat is gone for good. */
+  restoreResolved(): void {
+    this.reset();
+    this.state = 'Inactive';
+  }
+
   dispose(): void {
     this.bus.dispose();
     this.suspicionCtrl.dispose();

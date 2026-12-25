@@ -381,18 +381,15 @@ describe('SaveRestoreService Execution & Scene Restoration', () => {
     mock.context.doorRegistry.register(mockDoor);
 
     // Register pickup
-    let pickupHidden = false;
-    const mockPickup: AnyPickupTarget = {
+    let pickupCollected = false;
+    const mockPickup = {
       id: 'pickup-key-generator',
-      isCollected: false,
-      meshes: [
-        {
-          setEnabled: (enabled: boolean) => {
-            if (!enabled) pickupHidden = true;
-          },
-          isPickable: true,
-        },
-      ],
+      get isCollected() {
+        return pickupCollected;
+      },
+      setCollected: (collected: boolean) => {
+        pickupCollected = collected;
+      },
     } as unknown as AnyPickupTarget;
     mock.context.pickupRegistry.register(mockPickup);
 
@@ -433,7 +430,6 @@ describe('SaveRestoreService Execution & Scene Restoration', () => {
     // 3. Inventory & Pickups
     expect(mock.context.inventory.has('item-card-level-1')).toBe(true);
     expect(mockPickup.isCollected).toBe(true);
-    expect(pickupHidden).toBe(true);
 
     // 4. Doors & Access
     expect(doorUnlocked).toBe(true);

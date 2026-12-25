@@ -5,7 +5,12 @@
  * before or during checkpoint restore operations.
  */
 
+import type { GameChapter } from '../flow/GameChapter';
 import type { RuntimeCheckpointSnapshot } from './RuntimeCheckpointSnapshot';
+
+const GATE_DOOR_ID = 'fg-door-compound-gate';
+const GATE_KEY_PICKUP_ID = 'fg-pickup-compound-gate-key';
+const GATE_KEY_ITEM_ID = 'fg-compound-gate-key';
 
 export interface ValidationIssue {
   readonly severity: 'warning' | 'error';
@@ -47,44 +52,28 @@ export class ProgressionRecoveryValidator {
       });
     }
 
-    // Rule 3: Key item possession vs door state checks
-    // If gate is NOT open and player is past gate or inside compound without gate key
-    const hasGateKey =
-      snapshot.inventory.itemIds.includes('fg-item-gate-key') ||
-      snapshot.inventory.itemIds.includes('item-gate-key');
-    const isGateOpened =
-      snapshot.facility.openedDoorIds.includes('fg-door-gate') ||
-      snapshot.facility.openedDoorIds.includes('door-gate');
-
+    // Rule 3: the gate key is the only way in, so it may never be lost
+    const gateOpen = snapshot.facility.openedDoorIds.includes(GATE_DOOR_ID);
     if (
-      !isGateOpened &&
-      !hasGateKey &&
-      snapshot.checkpointId !== 'fg-cp-spawn' &&
-      snapshot.player.position[0] < -17
+      !gateOpen &&
+      snapshot.facility.collectedPickupIds.includes(GATE_KEY_PICKUP_ID) &&
+      !snapshot.inventory.itemIds.includes(GATE_KEY_ITEM_ID)
     ) {
-      // Player is outside, gate locked, no key
-      // If checkpoint is outside and item is missing from collected and inventory, could be soft-locked
-      const gateKeyCollected =
-        snapshot.facility.collectedPickupIds.includes('fg-pickup-gate-key') ||
-        snapshot.facility.collectedPickupIds.includes('pickup-gate-key');
-      if (gateKeyCollected && !hasGateKey) {
-        issues.push({
-          severity: 'error',
-          code: 'LOST_GATE_KEY',
-          message: 'Perimeter gate is locked, key was collected but missing from inventory.',
-          suggestedFix: 'Restore gate key to inventory or mark gate unlocked.',
-        });
-      }
+      issues.push({
+        severity: 'error',
+        code: 'LOST_GATE_KEY',
+        message: 'Perimeter gate is locked, key was collected but missing from inventory.',
+        suggestedFix: 'Restore gate key to inventory or mark gate unlocked.',
+      });
     }
 
     // Rule 4: Power state consistency for Chapter 5+
-    const chaptersRequiringPower = [
-      'ch-signal-discovery',
-      'ch-source-analysis',
-      'ch-threat-aftermath',
-      'ch-final-decision',
-      'ch-ending',
-    ];
+    const chaptersRequiringPower: readonly string[] = [
+      'SignalDiscovery',
+      'SourceAnalysis',
+      'ThreatAftermath',
+      'FinalDecision',
+    ] satisfies GameChapter[];
     if (chaptersRequiringPower.includes(snapshot.chapterId)) {
       const isGenRunning = snapshot.power.generatorState.toLowerCase() === 'running';
       if (!isGenRunning) {

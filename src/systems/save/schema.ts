@@ -5,6 +5,13 @@
  * Includes schema versioning, validation, and migration utilities.
  */
 
+import type { ReceiverControls } from '../../game/signal/ReceiverControls';
+import type { ReceiverRuntimeSnapshot } from '../../game/receiver/ReceiverRuntimeState';
+import type { AntennaRuntimeSnapshot } from '../../game/antenna/AntennaRuntimeState';
+import type { SourceAnalysisSnapshot } from '../../game/source-analysis/SourceAnalysisController';
+import type { GeneratorControllerSnapshot } from '../../game/generator/GeneratorController';
+import type { EndingPathway } from '../../game/flow/GameChapter';
+
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
 
 export interface SaveMetadata {
@@ -45,6 +52,8 @@ export interface PowerSaveState {
   readonly breakerStates: Readonly<Record<string, boolean>>;
   readonly activeCircuitIds: readonly string[];
   readonly powerPhase: string;
+  /** Full control state. Absent in older saves, where it is inferred from generatorState. */
+  readonly generator?: GeneratorControllerSnapshot;
 }
 
 export interface SignalSaveState {
@@ -54,6 +63,8 @@ export interface SignalSaveState {
   readonly lockConfidence: number;
   readonly decodedSignalIds: readonly string[];
   readonly signalPhase: string;
+  readonly controls?: Readonly<ReceiverControls>;
+  readonly progression?: ReceiverRuntimeSnapshot;
 }
 
 export interface AntennaSaveState {
@@ -63,6 +74,9 @@ export interface AntennaSaveState {
   readonly waveguideRoute: string;
   readonly telemetryReport: boolean;
   readonly selectedArray: string | null;
+  readonly waveguidePorts?: Readonly<Record<string, string>>;
+  readonly progression?: AntennaRuntimeSnapshot;
+  readonly analysis?: Pick<SourceAnalysisSnapshot, 'state' | 'samples' | 'result'>;
 }
 
 export interface ThreatSaveState {
@@ -99,6 +113,11 @@ export interface HintsSaveState {
   readonly struggleTimeSeconds: number;
 }
 
+/** Ending outcome. Absent in saves made before an ending was committed. */
+export interface EndingSaveState {
+  readonly chosenEndingId: EndingPathway;
+}
+
 export interface SaveSnapshot {
   readonly saveVersion: number;
   readonly metadata: SaveMetadata;
@@ -113,6 +132,7 @@ export interface SaveSnapshot {
   readonly investigation?: InvestigationSaveState;
   readonly objectives: ObjectivesSaveState;
   readonly hints: HintsSaveState;
+  readonly ending?: EndingSaveState;
 }
 
 export interface ValidationResult {

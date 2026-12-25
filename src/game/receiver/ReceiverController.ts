@@ -499,7 +499,13 @@ export class ReceiverController {
     currentFrequencyMHz?: number;
     bandwidth?: number;
     decodedSignalIds?: readonly string[];
+    controls?: Readonly<ReceiverControls>;
   }): void {
+    if (snap.controls) {
+      this.setChannel(snap.controls.channel);
+      this.setGain(snap.controls.gain);
+      this.setPhase(snap.controls.phaseDeg);
+    }
     if (typeof snap.currentFrequencyMHz === 'number') {
       this.setFrequency(snap.currentFrequencyMHz);
     }
@@ -507,6 +513,7 @@ export class ReceiverController {
       this.setFilter(snap.bandwidth);
     }
     if (snap.decodedSignalIds) {
+      this.decodedSignalIds.clear();
       for (const id of snap.decodedSignalIds) {
         this.decodedSignalIds.add(id as SignalId);
       }
