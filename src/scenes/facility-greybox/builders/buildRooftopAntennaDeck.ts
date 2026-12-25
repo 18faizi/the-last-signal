@@ -13,6 +13,7 @@
  */
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import { ROOF_STAIR_OPENING } from './buildControlBuilding';
 import type { FacilitySceneContext } from '../FacilitySceneContext';
 import { DoorController } from '../../../game/doors/DoorController';
 import { DoorInteractionTarget } from '../../../game/doors/DoorInteractionTarget';
@@ -23,7 +24,12 @@ export function buildRooftopAntennaDeck(ctx: FacilitySceneContext, scene: Scene)
   const RY = 6; // rooftop base Y
 
   // ----- Rooftop surface -------------------------------------------------
-  geo.floor('roof-surface', { cx: 0, cy: RY, cz: 19.5, w: 20, d: 15, h: 0.15 });
+  geo.slabWithHole(
+    'roof-surface',
+    'floor',
+    { minX: -10, maxX: 10, minZ: 12, maxZ: 27, cy: RY, h: 0.15 },
+    ROOF_STAIR_OPENING,
+  );
 
   // ----- Parapet railings -----------------------------------------------
   geo.railing('railing-n', { cx: 0, cy: RY + 0.6, cz: 27, w: 20, d: 0.2 });
@@ -52,8 +58,20 @@ export function buildRooftopAntennaDeck(ctx: FacilitySceneContext, scene: Scene)
 
   // Door housing (stairwell box on roof)
   geo.wall('roof-door-house-e', { cx: 2, cy: RY + 1.5, cz: 15, w: 0.3, h: 3, d: 4 });
-  geo.wall('roof-door-house-w', { cx: -2, cy: RY + 1.5, cz: 15, w: 0.3, h: 3, d: 4 });
-  geo.ceiling('roof-door-house-top', { cx: 0, cy: RY + 2.9, cz: 15, w: 4, d: 4, h: 0.2 });
+  geo.wall('roof-door-house-w', { cx: -6, cy: RY + 1.5, cz: 15, w: 0.3, h: 3, d: 4 });
+  geo.wall('roof-door-house-s', { cx: -2, cy: RY + 1.5, cz: 13, w: 8, h: 3, d: 0.3 });
+  geo.wallWithOpening('roof-door-house-n', {
+    cx: -2,
+    cy: RY + 1.5,
+    cz: 17,
+    wallW: 8,
+    wallH: 3,
+    wallD: 0.3,
+    openW: 1.3,
+    openH: 2.3,
+    openOffsetX: 2,
+  });
+  geo.ceiling('roof-door-house-top', { cx: -2, cy: RY + 2.9, cz: 15, w: 8, d: 4, h: 0.2 });
 
   // ----- Microwave dish placeholders ------------------------------------
   // Two stumps representing dish mounts

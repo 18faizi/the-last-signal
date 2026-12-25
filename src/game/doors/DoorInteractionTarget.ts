@@ -68,11 +68,13 @@ export class DoorInteractionTarget implements InteractionTarget {
     if (state.physical === 'closing') {
       return { status: 'busy' };
     }
-    if (state.access === 'locked') {
-      const def = this.controller.definition.lock;
+    // Locked but openable (the player holds what the lock needs) must stay
+    // available, or the interaction system would never let them unlock it.
+    const locked = this.controller.getDeniedReason();
+    if (locked !== null) {
       return {
         status: 'disabled' as const,
-        reason: def?.lockedReason ?? 'LOCKED',
+        reason: locked,
       };
     }
     if (this.deniedReason !== null) {

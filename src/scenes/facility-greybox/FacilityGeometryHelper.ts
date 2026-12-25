@@ -154,6 +154,88 @@ export class FacilityGeometryHelper {
   }
 
   /**
+   * A horizontal slab with a rectangular hole in it (stairwell openings),
+   * built from the up-to-four boxes around the hole.
+   */
+  slabWithHole(
+    id: string,
+    kind: 'floor' | 'ceiling',
+    slab: { minX: number; maxX: number; minZ: number; maxZ: number; cy: number; h?: number },
+    hole: { minX: number; maxX: number; minZ: number; maxZ: number },
+  ): void {
+    const pieces = [
+      { minX: slab.minX, maxX: slab.maxX, minZ: slab.minZ, maxZ: hole.minZ },
+      { minX: slab.minX, maxX: slab.maxX, minZ: hole.maxZ, maxZ: slab.maxZ },
+      { minX: slab.minX, maxX: hole.minX, minZ: hole.minZ, maxZ: hole.maxZ },
+      { minX: hole.maxX, maxX: slab.maxX, minZ: hole.minZ, maxZ: hole.maxZ },
+    ];
+    pieces.forEach((piece, i) => {
+      const w = piece.maxX - piece.minX;
+      const d = piece.maxZ - piece.minZ;
+      if (w <= 0.01 || d <= 0.01) return;
+      this[kind](`${id}-${i}`, {
+        cx: (piece.minX + piece.maxX) / 2,
+        cy: slab.cy,
+        cz: (piece.minZ + piece.maxZ) / 2,
+        w,
+        d,
+        ...(slab.h !== undefined && { h: slab.h }),
+      });
+    });
+  }
+
+  /**
+   * Stair flight from (x0,y0,z0) rising in +X; z0 is the flight's centre line.
+   * The steps are visual: the collider is one hidden ramp along the step
+   * edges, because the player's round-bottomed capsule cannot mount steps
+   * shallower than its own diameter.
+   */
+  stairsAlongX(
+    id: string,
+    options: {
+      x0: number;
+      y0: number;
+      z0: number;
+      stepW: number;
+      stepH: number;
+      stepD: number;
+      count: number;
+    },
+  ): void {
+    const { x0, y0, z0, stepW, stepH, stepD, count } = options;
+    for (let i = 0; i < count; i++) {
+      const rise = stepH * (i + 1);
+      const step = CreateBox(
+        `fac-step-${id}-${i}`,
+        { width: stepD, height: rise, depth: stepW },
+        this.scene,
+      );
+      step.position.set(x0 + stepD * (i + 0.5), y0 + rise / 2, z0);
+      step.material = this.materialForColor(this.palette.stair.diffuseColor);
+      step.isPickable = false;
+      this.decorMeshes.push(step);
+    }
+
+    const thickness = 0.2;
+    const angle = Math.atan2(stepH, stepD);
+    const ramp = this.course.box(`fac-ramp-${id}`, {
+      width: stepW,
+      height: thickness,
+      depth: count * Math.hypot(stepH, stepD),
+      position: new Vector3(
+        x0 - stepD + (count * stepD) / 2 + (Math.sin(angle) * thickness) / 2,
+        y0 + (count * stepH) / 2 - (Math.cos(angle) * thickness) / 2,
+        z0,
+      ),
+      rotationX: -angle,
+      rotationY: Math.PI / 2,
+      color: this.palette.stair.diffuseColor,
+    });
+    ramp.isVisible = false;
+    ramp.isPickable = false;
+  }
+
+  /**
    * Stair flight: a sequence of steps from (x0,y0,z0) going in +Z.
    * stepW: width of staircase, stepH: rise per step, stepD: run per step.
    */

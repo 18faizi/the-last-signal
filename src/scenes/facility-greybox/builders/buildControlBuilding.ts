@@ -26,6 +26,9 @@ import {
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
 import { SignageBuilder } from '../props/SignageBuilder';
 
+/** Opening above the roof stairs; the rooftop builder cuts the same hole. */
+export const ROOF_STAIR_OPENING = { minX: -5.6, maxX: -1.6, minZ: 13.5, maxZ: 15.5 };
+
 export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): void {
   const { geo, materials } = ctx;
 
@@ -76,7 +79,33 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   // Floor 0 floor
   geo.floor('ctrl-f0', { cx: 0, cy: 0, cz: 19.5, w: 20, d: 15 });
   // Floor 0 ceiling / floor 1 floor
-  geo.ceiling('ctrl-f0-ceil', { cx: 0, cy: 3, cz: 19.5, w: 20, d: 15 });
+  // with an opening over the lobby stairs.
+  const shell = { minX: -10, maxX: 10, minZ: 12, maxZ: 27 };
+  geo.slabWithHole(
+    'ctrl-f0-ceil',
+    'ceiling',
+    { ...shell, cy: 3 },
+    { minX: 3.6, maxX: 7.6, minZ: 12.2, maxZ: 14.2 },
+  );
+  // The walkable route to the roof: lobby -> upper corridor -> roof stairwell.
+  geo.stairsAlongX('ctrl-lobby-up', {
+    x0: 3.6,
+    y0: 0.15,
+    z0: 13.2,
+    stepW: 1.8,
+    stepH: 0.3,
+    stepD: 0.4,
+    count: 10,
+  });
+  geo.stairsAlongX('ctrl-roof-up', {
+    x0: -5.6,
+    y0: 3.15,
+    z0: 14.5,
+    stepW: 1.8,
+    stepH: 0.3,
+    stepD: 0.4,
+    count: 10,
+  });
 
   // ----- Floor 0 interior divisions ----------------------------------------
   // Lobby partition wall (separates lobby from control room)
@@ -240,7 +269,7 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     color: materials.palette.exterior.diffuseColor,
   });
   // Floor 1 ceiling (becomes rooftop base)
-  geo.ceiling('ctrl-f1-ceil', { cx: 0, cy: 6, cz: 19.5, w: 20, d: 15 });
+  geo.slabWithHole('ctrl-f1-ceil', 'ceiling', { ...shell, cy: 6 }, ROOF_STAIR_OPENING);
 
   // ----- Relay room (F1, optional gated) ----------------------------------
   // Relay room divider
@@ -339,7 +368,7 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
 
   ctx.triggerVolumes.add({
     id: 'trig-archive',
-    aabb: { minX: 0, minY: -1, minZ: 16, maxX: 10, maxY: 4, maxZ: 27 },
+    aabb: { minX: 0, minY: -1, minZ: 20.2, maxX: 10, maxY: 4, maxZ: 27 },
     repeatable: false,
     onEnter: () => {
       ctx.facilityState.recordZoneDiscovered('fg-zone-archive');

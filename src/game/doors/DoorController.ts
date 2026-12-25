@@ -138,6 +138,19 @@ export class DoorController {
   }
 
   /**
+   * Why the door cannot be unlocked right now, or null when it can (already
+   * unlocked, or the player meets the requirement). Changes nothing.
+   */
+  getDeniedReason(): string | null {
+    if (this.state.access !== 'locked') return null;
+    if (this.evaluator === null || this.lockDef === null || this.lockState === null) {
+      return 'LOCKED';
+    }
+    const result = this.evaluator.evaluate(this.lockDef, this.lockState);
+    return result.status === 'denied' ? result.userFacingReason : null;
+  }
+
+  /**
    * Attempt to interact with the door (called by DoorInteractionTarget.interact).
    * Returns the user-facing reason string when access is denied, null otherwise.
    */

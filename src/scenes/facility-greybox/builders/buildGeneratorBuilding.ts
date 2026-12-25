@@ -28,8 +28,9 @@ export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene):
     wallW: 14,
     wallH: 4,
     wallD: 0.4,
-    openW: 2.5,
-    openH: 3,
+    // Matches the 1.4 m door leaf, which slides aside along the east jamb.
+    openW: 1.4,
+    openH: 2.7,
     openOffsetX: -3.5,
     color: materials.palette.exterior.diffuseColor,
   });
@@ -130,7 +131,7 @@ export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene):
   // ----- Main entrance door -----------------------------------------------
   const genDoor = new DoorController(
     DOOR_DEF_GENERATOR,
-    new Vector3(42, 1.5, -6),
+    new Vector3(43.5, 1.35, -6),
     scene,
     ctx.inventory,
     ctx.itemRegistry,

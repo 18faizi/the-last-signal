@@ -52,7 +52,8 @@ export const FACILITY_ZONES: readonly FacilityZoneDefinition[] = [
     id: 'fg-zone-archive',
     label: 'Communications Archive',
     isKeyZone: false,
-    aabb: { minX: 0, minY: -1, minZ: 16, maxX: 10, maxY: 4, maxZ: 27 },
+    // Behind the partition at z=20, not the south-east corner of the control room.
+    aabb: { minX: 0, minY: -1, minZ: 20.2, maxX: 10, maxY: 4, maxZ: 27 },
   },
   // Control stairwell
   {
