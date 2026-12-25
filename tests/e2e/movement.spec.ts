@@ -70,60 +70,63 @@ test('player can walk, stop, jump and crouch through the movement course', async
   expect(start.grounded).toBe(true);
   expect(start.mode).toBe('idle');
 
-  // Walk forward: position must advance along the facing direction.
-  // The access-test scene spawn faces +X (yaw=π/2), so use horizontal
-  // distance to avoid axis coupling.
+  // Each step waits for its outcome rather than a fixed time: the game clock
+  // runs slower than real time when software rendering is under load.
+  const settle = { timeout: 10_000, intervals: [50] };
+
+  // Walk forward. The spawn faces +X (yaw=π/2), so use horizontal distance to
+  // avoid axis coupling.
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1000);
+  await expect
+    .poll(async () => {
+      const { position } = await getPlayerState(page);
+      return Math.hypot(position.x - start.position.x, position.z - start.position.z);
+    }, settle)
+    .toBeGreaterThan(1);
   const walking = await getPlayerState(page);
   expect(walking.mode).toBe('walking');
   expect(walking.horizontalSpeed).toBeGreaterThan(1);
-  const walkDist = Math.hypot(
-    walking.position.x - start.position.x,
-    walking.position.z - start.position.z,
-  );
-  expect(walkDist).toBeGreaterThan(1);
 
   // Releasing input decelerates to a stop.
   await page.keyboard.up('KeyW');
-  await page.waitForTimeout(600);
-  const stopped = await getPlayerState(page);
-  expect(stopped.horizontalSpeed).toBeLessThan(0.05);
-  expect(stopped.mode).toBe('idle');
-
-  // Jump: vertical state must change (airborne, then settle back grounded).
-  // Use expect.poll: the facility scene has grown substantially heavier
-  // (doors, power network, receiver console) since this timeout was last
-  // tuned, so under loaded SwiftShader it can take longer than a second to
-  // register the first airborne frame.
-  await page.keyboard.press('Space');
+  await expect.poll(async () => (await getPlayerState(page)).mode, settle).toBe('idle');
   await expect
-    .poll(() => getPlayerState(page).then((s) => s.grounded), { timeout: 3000 })
-    .toBe(false);
-  const airborne = await getPlayerState(page);
-  expect(airborne.mode).toBe('airborne');
-  await page.waitForTimeout(1500);
-  const landed = await getPlayerState(page);
-  expect(landed.grounded).toBe(true);
+    .poll(async () => (await getPlayerState(page)).horizontalSpeed, settle)
+    .toBeLessThan(0.05);
+
+  // Jump: airborne, then back on the ground. The jump is shorter than one
+  // round trip to the page can be under load, so the page watches every frame
+  // itself, from before the key is pressed.
+  const leftTheGround = page.waitForFunction(
+    () => {
+      const state = window.__TLS_TEST__?.getPlayerState();
+      return state?.grounded === false && state.mode === 'airborne';
+    },
+    undefined,
+    { polling: 'raf', timeout: 10_000 },
+  );
+  await page.keyboard.press('Space');
+  await leftTheGround;
+  await expect.poll(async () => (await getPlayerState(page)).grounded, settle).toBe(true);
 
   // Crouch: mode and stance flags change while held, and revert on release.
   await page.keyboard.down('KeyC');
-  await page.waitForTimeout(300);
-  const crouched = await getPlayerState(page);
-  expect(crouched.crouched).toBe(true);
-  expect(crouched.mode).toBe('crouching');
+  await expect
+    .poll(async () => {
+      const { crouched, mode } = await getPlayerState(page);
+      return { crouched, mode };
+    }, settle)
+    .toEqual({ crouched: true, mode: 'crouching' });
   await page.keyboard.up('KeyC');
-  await page.waitForTimeout(300);
-  const standing = await getPlayerState(page);
-  expect(standing.crouched).toBe(false);
+  await expect.poll(async () => (await getPlayerState(page)).crouched, settle).toBe(false);
 
   // Sprint: hold shift + forward and verify the sprint mode engages.
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(700);
-  const sprinting = await getPlayerState(page);
-  expect(sprinting.mode).toBe('sprinting');
-  expect(sprinting.horizontalSpeed).toBeGreaterThan(4);
+  await expect
+    .poll(async () => (await getPlayerState(page)).horizontalSpeed, settle)
+    .toBeGreaterThan(4);
+  expect((await getPlayerState(page)).mode).toBe('sprinting');
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ShiftLeft');
 
