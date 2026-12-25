@@ -154,6 +154,16 @@ export function validateSaveSnapshot(raw: unknown): ValidationResult {
 
   if (typeof snap.saveVersion !== 'number') {
     errors.push('Missing or invalid saveVersion');
+  } else if (snap.saveVersion > CURRENT_SAVE_SCHEMA_VERSION) {
+    errors.push(`Save version ${snap.saveVersion} is newer than this game supports`);
+  }
+
+  if (!snap.narrative || !Array.isArray(snap.narrative.revealedFacts)) {
+    errors.push('Missing or invalid narrative state');
+  }
+
+  if (!snap.objectives || !Array.isArray(snap.objectives.completedObjectiveIds)) {
+    errors.push('Missing or invalid objectives state');
   }
 
   if (!snap.metadata || typeof snap.metadata.slotId !== 'string') {

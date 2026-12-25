@@ -35,6 +35,7 @@ export class HingedDoorMotion implements DoorMotion {
   private readonly leaf: Mesh;
   private readonly aggregate: PhysicsAggregate;
   private readonly openAngle: number;
+  private readonly closedYaw: number;
 
   constructor(
     id: string,
@@ -45,6 +46,7 @@ export class HingedDoorMotion implements DoorMotion {
   ) {
     const thickness = config.thickness ?? 0.08;
     this.openAngle = config.openAngle ?? Math.PI / 2;
+    this.closedYaw = config.closedYaw ?? 0;
     const hingeOnLeft = config.hingeOnLeft !== false;
 
     // Pivot node at the hinge edge position.
@@ -54,6 +56,7 @@ export class HingedDoorMotion implements DoorMotion {
       scene,
     );
     pivot.position.copyFrom(worldPosition);
+    pivot.rotation.y = this.closedYaw;
     pivot.isPickable = false;
     pivot.isVisible = false;
     this.pivot = pivot;
@@ -91,7 +94,7 @@ export class HingedDoorMotion implements DoorMotion {
   }
 
   applyFraction(fraction: number): void {
-    this.pivot.rotation.y = fraction * this.openAngle;
+    this.pivot.rotation.y = this.closedYaw + fraction * this.openAngle;
   }
 
   setColor(color: Color3): void {

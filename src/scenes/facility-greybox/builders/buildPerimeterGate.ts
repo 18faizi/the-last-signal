@@ -51,8 +51,11 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
     d: 7,
     color: materials.palette.metal.diffuseColor,
   });
+  // Mesh behind the bar and up to the fence, so the locked gate is the way in.
+  geo.fence('vehicle-gate-mesh', { cx: -20, cy: 1.5, cz: -1.65, w: 0.1, h: 3, d: 7 });
+  geo.fence('fence-w-infill', { cx: -20, cy: 1.5, cz: -6.45, w: 0.3, h: 3, d: 1.2 });
   // Gate pillars
-  geo.wall('gate-pillar-n', { cx: -20, cy: 2, cz: 2.5, w: 0.8, h: 4, d: 0.8 });
+  geo.wall('gate-pillar-n', { cx: -20, cy: 2, cz: 2.2, w: 0.8, h: 4, d: 0.8 });
   geo.wall('gate-pillar-s', { cx: -20, cy: 2, cz: -5.5, w: 0.8, h: 4, d: 0.8 });
 
   // ----- Pedestrian gate frame -------------------------------------------
@@ -71,7 +74,7 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   });
 
   // ----- Pedestrian gate door --------------------------------------------
-  const gatePos = new Vector3(-20, 1.1, 4);
+  const gatePos = new Vector3(-20, 1.1, 2.65);
   const gateDoor = new DoorController(
     DOOR_DEF_COMPOUND_GATE,
     gatePos,

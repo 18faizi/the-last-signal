@@ -72,6 +72,7 @@ export class Game {
   readonly errors: string[] = [];
 
   constructor(readonly page: Page) {
+    page.setDefaultTimeout(15_000);
     page.on('console', (message) => {
       const text = message.text();
       const isError = message.type() === 'error' || text.includes('[ProgressionRecovery]');
@@ -101,9 +102,12 @@ export class Game {
 
   // ----- snapshots -------------------------------------------------------
 
-  async position(): Promise<{ x: number; y: number; z: number }> {
-    return (await this.call<{ position: { x: number; y: number; z: number } }>('getPlayerState'))
-      .position;
+  async position(): Promise<{ x: number; y: number; z: number; yaw: number }> {
+    const state = await this.call<{
+      position: { x: number; y: number; z: number };
+      yaw: number;
+    }>('getPlayerState');
+    return { ...state.position, yaw: state.yaw };
   }
   async mode(): Promise<string> {
     return (await this.call<{ mode: string }>('getInteractionState')).mode;
@@ -186,7 +190,10 @@ export class Game {
             `Blocked at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) walking to (${x}, ${z})`,
           );
         }
-        await this.teleport(p.x, p.y, p.z, Math.atan2(x - p.x, z - p.z));
+        // Re-aim only when off course: repositioning also stops the player.
+        const wanted = Math.atan2(x - p.x, z - p.z);
+        const error = Math.atan2(Math.sin(wanted - p.yaw), Math.cos(wanted - p.yaw));
+        if (Math.abs(error) * distance > 0.2) await this.teleport(p.x, p.y, p.z, wanted);
         await keyboard.down('KeyW');
         await keyboard[distance > 4 ? 'down' : 'up']('ShiftLeft');
         await this.page.waitForTimeout(
@@ -241,11 +248,12 @@ export class Game {
     expect(await this.call('activateTarget', targetId), `activate ${targetId}`).toBe(true);
   }
 
-  /** Inspects an item and takes it with the overlay's own button. */
+  /** Takes an item, through the inspection view where the item has one. */
   async take(pickupId: string, itemId: string): Promise<void> {
     await this.use(pickupId);
     if (await this.mode().then((mode) => mode !== 'gameplay')) {
-      await this.page.getByRole('button', { name: /take/i }).click();
+      await expect(this.page.getByText('TAKE ITEM [E]')).toBeVisible();
+      await this.page.keyboard.press('KeyE');
     }
     await expect.poll(() => this.items(), { timeout: 10_000 }).toContain(itemId);
     await expect.poll(() => this.mode(), { timeout: 10_000 }).toBe('gameplay');

@@ -244,6 +244,10 @@ describe('Save Schema & Validation', () => {
     expect(validateSaveSnapshot(null).valid).toBe(false);
     expect(validateSaveSnapshot('string').valid).toBe(false);
     expect(validateSaveSnapshot({ saveVersion: 1 }).valid).toBe(false);
+    const good = createMockSnapshot();
+    expect(validateSaveSnapshot({ ...good, saveVersion: 999 }).valid).toBe(false);
+    expect(validateSaveSnapshot({ ...good, narrative: undefined }).valid).toBe(false);
+    expect(validateSaveSnapshot({ ...good, objectives: undefined }).valid).toBe(false);
   });
 
   it('migrates version 1 without alteration', () => {

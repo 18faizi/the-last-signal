@@ -53,11 +53,17 @@ export class InspectionController implements Disposable {
   private lockToken: InputLockToken | null = null;
   private view: InspectionViewState = initialInspectionView(DEFAULT_INSPECTION_VIEW_CONFIG);
   private closeRequested = false;
+  private takeItem: (() => void) | null = null;
   private clueDiscoveryListener: ((clueId: string) => void) | null = null;
 
   private readonly keyListener = (event: KeyboardEvent): void => {
     if (event.code === 'Escape') {
       this.closeRequested = true;
+    } else if (event.code === 'KeyE' && !event.repeat) {
+      // The only way to take an item: the pointer is locked while inspecting,
+      // so the button cannot be clicked. Ignoring repeats keeps the key press
+      // that opened the inspection from also taking the item.
+      this.takeItem?.();
     } else if (event.code === 'KeyF') {
       this.flip();
     } else if (event.code === 'KeyH') {
@@ -122,9 +128,8 @@ export class InspectionController implements Disposable {
         collectTarget.onCollect = () => {
           this.closeRequested = true;
         };
-        this.overlay.showTakeButton(() => {
-          collectTarget.collect();
-        });
+        this.takeItem = () => collectTarget.collect();
+        this.overlay.showTakeButton(this.takeItem);
       }
 
       // Wire flip and highlight buttons on overlay
@@ -219,6 +224,7 @@ export class InspectionController implements Disposable {
 
   private teardownSession(): void {
     document.removeEventListener('keydown', this.keyListener);
+    this.takeItem = null;
     if (this.previousCamera !== null) {
       this.scene.activeCamera = this.previousCamera;
       this.previousCamera = null;

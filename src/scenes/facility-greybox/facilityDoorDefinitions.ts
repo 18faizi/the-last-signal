@@ -81,7 +81,8 @@ export const LOCK_RELAY_ROOM: LockDefinition = {
 export const DOOR_DEF_COMPOUND_GATE: DoorDefinition = {
   id: 'fg-door-compound-gate',
   label: 'PEDESTRIAN GATE',
-  motionConfig: { motionType: 'hinged', width: 1.0, height: 2.2 },
+  // The fence line runs along Z, so the closed leaf spans Z and swings inward.
+  motionConfig: { motionType: 'hinged', width: 1.15, height: 2.2, closedYaw: -Math.PI / 2 },
   lock: LOCK_COMPOUND_GATE,
   speedMultiplier: 1.5,
 };
@@ -129,7 +130,7 @@ export const DOOR_DEF_TUNNEL_SHORTCUT: DoorDefinition = {
 export const DOOR_DEF_SUPERVISOR: DoorDefinition = {
   id: 'fg-door-supervisor',
   label: "SUPERVISOR'S OFFICE",
-  motionConfig: { motionType: 'hinged', width: 0.9, height: 2.2 },
+  motionConfig: { motionType: 'hinged', width: 1.2, height: 2.2 },
   lock: LOCK_SUPERVISOR,
 };
 

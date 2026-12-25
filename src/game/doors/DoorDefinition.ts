@@ -23,6 +23,8 @@ export interface HingedDoorConfig {
    * 'left' (default) means the hinge is on −X and the door swings in +X→Z.
    */
   readonly hingeOnLeft?: boolean;
+  /** Rotation of the closed leaf in radians. Default 0: the leaf spans the X axis. */
+  readonly closedYaw?: number;
 }
 
 export interface SlidingDoorConfig {

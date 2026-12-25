@@ -15,16 +15,19 @@ test('the game can be played from the first frame to an ending', async ({ game }
   expect(await game.items()).toEqual([]);
 
   await test.step('enter the compound', async () => {
-    await game.walkTo(-22.5, 5.5);
-    await game.walkTo(-19.3, 5.2);
+    await game.walkTo(-21.6, 4.2);
+    await game.walkTo(-19.2, 5);
     await game.take('fg-pickup-compound-gate-key', 'fg-compound-gate-key');
     await expect.poll(async () => (await game.flow()).chapter).toBe('CompoundEntry');
     expect(await game.activeObjective()).toBe('obj-unlock-gate');
-    await game.walkTo(-22.5, 5.2);
-    await game.walkTo(-22.2, 3.6);
-    await game.openDoor('fg-door-compound-gate', -20, 4);
-    await game.walkTo(-21.5, 3.3);
-    await game.walkTo(-17.5, 3.2);
+    await game.walkTo(-21.6, 4.2);
+    await game.walkTo(-21.7, 3.3);
+    await expect(game.walkTo(-17.5, 3.3), 'the locked gate blocks the way').rejects.toThrow(
+      'Blocked',
+    );
+    await game.walkTo(-21.7, 3.3);
+    await game.openDoor('fg-door-compound-gate', -20, 3.2);
+    await game.walkTo(-17.5, 3.3);
   });
 
   await test.step('search the control building', async () => {
@@ -74,16 +77,16 @@ test('the game can be played from the first frame to an ending', async ({ game }
     await game.walkTo(36, -10);
     await game.walkTo(36, -24);
     await game.walkTo(23.3, -24);
-    await game.openDoor('fg-door-supervisor', 23.3, -22);
-    await game.walkTo(24.4, -24);
-    await game.walkTo(24.4, -20);
+    await game.openDoor('fg-door-supervisor', 23.4, -22);
+    await game.walkTo(23.65, -24);
+    await game.walkTo(23.65, -20);
     await game.walkTo(25.4, -16.4);
     await game.take('fg-pickup-antenna-access-card', 'fg-antenna-access-card');
   });
 
   await test.step('power the control room and decode the transmission', async () => {
-    await game.walkTo(24.4, -20);
-    await game.walkTo(24.4, -24);
+    await game.walkTo(23.65, -20);
+    await game.walkTo(23.65, -24);
     await game.walkTo(17, -24);
     await game.walkTo(12, -5);
     await game.walkTo(0.4, 10);

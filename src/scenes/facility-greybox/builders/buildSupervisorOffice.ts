@@ -54,9 +54,10 @@ export function buildSupervisorOffice(ctx: FacilitySceneContext, scene: Scene): 
     wallW: 14,
     wallH: 3,
     wallD: 0.4,
-    openW: 1.8,
+    // Exactly the door leaf: hinge at x=23, 1.2 m wide.
+    openW: 1.2,
     openH: 2.4,
-    openOffsetX: -3,
+    openOffsetX: -3.4,
     color: materials.palette.exterior.diffuseColor,
   });
 
