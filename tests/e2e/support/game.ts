@@ -175,17 +175,18 @@ export class Game {
   /** Walks there with real key presses, re-aiming on the way. Fails if blocked. */
   async walkTo(x: number, z: number): Promise<void> {
     const { keyboard } = this.page;
-    let last = await this.position();
-    let lastMoved = Date.now();
+    // Only getting closer counts: a player pinned against a wall still jitters.
+    let closest = Infinity;
+    let lastProgress = Date.now();
     try {
       for (;;) {
         const p = await this.position();
         const distance = Math.hypot(p.x - x, p.z - z);
         if (distance < 0.5) return;
-        if (Math.hypot(p.x - last.x, p.z - last.z) > 0.1) {
-          last = p;
-          lastMoved = Date.now();
-        } else if (Date.now() - lastMoved > 6_000) {
+        if (distance < closest - 0.1) {
+          closest = distance;
+          lastProgress = Date.now();
+        } else if (Date.now() - lastProgress > 8_000) {
           throw new Error(
             `Blocked at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}) walking to (${x}, ${z})`,
           );
