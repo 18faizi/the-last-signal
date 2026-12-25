@@ -188,7 +188,8 @@ Details in `docs/architecture/`.
 
 - No gameplay systems beyond traversal and interaction (by design — see milestone scope).
 - Settings are not persisted.
-- The asset manifest is empty; only the loading/caching machinery exists.
+- Station models and textures live in `public/art`; see
+  `docs/architecture/station-art.md`. The older asset manifest is still empty.
 - Babylon Inspector is not bundled.
 - No adaptive quality; only a device-pixel-ratio cap.
 - No camera feel effects (bob/sway/FOV) — deliberately deferred.

@@ -39,6 +39,8 @@ export interface SceneCreationContext {
   readonly overlayParent: HTMLElement;
   /** Reports physics availability so capability/debug state stays truthful. */
   readonly onPhysicsReady: () => void;
+  /** Asset download progress, 0 to 1, for the loading bar. */
+  readonly onLoadProgress?: (fraction: number) => void;
 }
 
 /**

@@ -122,7 +122,7 @@ export class GameApplication {
       });
       this.cleanup.add(unsubscribeSettings);
 
-      loadingScreen.setStage('Loading scene', 0.75);
+      loadingScreen.setStage('Loading scene', 0.6);
       // Allow a ?scene= URL parameter to override the boot scene — used by
       // legacy e2e tests that target non-default scenes (e.g. access-test).
       const rawSceneParam = new URLSearchParams(window.location.search).get('scene');
@@ -139,6 +139,9 @@ export class GameApplication {
         settings: this.context.settingsStore,
         errorReporter,
         overlayParent: dom.appRoot,
+        onLoadProgress: (fraction) => {
+          loadingScreen.setStage('Loading scene', 0.6 + fraction * 0.35);
+        },
         onPhysicsReady: () => {
           applicationStore.getState().setPhysicsStatus('ready');
           if (this.capabilities !== null) {

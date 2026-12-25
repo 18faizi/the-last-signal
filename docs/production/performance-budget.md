@@ -22,10 +22,25 @@ initial bundle well under budget (≈ 1.8 MB raw / ≈ 0.4 MB gzip today).
 | ---------------------- | -------------------------------------------------------------- |
 | Minimum FPS            | 60 on a mid-range desktop GPU; 30 floor on integrated graphics |
 | Frame budget           | ≤ 16.6 ms (≤ 8 ms render, ≤ 4 ms physics, remainder headroom)  |
-| Draw calls per frame   | ≤ 150                                                          |
-| Active lights          | ≤ 4 per scene (plus one shadow-casting)                        |
-| Shadow casters         | ≤ 1 shadow generator, ≤ 30 casters                             |
-| Total meshes per scene | ≤ 500 (with instancing for repeats)                            |
+| Draw calls per frame   | ≤ 400 at high quality, ≤ 250 at low                            |
+| Active lights          | ≤ 6 per surface: each room's lamps light only that room        |
+| Shadow maps            | drawn once after loading, never per frame                      |
+| Total meshes per scene | ≤ 2 500 placed, ≤ 400 visible (repeats are instanced)          |
+
+## Quality levels
+
+`src/core/engine/graphicsTier.ts` picks a level from the graphics card and
+`?graphics=low|medium|high` overrides it.
+
+| Level  | Shading                                              | Effects                                          | Used for                            |
+| ------ | ---------------------------------------------------- | ------------------------------------------------ | ----------------------------------- |
+| high   | physically based, normal maps, room and moon shadows | ambient occlusion, bloom, 4× antialiasing, grain | desktop graphics cards              |
+| medium | physically based, moon shadow                        | bloom                                            | integrated and mobile graphics      |
+| low    | simple lit textures, half resolution                 | none                                             | software rendering, automated tests |
+
+If the frame rate stays under 42 fps, `PostProcessing` gives up ambient
+occlusion, then antialiasing, then resolution. The art takes 24 MB of the
+25 MB scene budget; adding to it means removing something.
 
 ## Memory
 

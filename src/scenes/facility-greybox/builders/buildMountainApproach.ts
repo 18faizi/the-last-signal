@@ -281,8 +281,8 @@ export function buildMountainApproach(ctx: FacilitySceneContext): void {
     accentColor: '#38bdf8',
   });
 
-  // Concrete road barriers along the north edge near gate
-  for (let i = 0; i < 4; i++) {
+  // Concrete road barriers along the north edge, up to the security booth
+  for (let i = 0; i < 2; i++) {
     geo.course.box(`fac-barrier-${i}`, {
       width: 0.6,
       height: 0.8,

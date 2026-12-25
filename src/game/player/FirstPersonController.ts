@@ -1,3 +1,4 @@
+import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
@@ -74,6 +75,12 @@ export class FirstPersonController implements Disposable {
   private readonly spawn: PlayerSpawn;
   private readonly motor: PlayerMotor;
   private readonly cameraRig: CameraRig;
+
+  /** The player's eyes. */
+  get viewCamera(): UniversalCamera {
+    return this.cameraRig.camera;
+  }
+
   private readonly pointerLock: PointerLockController;
   private readonly visualizer: PlayerDebugVisualizer | null;
   private readonly cleanup = new DisposableBag();

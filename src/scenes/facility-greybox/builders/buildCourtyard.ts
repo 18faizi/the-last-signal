@@ -48,8 +48,8 @@ export function buildCourtyard(ctx: FacilitySceneContext): void {
     color: ctx.materials.palette.metal.diffuseColor,
   });
 
-  // Lamp posts
-  for (let i = 0; i < 4; i++) {
+  // Lamp posts, west of the generator building
+  for (let i = 0; i < 3; i++) {
     const x = -10 + i * 20;
     geo.course.pillar(`fac-lamp-${i}`, new Vector3(x, 2.5, 3.5), 0.15, 5);
   }

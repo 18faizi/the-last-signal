@@ -60,6 +60,7 @@ import { AtmosphereController } from '../../environment/sky/AtmosphereController
 import { HorizonBackdrop } from '../../environment/vista/HorizonBackdrop';
 import type { SkyPhase } from '../../environment/types';
 import { CourtyardWeather } from './atmosphere/CourtyardWeather';
+import { FacilityArt } from './art/FacilityArt';
 import { FacilityLighting } from './atmosphere/FacilityLighting';
 import { CrosshairReticleView } from '../../ui/reticle/CrosshairReticleView';
 import { PowerDebugOverlay } from './overlay/PowerDebugOverlay';
@@ -228,6 +229,19 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     });
     const horizonVista = new HorizonBackdrop(scene);
     const weather = new CourtyardWeather(scene);
+
+    // The models download while the level is assembled.
+    const art = new FacilityArt(scene);
+    const artReady = art
+      .load((fraction) => context.onLoadProgress?.(fraction))
+      .then(
+        () => true,
+        (error: unknown) => {
+          // The station stays fully playable as plain blocks without its art.
+          console.warn('[FacilityArt] Models could not be loaded.', error);
+          return false;
+        },
+      );
 
     const physicsPlugin = await context.physics.enableForScene(scene);
 
@@ -593,6 +607,18 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         pointerLockPromptLabel: 'Click to enter The Last Signal — Facility',
       },
     );
+
+    // ----- Art --------------------------------------------------------------
+    if (await artReady) {
+      horizonVista.dispose();
+      weather.dispose();
+      await art.apply({
+        ctx,
+        scene,
+        camera: controller.viewCamera,
+        signalStrength: () => (atmosphere.currentPhase === 'SignalDistortion' ? 1 : 0),
+      });
+    }
 
     // ----- Audio System (Milestone 1.1) -------------------------------------
     const audioManager = new AudioManager();
@@ -1869,7 +1895,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
 
     return {
       scene,
-      markerText: 'Milestone 1.0 — Complete Greybox',
+      markerText: 'The Last Signal — Station Echo',
       getDebugFields: () => {
         const snap = facilityState.getSnapshot();
         const genSnap = generatorController.snapshot;
@@ -2105,6 +2131,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         safeZoneRegistry.clear();
 
         unsubscribeAntennaAtmosphere();
+        art.dispose();
         geo.dispose();
         materials.dispose();
         weather.dispose();

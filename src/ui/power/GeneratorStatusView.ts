@@ -8,7 +8,13 @@
  */
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { GeneratorController } from '../../game/generator/GeneratorController';
-import { formatGeneratorDebugFields } from '../../game/generator/GeneratorDebugView';
+import { renderStatusCard, STATUS_CARD_STYLE } from './statusCard';
+
+/** 'ReadyToStart' reads as 'Ready to start'. */
+function words(state: string): string {
+  const spaced = state.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 export class GeneratorStatusView implements Disposable {
   private readonly root: HTMLElement;
@@ -29,16 +35,7 @@ export class GeneratorStatusView implements Disposable {
       position: 'fixed',
       bottom: '16px',
       right: '16px',
-      background: 'rgba(14, 10, 10, 0.82)',
-      border: '1px solid #3a2a2a',
-      borderRadius: '3px',
-      padding: '6px 10px',
-      zIndex: '7000',
-      fontFamily: 'monospace',
-      fontSize: '11px',
-      color: '#d3a89f',
-      pointerEvents: 'none',
-      whiteSpace: 'pre',
+      ...STATUS_CARD_STYLE,
     });
 
     this.content = document.createElement('div');
@@ -71,7 +68,20 @@ export class GeneratorStatusView implements Disposable {
 
   private refresh(): void {
     if (!this.visible) return;
-    const fields = formatGeneratorDebugFields(this.controller.snapshot);
-    this.content.textContent = ['GENERATOR', ...fields.map(([k, v]) => `  ${k}: ${v}`)].join('\n');
+    const snapshot = this.controller.snapshot;
+    const warming = snapshot.state === 'RunningUnstable';
+    renderStatusCard(this.content, 'Generator', [
+      [
+        'Engine',
+        warming
+          ? `Warming up ${Math.round(snapshot.warmUpProgress * 100)}%`
+          : words(snapshot.state),
+      ],
+      ['Fuel valve', snapshot.fuelValve],
+      ['Battery', snapshot.starterBattery],
+      ['Emergency stop', snapshot.emergencyStop],
+      ['Selector', snapshot.selector],
+      ['Main breaker', snapshot.mainBreaker],
+    ]);
   }
 }
