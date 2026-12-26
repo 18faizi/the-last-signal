@@ -11,6 +11,10 @@ export class Breath {
   private readonly system: ParticleSystem;
   private readonly mouth = new Vector3();
   private readonly ahead = new Vector3();
+  /** Colours along a puff's life; the gradients read them every frame. */
+  private readonly fresh = new Color4(0, 0, 0, 0);
+  private readonly full = new Color4(0, 0, 0, 0);
+  private readonly spent = new Color4(0, 0, 0, 0);
   private phase = 0;
   private effort = 0;
 
@@ -27,9 +31,9 @@ export class Breath {
     system.maxLifeTime = 1.7;
     system.addSizeGradient(0, 0.05, 0.08);
     system.addSizeGradient(1, 0.42, 0.62);
-    system.addColorGradient(0, new Color4(0.7, 0.78, 0.9, 0));
-    system.addColorGradient(0.15, new Color4(0.7, 0.78, 0.9, 0.11));
-    system.addColorGradient(1, new Color4(0.6, 0.7, 0.85, 0));
+    system.addColorGradient(0, this.fresh);
+    system.addColorGradient(0.15, this.full);
+    system.addColorGradient(1, this.spent);
     system.minInitialRotation = 0;
     system.maxInitialRotation = Math.PI * 2;
     system.minAngularSpeed = -0.5;
@@ -47,7 +51,9 @@ export class Breath {
    * `light`, 0 to 1, is what falls on the breath: it has no glow of its own.
    */
   update(seconds: number, speed: number, cold: boolean, light: number): void {
-    this.system.textureMask.set(light, light, light, Math.min(1, 0.3 + light * 2));
+    this.fresh.set(0.7 * light, 0.78 * light, 0.9 * light, 0);
+    this.full.set(0.7 * light, 0.78 * light, 0.9 * light, 0.2 * Math.min(1, 0.25 + light));
+    this.spent.set(0.6 * light, 0.7 * light, 0.85 * light, 0);
     this.effort += ((speed > 3.6 ? 1 : 0) - this.effort) * Math.min(1, seconds * 0.25);
     this.phase = (this.phase + seconds / (3.9 - 2.2 * this.effort)) % 1;
     this.camera.getDirectionToRef(Vector3.Forward(), this.ahead);

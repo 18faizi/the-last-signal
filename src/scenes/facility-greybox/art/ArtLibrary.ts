@@ -16,6 +16,7 @@ import '@babylonjs/loaders/glTF/2.0/Extensions/EXT_texture_webp';
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization';
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_emissive_strength';
 import type { GraphicsTier } from '../../../core/engine/graphicsTier';
+import { twin } from './twin';
 import type { LightZone } from './StationLights';
 
 /** Meshes whose material has been cloned for them alone. */
@@ -162,7 +163,7 @@ export class ArtLibrary {
         const key = `${name}/${partName}/${index}/${options.zone.id}`;
         let mesh: AbstractMesh;
         if (live.has(partName)) {
-          const clone = source.clone(`art-${name}-${partName}-${index}`, null, true);
+          const clone = twin(source, `art-${name}-${partName}-${index}`);
           clone.setEnabled(true);
           clone.isVisible = true;
           clone.material = this.materialFor(source.material, options.zone);
@@ -207,7 +208,7 @@ export class ArtLibrary {
   private sourceFor(key: string, template: Mesh, zone: LightZone): Mesh {
     let source = this.sources.get(key);
     if (source === undefined) {
-      source = template.clone(`src-${key}`, null, true);
+      source = twin(template, `src-${key}`);
       source.setEnabled(false);
       source.material = this.materialFor(template.material, zone);
       zone.add(source);
@@ -288,15 +289,18 @@ export class ArtLibrary {
       // The loader took the size from the file, where it is packed into -1..1;
       // left as is, pieces vanish while still in view.
       if (mesh.geometry !== null) mesh.geometry.useBoundingInfoFromGeometry = false;
-      mesh.refreshBoundingInfo();
-      mesh.isPickable = false;
-      part.meshes.push(mesh);
+      // The loader's mesh holds a point object for every vertex; a twin does not.
+      const template = twin(mesh, mesh.name);
+      template.refreshBoundingInfo({ updatePositionsArray: false });
+      template.isPickable = false;
+      part.meshes.push(template);
     }
     container.addAllToScene();
-    const kept = new Set<AbstractMesh>([...parts.values()].flatMap((p) => p.meshes));
-    for (const mesh of [...container.meshes]) if (!kept.has(mesh)) mesh.dispose(true);
+    for (const mesh of [...container.meshes]) mesh.dispose(true);
     for (const node of [...container.transformNodes]) node.dispose(true);
-    for (const mesh of kept) mesh.setEnabled(false); // templates only
+    for (const { meshes } of parts.values()) {
+      for (const mesh of meshes) mesh.setEnabled(false); // templates only
+    }
     return parts;
   }
 }

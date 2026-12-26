@@ -25,6 +25,7 @@ import {
 import type { PresenceStage } from '../presence/StationPresence';
 import { Breath } from './Breath';
 import { Cctv } from './Cctv';
+import { Halos } from './Halos';
 import { Exhaust } from './Exhaust';
 import { Weather } from './Weather';
 import { Footprints } from './Footprints';
@@ -401,6 +402,7 @@ export class FacilityArt {
   /** A fitting's tube is bright when its circuit is live, dull on battery. */
   private glowWithZone(art: PlacedArt, zone: ZoneId, tube: boolean): void {
     const lamp = new Lamp(art, 'tube');
+    const dim = tube ? undefined : this.halo(art, 0.55, 24);
     let level = -1;
     const dead = FINISHED_ZONES.has(zone) ? 0 : 0.8;
     // Behind the milky cover nothing catches the light of a dark room.
@@ -413,8 +415,28 @@ export class FacilityArt {
       level = level < 0 ? target : level + (target - level) * Math.min(1, seconds * 2);
       if (Math.abs(level - target) < 0.02) level = target;
       lamp.set(level);
+      dim?.(level / 2.6);
     });
     for (const mesh of art.meshes) SHADOWLESS.add(mesh);
+  }
+
+  private halos: Halos | null = null;
+
+  /** Shine around the middle of a lamp, where there is no bloom. */
+  private halo(art: PlacedArt, size: number, range: number): ((level: number) => void) | undefined {
+    if (this.tier.bloom) return undefined;
+    const tube = art.part('tube');
+    if (tube === undefined) return undefined;
+    if (this.halos === null) {
+      const halos = (this.halos = new Halos(this.scene));
+      const { scene } = this;
+      this.ticks.push(() => {
+        if (scene.activeCamera !== null) halos.update(scene.activeCamera);
+      });
+      this.cleanups.push(() => halos.dispose());
+    }
+    const { min, max } = tube.getHierarchyBoundingVectors(true);
+    return this.halos.add(min.add(max).scaleInPlace(0.5), size, range);
   }
 
   private placeYard(blockout: readonly AbstractMesh[]): void {
@@ -422,6 +444,7 @@ export class FacilityArt {
     for (const { x, z, yaw } of FLOOD_MASTS) {
       const mast = this.place('flood_mast', outside, new Vector3(x, 0, z), yaw, { live: ['tube'] });
       new Lamp(mast, 'tube').set(6);
+      this.halo(mast, 2.6, 120);
       for (const mesh of mast.part('tube')?.getChildMeshes() ?? []) {
         SHADOWLESS.add(mesh);
       }
@@ -885,16 +908,31 @@ export class FacilityArt {
       roots.add(mesh.parent);
     }
     for (const root of roots) {
-      const art = this.library.place('snow_figure', {
-        zone: this.lights.zone('outside'),
-        parent: root,
-        live: ['body'],
+      // One body for each place's light; only that of the place it is in shows.
+      const bodies = (['relay', 'control', 'lobby', 'outside'] as const).map((zone) => {
+        const art = this.library.place('snow_figure', {
+          zone: this.lights.zone(zone),
+          parent: root,
+          live: ['body'],
+        });
+        for (const mesh of art.meshes) SHADOWLESS.add(mesh);
+        // Indoors it is seen against lit walls: more shape than person.
+        for (const material of zone === 'outside' ? [] : art.materials('body')) {
+          if (material instanceof PBRMaterial) material.albedoColor.scaleInPlace(0.42);
+          else if (material instanceof StandardMaterial) material.diffuseColor.scaleInPlace(0.42);
+        }
+        return { zone, art };
       });
-      for (const mesh of art.meshes) SHADOWLESS.add(mesh);
       this.ticks.push((_, now) => {
         if (!root.isEnabled()) return;
-        art.root.scaling.y = 1.06 + 0.012 * Math.sin(now * 1.3);
-        art.root.rotation.z = 0.02 * Math.sin(now * 0.7);
+        const { x, y, z } = root.getAbsolutePosition();
+        const room = zoneAt(x, y + 1, z) ?? 'outside';
+        const lit = bodies.some(({ zone }) => zone === room) ? room : 'control';
+        for (const { zone, art } of bodies) {
+          art.root.setEnabled(zone === lit);
+          art.root.scaling.y = 1.06 + 0.012 * Math.sin(now * 1.3);
+          art.root.rotation.z = 0.02 * Math.sin(now * 0.7);
+        }
       });
     }
     // Warning lights keep their own behaviour; only their boxes are redrawn.
@@ -974,7 +1012,9 @@ export class FacilityArt {
       const near = Vector3.DistanceSquared(eye, at) < range * range;
       if (mesh.isVisible !== near) mesh.isVisible = near;
     }
-    for (const [id, room] of this.rooms) room.approach(distanceToRoom(id, eye));
+    for (const [id, room] of this.rooms) {
+      room.approach(distanceToRoom(id, eye), eye);
+    }
     this.updateWindows?.();
   }
 }

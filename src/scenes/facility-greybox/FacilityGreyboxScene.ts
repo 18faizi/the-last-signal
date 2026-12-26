@@ -1873,8 +1873,14 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         b['enterHidingSpot'] = (spotId: string) => interaction.devActivate(spotId);
         // Movement/positioning assist for headless CI (like teleportTo, but
         // to an arbitrary point — never sets any threat/perception state).
-        b['teleportToPosition'] = (x: number, y: number, z: number, yaw: number) => {
-          controller.teleportTo(new Vector3(x, y, z), yaw);
+        b['teleportToPosition'] = (
+          x: number,
+          y: number,
+          z: number,
+          yaw: number,
+          pitch?: number,
+        ) => {
+          controller.teleportTo(new Vector3(x, y, z), yaw, pitch);
           return true;
         };
         b['leaveHidingSpot'] = () => {

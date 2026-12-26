@@ -24,7 +24,7 @@ const [WIDTH, HEIGHT] = [0.332, 0.25];
 
 /** Name, where the camera hangs, what it watches, and where one might stand. */
 const VIEWS = [
-  { name: 'GATE', from: [-12, 4.2, 4], to: [-30, 0.6, -3], stand: [-25, 1.5] },
+  { name: 'GATE', from: [-20.6, 4.4, 9], to: [-36, 0, -2], stand: [-28.5, 2.2] },
   { name: 'YARD', from: [-8, 5.4, 11.6], to: [14, 0, -8], stand: [7, -4] },
   { name: 'GENERATOR', from: [26, 5, -6], to: [42, 0.4, -8], stand: [37.5, -8] },
   { name: 'NORTH FENCE', from: [10.4, 6, 27], to: [30, 0, 22], stand: [23, 25] },
@@ -79,6 +79,8 @@ export class Cctv implements InteractionTarget {
     picture.renderList = [];
     picture.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     picture.gammaSpace = !physical;
+    // The contact shadows' extra pass would leave the main picture washed out.
+    picture.noPrePassRenderer = true;
     this.picture = picture;
 
     this.screen = tube('cctv-screen', scene, 0);
@@ -139,7 +141,13 @@ export class Cctv implements InteractionTarget {
     const on = this.options.powered();
     const near = Vector3.DistanceSquared(viewer, TUBE) < 64 && viewer.z > 17.6;
     const shown = on && near;
-    if (this.screen.isVisible !== shown) this.screen.isVisible = this.glass.isVisible = shown;
+    if (this.screen.isVisible !== shown) {
+      this.screen.isVisible = this.glass.isVisible = shown;
+      // The engine draws only the pictures on this list.
+      const pictures = this.options.scene.customRenderTargets;
+      if (shown) pictures.push(this.picture);
+      else pictures.splice(pictures.indexOf(this.picture), 1);
+    }
     if (!shown) return;
     this.clock += seconds;
     this.since += seconds;
@@ -153,6 +161,8 @@ export class Cctv implements InteractionTarget {
   }
 
   dispose(): void {
+    const pictures = this.options.scene.customRenderTargets;
+    if (pictures.includes(this.picture)) pictures.splice(pictures.indexOf(this.picture), 1);
     this.picture.dispose();
     this.overlay.dispose();
     this.screen.dispose(false, true);
@@ -175,7 +185,7 @@ export class Cctv implements InteractionTarget {
     material.disableLighting = true;
     material.emissiveTexture = this.picture;
     material.emissiveColor = new Color3(0.86, 1, 0.9);
-    material.emissiveIntensity = 1.7;
+    material.emissiveIntensity = 0.8;
     return material;
   }
 

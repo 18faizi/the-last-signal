@@ -1,5 +1,5 @@
 /**
- * Comprehensive Facility Lighting, Physical Fixtures & Glow Layer.
+ * Comprehensive Facility Lighting & Physical Fixtures.
  *
  * Replaces flat greybox lighting with cold Arctic moonlight, real-time contact shadows,
  * authentic physical lamp fixtures (courtyard floodlight poles, security booth desk lamp,
@@ -10,7 +10,6 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
@@ -25,7 +24,6 @@ export class FacilityLighting {
   readonly hemi: HemisphericLight;
   readonly moon: DirectionalLight;
   readonly shadowGenerator: ShadowGenerator | null = null;
-  readonly glowLayer: GlowLayer;
 
   private readonly lights: (PointLight | SpotLight)[] = [];
   private readonly fixtureMeshes: Mesh[] = [];
@@ -54,14 +52,7 @@ export class FacilityLighting {
       // Gracefully continue if WebGL context does not support depth textures
     }
 
-    // 4. Glow Layer for emissive monitors, LEDs, warning beacons
-    this.glowLayer = new GlowLayer('fac-glow', scene, {
-      mainTextureRatio: 0.5,
-      blurKernelSize: 24,
-    });
-    this.glowLayer.intensity = 0.75;
-
-    // 5. Build physical light fixtures throughout the facility
+    // 4. Build physical light fixtures throughout the facility
     this.buildPhysicalFixtures(scene);
   }
 
@@ -223,7 +214,6 @@ export class FacilityLighting {
       mesh.dispose();
     }
     this.fixtureMeshes.length = 0;
-    this.glowLayer.dispose();
     this.shadowGenerator?.dispose();
     this.moon.dispose();
     this.hemi.dispose();

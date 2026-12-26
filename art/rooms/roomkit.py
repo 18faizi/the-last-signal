@@ -240,6 +240,8 @@ class Room:
         if tint:
             for m in {s.material for o in used for s in o.material_slots if s.material}:
                 self._tint(m, tint)
+        for m in {s.material for o in used for s in o.material_slots if s.material}:
+            self._unlayer(m)
         if tris:  # shared out by size, so that small parts are not flattened
             count = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in used}
             share = tris / max(1, sum(count.values()))
@@ -261,6 +263,18 @@ class Room:
         for o in new:
             if o.type != "MESH" or o not in self.objects:
                 bpy.data.objects.remove(o)
+
+    def _unlayer(self, m):
+        """Takes out a colour layer multiplied over the paint: joining the
+        room's models drops such layers, which would leave the model black."""
+        t = m.node_tree
+        for layer in [n for n in t.nodes if n.type in ("ATTRIBUTE", "VERTEX_COLOR")]:
+            for mix in {l.to_node for l in t.links if l.from_node == layer and l.to_node.type == "MIX"}:
+                paint = next((l.from_socket for l in t.links if l.to_node == mix and l.from_node != layer), None)
+                for socket in [l.to_socket for l in t.links if l.from_node == mix]:
+                    if paint:
+                        t.links.new(paint, socket)
+            t.nodes.remove(layer)
 
     def _unglaze(self, ob):
         glass = {i for i, s in enumerate(ob.material_slots) if s.material and "glass" in s.material.name}

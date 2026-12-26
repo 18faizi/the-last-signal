@@ -12,6 +12,7 @@ import { DrawerTarget } from '../../../game/interaction/DrawerTarget';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { artRootFor, type ArtLibrary, type PlacedArt } from './ArtLibrary';
 import { BakedLightPlugin, LightMapPair } from './BakedLight';
+import { divideIntoBlocks, isOnOtherStorey, isWalledOff } from './RoomBlocks';
 import type { LightZone } from './StationLights';
 import { ZONE_SPECS, type ZoneId } from './zones';
 import type { SurfaceId, SurfaceMaterials } from './Surfaces';
@@ -93,11 +94,13 @@ export class FinishedRoom {
         outside.add(mesh);
         continue;
       }
-      inside.push(mesh);
       if (surface === undefined) {
         mesh.material = props;
+        // Moving parts are small and stay whole.
+        inside.push(...divideIntoBlocks(mesh));
         continue;
       }
+      inside.push(mesh);
       let shell = shells.get(surface);
       if (shell === undefined) {
         shell = surfaces.create(surface, `${id}-baked/${surface}`, zone);
@@ -115,15 +118,21 @@ export class FinishedRoom {
   }
 
   /**
-   * Shows the room to someone `distance` metres away. Small machines also
+   * Shows the room to someone `distance` metres away at `eye`. Small machines also
    * let go of its pictures, or six rooms would fill a phone's memory.
    */
-  approach(distance: number): void {
+  approach(distance: number, eye: Vector3): void {
     const [show, keep] = this.tier.preset === 'low' ? [20, 27] : [38, Infinity];
-    const near = distance < (this.visible ? show + 3 : show);
+    const near = distance < (this.visible ? show + 3 : show) && !isWalledOff(this.id, eye);
     if (near !== this.visible) {
       this.visible = near;
       this.art.root.setEnabled(near);
+    }
+    if (near) {
+      for (const mesh of this.meshes) {
+        const seen = !isOnOtherStorey(this.id, eye, mesh);
+        if (mesh.isVisible !== seen) mesh.isVisible = seen;
+      }
     }
     const hold = distance < keep;
     if (hold === this.held) return;

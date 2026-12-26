@@ -52,10 +52,10 @@ is original work, modelled by the scripts in `art/station`.
 | `prop_microwave`       | [vintage_microwave](https://polyhaven.com/a/vintage_microwave)                         |
 | `prop_trolley_console` | [ClassicConsole_01](https://polyhaven.com/a/ClassicConsole_01)                         |
 
-### Gate booth
+### Rooms
 
-`rooms/booth` is one model built by `art/rooms/booth.py` from original pieces, the
-scans above and these Poly Haven scans, also CC0 1.0:
+Each room in `rooms` is one model built by its script in `art/rooms` from original
+pieces, the scans above and these Poly Haven scans, also CC0 1.0:
 
 - [metal_office_desk](https://polyhaven.com/a/metal_office_desk)
 - [plastic_thermos](https://polyhaven.com/a/plastic_thermos)
