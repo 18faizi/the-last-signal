@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chooseGraphicsPreset, isHandheld } from '../../core/engine/graphicsTier';
+import { chooseGraphicsPreset } from '../../core/engine/graphicsTier';
+import { isHandheld } from '../../core/input/touchDevice';
 import { PLACEMENTS, REPLACEMENTS } from '../../scenes/facility-greybox/art/placements';
 import { SURFACES } from '../../scenes/facility-greybox/art/Surfaces';
 import { groundHeight } from '../../scenes/facility-greybox/art/Terrain';

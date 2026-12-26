@@ -5,6 +5,7 @@
  * typed operational status readouts, and narrative epilogue text.
  */
 
+import { controlLabel } from '../../core/input/touchDevice';
 import { type EndingSequenceController } from '../../game/endings/EndingSequenceController';
 
 export interface EndingCinematicCallbacks {
@@ -93,7 +94,10 @@ export class EndingCinematicView {
       color: '#556a7d',
       letterSpacing: '1px',
     });
-    this.promptEl.textContent = '[SPACE] SKIP TO DEBRIEFING';
+    this.promptEl.textContent = controlLabel('[SPACE] SKIP TO DEBRIEFING');
+    this.promptEl.style.cursor = 'pointer';
+    this.promptEl.style.padding = '12px';
+    this.promptEl.addEventListener('click', () => this.controller.skipToCompletion());
     this.root.appendChild(this.promptEl);
 
     parent.appendChild(this.root);

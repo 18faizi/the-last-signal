@@ -6,6 +6,7 @@
  * exit prompt. Change-only updates — show/hide toggles DOM once; the text
  * is written once per session (nothing in it changes per frame).
  */
+import { usesTouch } from '../../core/input/touchDevice';
 export class HidingOverlay {
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
@@ -70,7 +71,7 @@ export class HidingOverlay {
   show(spotName: string, fullyHiding: boolean): void {
     this.status.textContent = fullyHiding ? 'HIDDEN' : 'PARTIAL COVER';
     this.status.style.color = fullyHiding ? '#9fd0a0' : '#e0c080';
-    this.label.textContent = `${spotName} — [E] LEAVE HIDING PLACE`;
+    this.label.textContent = usesTouch() ? spotName : `${spotName} — [E] LEAVE HIDING PLACE`;
     this.tensionLabel.style.display = 'none';
     this.root.hidden = false;
     this.visible = true;

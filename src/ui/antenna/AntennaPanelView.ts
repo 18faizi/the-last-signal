@@ -24,6 +24,7 @@
  * displays; the alignment meters are the continuously-varying element that
  * justifies it here, everything else is cheap to recompute alongside them).
  */
+import { controlLabel, usesTouch } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { AntennaController } from '../../game/antenna/AntennaController';
 import type { AntennaArrayDefinition } from '../../game/antenna/AntennaArrayDefinition';
@@ -103,7 +104,7 @@ export class AntennaPanelView implements Disposable {
     this.closeButton = document.createElement('button');
     this.closeButton.type = 'button';
     this.closeButton.className = 'antenna-panel-close';
-    this.closeButton.textContent = 'CLOSE [ESC]';
+    this.closeButton.textContent = controlLabel('CLOSE [ESC]');
     this.closeButton.addEventListener('click', () => this.onCloseCallback?.());
     header.append(title, this.closeButton);
 
@@ -116,7 +117,15 @@ export class AntennaPanelView implements Disposable {
     body.className = 'antenna-panel-body';
     const controlsColumn = document.createElement('div');
     controlsColumn.className = 'antenna-panel-controls-column';
-    this.controlView = new AntennaControlView(controlsColumn, this.getArrayDefinition);
+    this.controlView = new AntennaControlView(
+      controlsColumn,
+      this.getArrayDefinition,
+      (row, direction, fine) => {
+        this.selectedRow = row;
+        this.adjust(row, direction, fine);
+      },
+    );
+    controlsColumn.append(this.buildActions());
     this.alignmentMeter = new AlignmentMeterView(controlsColumn);
     this.waveguideStatus = new WaveguideStatusView(controlsColumn);
 
@@ -129,6 +138,7 @@ export class AntennaPanelView implements Disposable {
 
     const hints = document.createElement('div');
     hints.className = 'antenna-panel-hints';
+    hints.hidden = usesTouch();
     hints.textContent =
       'W/S SELECT · A/D ADJUST (SHIFT = FINE) · ENTER SAMPLE/COMPARE · R PARK · SPACE E-STOP · ESC CLOSE';
 
@@ -191,6 +201,23 @@ export class AntennaPanelView implements Disposable {
   }
 
   // ----- private -------------------------------------------------------------
+
+  private buildActions(): HTMLElement {
+    const actions = document.createElement('div');
+    actions.className = 'antenna-panel-actions';
+    const add = (text: string, className: string, run: () => void): void => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `antenna-action-btn ${className}`;
+      button.textContent = text;
+      button.addEventListener('click', run);
+      actions.append(button);
+    };
+    add('TAKE SAMPLE', 'antenna-sample-btn', () => this.collectSample());
+    add('PARK', 'antenna-park-btn', () => this.antenna.park());
+    add('EMERGENCY STOP', 'antenna-stop-btn', () => this.antenna.emergencyStop());
+    return actions;
+  }
 
   private scheduleFrame(): void {
     this.rafHandle = requestAnimationFrame(() => {

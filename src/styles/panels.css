@@ -1,0 +1,457 @@
+/* The three equipment panels: power distribution, receiver, antenna cabinet. */
+
+#distribution-panel-viewer,
+#receiver-panel-viewer,
+#antenna-panel-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 7200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgb(4 6 9 / 72%);
+}
+
+#distribution-panel-viewer[hidden],
+#receiver-panel-viewer[hidden],
+#antenna-panel-viewer[hidden] {
+  display: none;
+}
+
+.power-panel,
+.receiver-panel,
+.antenna-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  color: #dfe5da;
+  background: linear-gradient(#39463d, #2b352e);
+  border: 1px solid #59675b;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 12%),
+    0 24px 70px rgb(0 0 0 / 75%);
+  font-size: 13px;
+}
+
+.power-panel {
+  width: min(720px, 100%);
+}
+
+.power-panel-header,
+.receiver-panel-header,
+.antenna-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgb(0 0 0 / 24%);
+  border-bottom: 1px solid rgb(0 0 0 / 45%);
+}
+
+.power-panel-title,
+.receiver-panel-title,
+.antenna-panel-title {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button {
+  min-height: 34px;
+  padding: 0 14px;
+  color: #eef2ea;
+  background: linear-gradient(#4b554d, #343d36);
+  border: 1px solid #171c18;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%);
+  font:
+    600 12px/1 system-ui,
+    -apple-system,
+    sans-serif;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button:hover {
+  background: linear-gradient(#5a665c, #3e4941);
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button:active {
+  background: #2a312b;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 60%);
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button:focus-visible {
+  outline: 2px solid #e8c27a;
+  outline-offset: 1px;
+}
+
+:is(.power-panel, .receiver-panel, .antenna-panel) button[hidden] {
+  display: none;
+}
+
+/* ----- Power distribution ----- */
+
+.power-panel-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  padding: 9px 14px;
+  color: #e8c27a;
+  background: rgb(0 0 0 / 14%);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.power-panel-summary p {
+  margin: 0;
+}
+
+.power-panel-rejection {
+  padding: 8px 14px;
+  color: #ffd9cf;
+  background: #7a2c1e;
+  font-weight: 600;
+}
+
+.power-panel-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 14px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.power-panel-row {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid rgb(0 0 0 / 30%);
+}
+
+.power-panel-row::before {
+  content: '';
+  grid-row: 1 / 4;
+  width: 12px;
+  height: 12px;
+  background: #3b1712;
+  border: 1px solid #14100e;
+  border-radius: 50%;
+}
+
+.power-panel-row[data-state='energized']::before {
+  background: #58e08a;
+  box-shadow: 0 0 9px #58e08a;
+}
+
+.power-panel-row > * {
+  grid-column: 2;
+}
+
+.power-panel-row-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.power-panel-row-desc {
+  color: #b2bdb0;
+  font-size: 12px;
+}
+
+.power-panel-row-status {
+  color: #8d9a8d;
+  font-size: 10.5px;
+}
+
+.power-panel-row > .power-panel-row-toggle {
+  grid-column: 3;
+  grid-row: 1 / 4;
+  min-width: 96px;
+}
+
+/* ----- Receiver and antenna, shared ----- */
+
+.receiver-panel-body,
+.antenna-panel-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.receiver-panel-visuals {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.signal-spectrum-canvas,
+.signal-waveform-canvas {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: clamp(84px, 24vh, 210px);
+  background: #04100a;
+  border: 5px solid #161b18;
+  border-radius: 8px;
+  box-shadow: inset 0 0 22px rgb(0 0 0 / 80%);
+}
+
+.receiver-control-row,
+.antenna-control-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.receiver-control-row.selected,
+.antenna-control-row.selected {
+  background: rgb(232 194 122 / 10%);
+  border-color: rgb(232 194 122 / 35%);
+}
+
+.receiver-control-label,
+.antenna-control-label {
+  width: 88px;
+  color: #b2bdb0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.receiver-control-value,
+.antenna-control-value {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 4px;
+  color: #ffbf5e;
+  background: #120d06;
+  border: 1px solid #0a0805;
+  border-radius: 3px;
+  font:
+    600 12.5px/1.25 ui-monospace,
+    Menlo,
+    monospace;
+  text-align: center;
+}
+
+.antenna-control-value {
+  font-size: 11px;
+}
+
+:is(.receiver-panel, .antenna-panel) :is(.receiver-control-btn, .antenna-control-btn) {
+  width: 34px;
+  padding: 0;
+  font-size: 17px;
+}
+
+.receiver-limiting-banner {
+  margin: 6px;
+  color: #ff9a76;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.receiver-control-actions,
+.antenna-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 6px;
+}
+
+.receiver-panel .receiver-transcript-open-btn,
+.antenna-panel .antenna-sample-btn,
+.antenna-panel .antenna-compare-btn {
+  color: #1c1408;
+  background: linear-gradient(#efca84, #cf9c46);
+}
+
+.antenna-panel .antenna-stop-btn {
+  background: linear-gradient(#b23a2b, #7e2418);
+}
+
+.receiver-status-message {
+  margin: 4px 6px 8px;
+  color: #7dffb0;
+  font:
+    700 13px/1.2 ui-monospace,
+    Menlo,
+    monospace;
+}
+
+.receiver-progress-row,
+.antenna-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px 6px;
+}
+
+.receiver-progress-label,
+.antenna-meter-label {
+  width: 104px;
+  color: #b2bdb0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.receiver-progress-bar,
+.antenna-meter-bar {
+  flex: 1;
+  height: 9px;
+  overflow: hidden;
+  background: #0d120f;
+  border: 1px solid #0a0d0b;
+  border-radius: 2px;
+}
+
+.receiver-progress-fill,
+.antenna-meter-fill {
+  width: 0;
+  height: 100%;
+  background: #58c98a;
+}
+
+.receiver-progress-fill.decode {
+  background: #e8b04e;
+}
+
+.receiver-transcript {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #1b211d;
+}
+
+.receiver-transcript[hidden] {
+  display: none;
+}
+
+.receiver-transcript-article {
+  align-self: stretch;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.55;
+  touch-action: pan-y;
+}
+
+.receiver-transcript-article h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.receiver-transcript-meta {
+  color: #9aa79a;
+  font-size: 12px;
+}
+
+/* ----- Antenna cabinet ----- */
+
+.antenna-readiness-row {
+  padding: 8px 14px;
+  color: #e8c27a;
+  background: rgb(0 0 0 / 14%);
+  font-size: 12px;
+}
+
+.antenna-waveguide-status,
+.antenna-bearing-display,
+.antenna-source-analysis {
+  margin: 0 6px 12px;
+  color: #c9d3c6;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.antenna-section-title {
+  margin-bottom: 3px;
+  color: #e8c27a;
+  border-bottom: 1px solid rgb(0 0 0 / 35%);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.antenna-source-analysis-samples {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.antenna-reveal-text {
+  padding: 9px 11px;
+  color: #ffd9a0;
+  background: rgb(0 0 0 / 28%);
+  border-left: 3px solid #e8b04e;
+}
+
+.antenna-panel-hints {
+  padding: 7px 14px;
+  color: #93a093;
+  background: rgb(0 0 0 / 18%);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.antenna-panel-hints[hidden] {
+  display: none;
+}
+
+@media (width <= 620px) {
+  .receiver-panel-body,
+  .antenna-panel-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+html.touch :is(.power-panel-list, .receiver-panel-body, .antenna-panel-body) {
+  touch-action: pan-y;
+}
+
+html.touch :is(.power-panel-header, .receiver-panel-header, .antenna-panel-header) {
+  padding: 6px 12px;
+}
+
+html.touch :is(.receiver-control-label, .antenna-control-label) {
+  width: 74px;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+html.touch :is(.receiver-control-value, .antenna-control-value) {
+  font-size: 11px;
+}
+
+html.touch .signal-spectrum-canvas,
+html.touch .signal-waveform-canvas {
+  height: 84px;
+}

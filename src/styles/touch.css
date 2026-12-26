@@ -1,0 +1,279 @@
+/* On-screen controls for phones and tablets. `html.touch` is set only there. */
+
+html.touch,
+html.touch body {
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.touch #ready-marker {
+  display: none;
+}
+
+#touch-controls {
+  --edge-l: max(14px, env(safe-area-inset-left));
+  --edge-r: max(14px, env(safe-area-inset-right));
+  --edge-b: max(14px, env(safe-area-inset-bottom));
+  --edge-t: max(10px, env(safe-area-inset-top));
+  position: absolute;
+  inset: 0;
+  z-index: 7100;
+  pointer-events: none;
+}
+
+.touch-stick-area {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 42%;
+  height: 62%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-stick {
+  position: absolute;
+  left: calc(var(--edge-l) + 62px);
+  top: calc(100% - var(--edge-b) - 66px);
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(200 220 240 / 32%);
+  background: rgb(12 18 26 / 28%);
+  opacity: 0.75;
+}
+
+.touch-stick-active {
+  opacity: 1;
+}
+
+.touch-stick-knob {
+  position: absolute;
+  inset: 31px;
+  border-radius: 50%;
+  background: rgb(200 220 240 / 38%);
+}
+
+.touch-button {
+  pointer-events: auto;
+  touch-action: none;
+  color: #dbe8f5;
+  background: rgb(12 18 26 / 52%);
+  border: 1.5px solid rgb(170 195 220 / 38%);
+  font:
+    600 11px/1 system-ui,
+    -apple-system,
+    sans-serif;
+  letter-spacing: 0.05em;
+  padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.touch-actions {
+  position: absolute;
+  right: var(--edge-r);
+  bottom: var(--edge-b);
+  width: 178px;
+  height: 150px;
+}
+
+.touch-actions .touch-button {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.touch-actions .touch-use {
+  right: 0;
+  bottom: 0;
+  width: 82px;
+  height: 82px;
+  font-size: 15px;
+}
+
+.touch-actions .touch-crouch {
+  right: 94px;
+  bottom: 0;
+  font-size: 9.5px;
+}
+
+.touch-actions .touch-run {
+  right: 80px;
+  bottom: 66px;
+}
+
+.touch-actions .touch-jump {
+  right: 8px;
+  bottom: 94px;
+}
+
+.touch-button.touch-ready {
+  background: rgb(35 105 165 / 78%);
+  border-color: #8fcbff;
+}
+
+.touch-button.touch-held {
+  background: rgb(100 181 246 / 62%);
+  border-color: #cfe8ff;
+  color: #fff;
+}
+
+.touch-menu {
+  position: absolute;
+  top: var(--edge-t);
+  right: var(--edge-r);
+  display: flex;
+  gap: 8px;
+}
+
+.touch-menu .touch-button,
+.touch-back {
+  min-width: 58px;
+  height: 40px;
+  border-radius: 6px;
+}
+
+.touch-back {
+  position: absolute;
+  top: var(--edge-t);
+  right: var(--edge-r);
+  min-width: 76px;
+}
+
+/* What is shown in each mode. */
+#touch-controls > * {
+  display: none;
+}
+
+#touch-controls[data-mode='gameplay'] > :not(.touch-back),
+#touch-controls[data-mode='hiding'] > .touch-actions,
+#touch-controls[data-mode='inspecting'] > .touch-back,
+#touch-controls[data-mode='final-decision'] > .touch-back {
+  display: block;
+}
+
+#touch-controls[data-mode='gameplay'] > .touch-menu {
+  display: flex;
+}
+
+#touch-controls[data-mode='hiding'] .touch-actions > :not(.touch-use) {
+  display: none;
+}
+
+#touch-controls[data-mode='final-decision'] {
+  z-index: 9999;
+}
+
+/* The rest of the interface, made to fit around thumbs. */
+html.touch #interaction-prompt {
+  pointer-events: auto;
+  touch-action: none;
+  bottom: 24%;
+  padding: 0.7rem 1.1rem;
+  max-width: 44%;
+  text-align: center;
+  z-index: 7101;
+}
+
+html.touch .interaction-prompt-key {
+  display: none;
+}
+
+html.touch .inspection-buttons button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-height: 42px;
+}
+
+html.touch #power-status-view,
+html.touch #generator-status-view {
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px) !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: max(14px, env(safe-area-inset-right)) !important;
+  min-width: 0 !important;
+  padding: 6px 9px !important;
+  font-size: 9.5px !important;
+}
+
+html.touch #generator-status-view {
+  right: calc(max(14px, env(safe-area-inset-right)) + 158px) !important;
+}
+
+html.touch #objective-hud {
+  top: max(10px, env(safe-area-inset-top)) !important;
+  left: max(14px, env(safe-area-inset-left)) !important;
+  max-width: 38vw !important;
+}
+
+/* Panels scroll with a finger. */
+html.touch :is([role='dialog'], .document-article, .inv-viewer-list, .document-panel) {
+  touch-action: pan-y;
+}
+
+html.touch #inventory-notification {
+  top: 26%;
+  bottom: auto;
+}
+
+/* Full-screen pages cover the status cards, which move up on a phone. */
+html.touch :is(#document-reader, #inventory-viewer, #inspection-overlay) {
+  z-index: 7050;
+}
+
+/*
+ * Pages laid out for a tall desktop window: on a phone they scroll, starting
+ * from the top. Their own layout is inline, hence !important.
+ */
+html.touch :is(#final-decision-terminal, #post-ending-summary) {
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: safe center !important;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+html.touch :is(#final-decision-terminal, #post-ending-summary) > * {
+  flex-shrink: 0;
+}
+
+html.touch #post-ending-summary > div {
+  gap: 12px !important;
+  max-width: 660px !important;
+  padding: 16px !important;
+}
+
+/* Nothing may cover a page that is being read. */
+html.touch:has(#touch-controls:not([data-mode='gameplay']))
+  :is(#objective-hud, #power-status-view, #generator-status-view) {
+  display: none !important;
+}
+
+html.touch #field-notes-modal nav {
+  overflow-x: auto;
+  touch-action: pan-x;
+}
+
+@media (width <= 620px) {
+  html.touch #field-notes-modal nav + div {
+    flex-direction: column;
+    padding: 12px 16px !important;
+    overflow-y: auto !important;
+    touch-action: pan-y;
+  }
+
+  html.touch #field-notes-modal nav + div > * {
+    flex: none !important;
+    width: 100% !important;
+    border-right: 0 !important;
+  }
+}

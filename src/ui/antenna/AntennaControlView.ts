@@ -3,6 +3,7 @@
  * Mirrors src/ui/signal/ReceiverControlView.ts's row-based construction and
  * render(snapshot, selectedRow) contract exactly.
  */
+import { createStepButton } from '../stepButton';
 import type { AntennaArrayDefinition } from '../../game/antenna/AntennaArrayDefinition';
 import type { AntennaArrayId } from '../../game/antenna/AntennaArrayId';
 import type { AntennaControllerSnapshot } from '../../game/antenna/AntennaSnapshot';
@@ -29,6 +30,7 @@ export class AntennaControlView {
   constructor(
     parent: HTMLElement,
     private readonly getArrayDefinition: (id: AntennaArrayId) => AntennaArrayDefinition | undefined,
+    private readonly onAdjust: (row: AntennaControlRow, direction: 1 | -1, fine: boolean) => void,
   ) {
     this.root = document.createElement('div');
     this.root.className = 'antenna-control-rows';
@@ -95,7 +97,22 @@ export class AntennaControlView {
     label.textContent = labelText;
     const value = document.createElement('span');
     value.className = 'antenna-control-value';
-    root.append(label, value);
+    const step = (
+      text: string,
+      name: string,
+      direction: 1 | -1,
+      fine: boolean,
+    ): HTMLButtonElement =>
+      createStepButton(text, `${name} ${labelText}`, 'antenna-control-btn', () =>
+        this.onAdjust(kind, direction, fine),
+      );
+    const down = [step('−', 'Decrease', -1, false)];
+    const up = [step('+', 'Increase', 1, false)];
+    if (kind !== 'array') {
+      down.push(step('‹', 'Nudge down', -1, true));
+      up.unshift(step('›', 'Nudge up', 1, true));
+    }
+    root.append(label, ...down, value, ...up);
     return { root, label, value };
   }
 }

@@ -8,6 +8,8 @@
  * Every row also exposes +/- buttons so the control is fully mouse
  * operable, not keyboard-only.
  */
+import { controlLabel } from '../../core/input/touchDevice';
+import { createStepButton } from '../stepButton';
 import type { ReceiverControllerSnapshot } from '../../game/receiver/ReceiverController';
 import type { LimitingFactor } from '../../game/signal/ReceiverMetrics';
 
@@ -69,32 +71,29 @@ export class ReceiverControlView {
       label.className = 'receiver-control-label';
       label.textContent = ROW_LABELS[row];
 
-      const minusBtn = document.createElement('button');
-      minusBtn.type = 'button';
-      minusBtn.className = 'receiver-control-btn';
-      minusBtn.textContent = '−';
-      minusBtn.setAttribute('aria-label', `Decrease ${ROW_LABELS[row]}`);
-      minusBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handlers.onSelectRow(row);
-        handlers.onCoarseAdjust(row, -1);
-      });
+      const name = ROW_LABELS[row];
+      const step = (
+        text: string,
+        label: string,
+        adjust: ReceiverControlHandlers['onFineAdjust'],
+        direction: 1 | -1,
+      ): HTMLButtonElement =>
+        createStepButton(text, label, 'receiver-control-btn', () => {
+          handlers.onSelectRow(row);
+          adjust(row, direction);
+        });
+      const { onCoarseAdjust, onFineAdjust } = handlers;
+      const down = [step('−', `Decrease ${name}`, onCoarseAdjust, -1)];
+      const up = [step('+', `Increase ${name}`, onCoarseAdjust, 1)];
+      if (row !== 'channel') {
+        down.push(step('‹', `Nudge ${name} down`, onFineAdjust, -1));
+        up.unshift(step('›', `Nudge ${name} up`, onFineAdjust, 1));
+      }
 
       const value = document.createElement('span');
       value.className = 'receiver-control-value';
 
-      const plusBtn = document.createElement('button');
-      plusBtn.type = 'button';
-      plusBtn.className = 'receiver-control-btn';
-      plusBtn.textContent = '+';
-      plusBtn.setAttribute('aria-label', `Increase ${ROW_LABELS[row]}`);
-      plusBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handlers.onSelectRow(row);
-        handlers.onCoarseAdjust(row, 1);
-      });
-
-      rowEl.append(label, minusBtn, value, plusBtn);
+      rowEl.append(label, ...down, value, ...up);
       this.root.append(rowEl);
       this.rowElements.set(row, { row: rowEl, value });
     }
@@ -112,7 +111,7 @@ export class ReceiverControlView {
     this.resetButton = document.createElement('button');
     this.resetButton.type = 'button';
     this.resetButton.className = 'receiver-action-btn';
-    this.resetButton.textContent = 'RESET [R]';
+    this.resetButton.textContent = controlLabel('RESET [R]');
     this.resetButton.addEventListener('click', () => handlers.onReset());
     this.actions.append(this.scanButton, this.resetButton);
 

@@ -194,6 +194,8 @@ import { SaveRestoreService } from '../../systems/save/SaveRestoreService';
 import { SaveManager } from '../../systems/save/SaveManager';
 import { InvestigationStore } from '../../systems/investigation/InvestigationStore';
 import { STRUCTURED_DOCUMENTS } from '../../systems/investigation/clueDefinitions';
+import { usesTouch } from '../../core/input/touchDevice';
+import { TouchControls } from '../../ui/touch/TouchControls';
 import { FieldNotesUI } from '../../systems/investigation/components/FieldNotesUI';
 
 const SPAWN_POSITION = new Vector3(-58, 0.1, 0);
@@ -1142,13 +1144,26 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       reportSoftLocks('checkpoint restore');
     });
 
+    let touchControls: TouchControls | null = null;
     let gameStartOverlay: GameStartOverlay | null = null;
     if (!context.environment.isDevelopment) {
       gameStartOverlay = new GameStartOverlay(context.overlayParent, {
-        onStart: startGame,
+        onStart: () => {
+          gameStartOverlay = null;
+          startGame();
+        },
       });
     } else {
       startGame();
+    }
+
+    if (usesTouch()) {
+      touchControls = new TouchControls(context.overlayParent, {
+        canvas: context.canvas,
+        input: context.input,
+        mode: () => interaction.currentMode,
+        covered: () => gameStartOverlay !== null || fieldNotesUI.isOpen,
+      });
     }
 
     reportSoftLocks('boot');
@@ -1829,6 +1844,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
       gameFlowState.updatePlaytime(dt);
       hintController.update(dt);
+      touchControls?.update();
 
       // Tick the facility debug overlay (rate-limited internally).
       facilityDebugOverlay?.tick();
@@ -2103,6 +2119,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         inspectionOverlay.dispose();
         reticleView.dispose();
         promptView.dispose();
+        touchControls?.dispose();
         fieldNotesUI.dispose();
         audioBridge.dispose();
         controller.dispose();

@@ -33,6 +33,7 @@ export class InputManager implements Disposable {
   private accumulatedDeltaX = 0;
   private accumulatedDeltaY = 0;
   private accumulatedWheel = 0;
+  private moveAxes = { x: 0, z: 0 };
   private focused = true;
 
   constructor(target: HTMLElement, bindings: InputBindings = DEFAULT_BINDINGS) {
@@ -62,12 +63,29 @@ export class InputManager implements Disposable {
         buttons: new Set(this.pointerButtons),
       },
       wheelDelta: this.accumulatedWheel,
+      moveAxes: this.moveAxes,
       windowFocused: this.focused,
     };
     this.accumulatedDeltaX = 0;
     this.accumulatedDeltaY = 0;
     this.accumulatedWheel = 0;
     return snapshot;
+  }
+
+  // ----- on-screen controls ----------------------------------------------
+
+  /** Adds look movement, in the units of a mouse. */
+  addPointerDelta(deltaX: number, deltaY: number): void {
+    this.accumulatedDeltaX += deltaX;
+    this.accumulatedDeltaY += deltaY;
+  }
+
+  addWheelDelta(delta: number): void {
+    this.accumulatedWheel += delta;
+  }
+
+  setMoveAxes(x: number, z: number): void {
+    this.moveAxes = { x, z };
   }
 
   isKeyPressed(code: string): boolean {
@@ -112,6 +130,8 @@ export class InputManager implements Disposable {
     // With pointer lock active (gameplay) the browser dispatches raw movement
     // deltas to window as well as the lock-requesting element.
     this.on(window, 'pointermove', (event: PointerEvent) => {
+      // Fingers belong to the on-screen controls, which know what each one does.
+      if (event.pointerType === 'touch') return;
       const clientDx = event.clientX - this.pointerX;
       const clientDy = event.clientY - this.pointerY;
       this.pointerX = event.clientX;
@@ -132,6 +152,10 @@ export class InputManager implements Disposable {
     this.on(window, 'wheel', (event: WheelEvent) => {
       this.accumulatedWheel += event.deltaY;
     });
+    // Phones do not always report focus returning, but a touch proves it.
+    this.on(window, 'pointerdown', () => {
+      this.focused = true;
+    });
     this.on(window, 'focus', () => {
       this.focused = true;
     });
@@ -149,6 +173,7 @@ export class InputManager implements Disposable {
     this.accumulatedDeltaX = 0;
     this.accumulatedDeltaY = 0;
     this.accumulatedWheel = 0;
+    this.moveAxes = { x: 0, z: 0 };
   }
 
   private on<K extends keyof WindowEventMap>(

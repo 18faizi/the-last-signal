@@ -1,3 +1,4 @@
+import { controlLabel } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type {
   DocumentBlock,
@@ -40,7 +41,7 @@ export class DocumentReaderView implements Disposable {
     this.closeButton = document.createElement('button');
     this.closeButton.type = 'button';
     this.closeButton.className = 'document-close';
-    this.closeButton.textContent = 'Close (Esc)';
+    this.closeButton.textContent = controlLabel('Close (Esc)');
     this.closeButton.addEventListener('click', () => this.onClose?.());
 
     this.article = document.createElement('article');

@@ -1,3 +1,5 @@
+@import './panels.css';
+@import './touch.css';
 /* Viewport + canvas foundation. No final art direction — restrained neutral dark UI. */
 
 * {
@@ -649,4 +651,9 @@ body {
   margin: 0.15rem 0 0;
   font-size: 0.78rem;
   color: #6d7383;
+}
+
+/* Its inline display would otherwise outrank [hidden]. */
+#field-notes-modal[hidden] {
+  display: none !important;
 }

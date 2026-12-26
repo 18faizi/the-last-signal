@@ -42,7 +42,7 @@ export const PLACEMENTS: Readonly<Partial<Record<ZoneId, readonly Placement[]>>>
     ['bulkhead_lamp', 43.5, 3.2, -6.21, N],
     ['truck', -53, 0, 7.5, 0],
     ['tunnel_hatch', 10, 0.02, 0, 0.2],
-    ['barrier_arm', -38, 0, -4.8, W],
+    ['barrier_arm', -38, 0, -4.8, E],
     ['tower', 0, 6.05, 20, 0],
     ['prop_covered_car', 33.5, 0, -8.2, 1.25],
     ['prop_barrel', 38.9, 0, 3.4, 0.4],

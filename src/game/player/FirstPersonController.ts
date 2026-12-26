@@ -328,6 +328,7 @@ export class FirstPersonController implements Disposable {
         snapshot.pressedKeys,
         this.previousPressed,
         DEFAULT_BINDINGS,
+        snapshot.moveAxes,
       );
     } else {
       // Pointer lock lost or window blurred: movement intent goes idle;

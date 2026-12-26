@@ -5,6 +5,7 @@
  * Features 2-step confirmation, requirement indicators, and phosphor terminal styling.
  */
 
+import { controlLabel, usesTouch } from '../../core/input/touchDevice';
 import { type FinalDecisionController } from '../../game/decision/FinalDecisionController';
 import type { EndingPathway } from '../../game/flow/GameChapter';
 
@@ -198,14 +199,14 @@ export class FinalDecisionView {
             padding: 8px 18px; font-family: inherit; font-size: 12px; cursor: pointer;
             border-radius: 3px; font-weight: bold;
           ">
-            [ENTER] CONFIRM AUTHORIZATION
+            ${controlLabel('[ENTER] CONFIRM AUTHORIZATION')}
           </button>
           <button id="btn-cancel-pathway" style="
             background: rgba(40, 50, 60, 0.6); color: #cbd5e1; border: 1px solid #5a6e82;
             padding: 8px 16px; font-family: inherit; font-size: 12px; cursor: pointer;
             border-radius: 3px;
           ">
-            [ESC] CANCEL & RETURN
+            ${controlLabel('[ESC] CANCEL & RETURN')}
           </button>
         </div>
       `;
@@ -220,7 +221,7 @@ export class FinalDecisionView {
 
       this.contentContainer.appendChild(confirmBox);
       this.promptContainer.innerHTML = `
-        <span>Press [ENTER] to confirm or [ESC] to return.</span>
+        <span>${usesTouch() ? '' : 'Press [ENTER] to confirm or [ESC] to return.'}</span>
         <span>STATUS: PENDING AUTHORIZATION</span>
       `;
     } else {
@@ -269,7 +270,7 @@ export class FinalDecisionView {
         card.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <div style="font-size: 13px; font-weight: bold; color: ${prereq.available ? '#a7f3d0' : '#8fa8a0'};">
-              [${index + 1}] ${option.code}: ${option.title}
+              ${controlLabel(`[${index + 1}] ${option.code}: ${option.title}`)}
             </div>
             <div style="font-size: 11px;">
               ${prereqNotice}
@@ -292,7 +293,11 @@ export class FinalDecisionView {
 
       this.contentContainer.appendChild(list);
       this.promptContainer.innerHTML = `
-        <span>Press [1], [2], or [3] to select directive. [ESC] to abort.</span>
+        <span>${
+          usesTouch()
+            ? 'Tap a directive to select it.'
+            : 'Press [1], [2], or [3] to select directive. [ESC] to abort.'
+        }</span>
         <span>AWAITING INPUT</span>
       `;
     }

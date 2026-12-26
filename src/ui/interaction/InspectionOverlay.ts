@@ -1,3 +1,4 @@
+import { controlLabel, usesTouch } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 
 /**
@@ -66,7 +67,7 @@ export class InspectionOverlay implements Disposable {
     this.takeButton = document.createElement('button');
     this.takeButton.className = 'inspection-take-btn';
     this.takeButton.type = 'button';
-    this.takeButton.textContent = 'TAKE ITEM [E]';
+    this.takeButton.textContent = controlLabel('TAKE ITEM [E]');
     this.takeButton.hidden = true;
     this.takeButton.addEventListener('click', () => {
       this.takeCallback?.();
@@ -75,7 +76,7 @@ export class InspectionOverlay implements Disposable {
     this.flipButton = document.createElement('button');
     this.flipButton.className = 'inspection-action-btn';
     this.flipButton.type = 'button';
-    this.flipButton.textContent = 'FLIP [F]';
+    this.flipButton.textContent = controlLabel('FLIP [F]');
     Object.assign(this.flipButton.style, {
       padding: '8px 16px',
       background: 'rgba(20, 30, 45, 0.9)',
@@ -94,7 +95,7 @@ export class InspectionOverlay implements Disposable {
     this.highlightButton = document.createElement('button');
     this.highlightButton.className = 'inspection-action-btn';
     this.highlightButton.type = 'button';
-    this.highlightButton.textContent = 'INSPECT CLUE [H]';
+    this.highlightButton.textContent = controlLabel('INSPECT CLUE [H]');
     Object.assign(this.highlightButton.style, {
       padding: '8px 16px',
       background: 'rgba(20, 30, 45, 0.9)',
@@ -114,8 +115,9 @@ export class InspectionOverlay implements Disposable {
 
     this.hints = document.createElement('p');
     this.hints.className = 'inspection-hints';
-    this.hints.textContent =
-      'Move mouse to rotate · Wheel to zoom · F to flip · H to highlight · R to reset · Esc to close';
+    this.hints.textContent = usesTouch()
+      ? 'Drag to rotate · Pinch to zoom'
+      : 'Move mouse to rotate · Wheel to zoom · F to flip · H to highlight · R to reset · Esc to close';
 
     this.root.append(
       this.title,

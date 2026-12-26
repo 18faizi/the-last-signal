@@ -109,6 +109,14 @@ describe('ProgressionRecoveryValidator', () => {
     const sanitized = ProgressionRecoveryValidator.sanitizeSnapshot(dangerousSnapshot);
     expect(sanitized.threat.detectionScore).toBe(0.0);
   });
+
+  it('accepts full detection once the encounter has been survived', () => {
+    const escaped = createMockSnapshot({
+      threat: { phase: 'Hunting', alertLevel: 'High', detectionScore: 1.0, encounterSurvivals: 1 },
+    });
+    const { issues } = ProgressionRecoveryValidator.validateSnapshot(escaped);
+    expect(issues.some((i) => i.code === 'RESTORE_AT_MAX_DETECTION')).toBe(false);
+  });
 });
 
 describe('CheckpointSnapshotManager', () => {

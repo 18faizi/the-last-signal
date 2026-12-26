@@ -6,6 +6,7 @@
  * and suppression during modal interactions.
  */
 
+import { usesTouch } from '../../core/input/touchDevice';
 import { type ObjectiveController } from '../../game/objectives/ObjectiveController';
 
 export class ObjectiveHUDView {
@@ -108,6 +109,7 @@ export class ObjectiveHUDView {
       letterSpacing: '0.5px',
     });
     this.recallPromptEl.textContent = '[Q] TOGGLE OBJECTIVES';
+    this.recallPromptEl.hidden = usesTouch(); // the touch menu has a button
     this.root.appendChild(this.recallPromptEl);
 
     parent.appendChild(this.root);

@@ -14,6 +14,7 @@
  * and the session's close() is what calls back into `view.close(canvas)`.
  * This one-directional flow avoids re-entrant close() calls.
  */
+import { controlLabel } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { DistributionPanelData } from '../../game/electrical/DistributionPanelController';
 
@@ -54,7 +55,7 @@ export class DistributionPanelView implements Disposable {
     this.closeButton = document.createElement('button');
     this.closeButton.className = 'power-panel-close';
     this.closeButton.type = 'button';
-    this.closeButton.textContent = 'CLOSE [ESC]';
+    this.closeButton.textContent = controlLabel('CLOSE [ESC]');
     this.closeButton.addEventListener('click', () => this.onCloseCallback?.());
     header.append(title, this.closeButton);
 
@@ -147,6 +148,7 @@ export class DistributionPanelView implements Disposable {
 
       const status = document.createElement('div');
       status.className = 'power-panel-row-status';
+      item.dataset['state'] = row.effective;
       status.textContent = `REQUESTED: ${row.requested.toUpperCase()} · EFFECTIVE: ${row.effective.toUpperCase()} · BREAKER: ${row.breakerState.toUpperCase()}`;
 
       const toggle = document.createElement('button');

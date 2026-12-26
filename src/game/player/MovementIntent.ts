@@ -61,17 +61,21 @@ export function computeMoveAxes(
   return { x, z };
 }
 
+const NO_STICK = { x: 0, z: 0 };
+
 /**
  * Derives the frame's intent from the current and previous pressed-key sets.
  * Edge actions (jump, reset) fire only on the press transition, so a held
- * Space key does not retrigger jumps every frame.
+ * Space key does not retrigger jumps every frame. A thumb stick in use replaces
+ * the movement keys.
  */
 export function computeMovementIntent(
   pressed: ReadonlySet<string>,
   previousPressed: ReadonlySet<string>,
   bindings: InputBindings,
+  stick: { readonly x: number; readonly z: number } = NO_STICK,
 ): MovementIntent {
-  const axes = computeMoveAxes(pressed, bindings);
+  const axes = stick.x !== 0 || stick.z !== 0 ? stick : computeMoveAxes(pressed, bindings);
   const jumpNow = isActionPressed(bindings, pressed, InputAction.Jump);
   const jumpBefore = isActionPressed(bindings, previousPressed, InputAction.Jump);
   const resetNow = isActionPressed(bindings, pressed, InputAction.ResetPlayer);

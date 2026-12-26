@@ -4,6 +4,7 @@
  * Atmospheric introductory screen setting tone, location, and initial narrative context.
  * Captures user pointer interaction to initialize audio/pointer lock and start Chapter 1.
  */
+import { usesTouch } from '../../core/input/touchDevice';
 
 export interface GameStartOverlayCallbacks {
   readonly onStart: () => void;
@@ -71,7 +72,7 @@ export class GameStartOverlay {
         letter-spacing: 1.5px; color: #90caf9; font-weight: 600;
         animation: pulseStartPrompt 2s infinite ease-in-out;
       ">
-        CLICK ANYWHERE OR PRESS SPACE TO BEGIN
+        ${usesTouch() ? 'TAP ANYWHERE TO BEGIN' : 'CLICK ANYWHERE OR PRESS SPACE TO BEGIN'}
       </div>
     `;
 

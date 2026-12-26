@@ -1,6 +1,7 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { GraphicsQualityPreset } from '../../config/performanceConfig';
+import { usesTouch } from '../input/touchDevice';
 
 /** What each quality level switches on. */
 export interface GraphicsTier {
@@ -57,18 +58,6 @@ export const GRAPHICS_TIERS: Readonly<Record<GraphicsQualityPreset, GraphicsTier
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const MODEST_RENDERER = /adreno|mali|powervr|intel.*(hd|uhd) graphics|videocore/i;
 
-/**
- * Phones and tablets have too little memory for the full art, and Apple's all
- * report the same GPU name as its desktop machines. An iPad claims to be a Mac,
- * but no Mac has a touch screen.
- */
-export function isHandheld(userAgent: string, maxTouchPoints: number): boolean {
-  return (
-    /iphone|ipad|ipod|android/i.test(userAgent) ||
-    (/macintosh/i.test(userAgent) && maxTouchPoints > 1)
-  );
-}
-
 /** Picks a preset from the device and GPU name; `?graphics=low|medium|high` overrides it. */
 export function chooseGraphicsPreset(
   renderer: string,
@@ -89,10 +78,7 @@ export function detectGraphicsTier(engine: AbstractEngine): GraphicsTier {
     vendor: '',
     renderer: 'software',
   };
-  const handheld = isHandheld(
-    globalThis.navigator?.userAgent ?? '',
-    globalThis.navigator?.maxTouchPoints ?? 0,
-  );
+  const handheld = usesTouch();
   const tier =
     GRAPHICS_TIERS[
       chooseGraphicsPreset(

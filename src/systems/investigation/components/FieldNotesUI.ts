@@ -6,6 +6,7 @@
  * archived documents with page flipping/redactions, and active investigation directives.
  */
 
+import { controlLabel } from '../../../core/input/touchDevice';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import type { FirstPersonController } from '../../../game/player/FirstPersonController';
 import type { InputLockToken } from '../../../game/player/InputLock';
@@ -123,7 +124,7 @@ export class FieldNotesUI implements Disposable {
 
     this.closeButton = document.createElement('button');
     this.closeButton.type = 'button';
-    this.closeButton.textContent = 'CLOSE [J / ESC]';
+    this.closeButton.textContent = controlLabel('CLOSE [J / ESC]');
     Object.assign(this.closeButton.style, {
       padding: '6px 14px',
       background: 'rgba(25, 38, 56, 0.8)',

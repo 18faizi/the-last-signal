@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { test as base, expect, type Browser } from '@playwright/test';
+import { devices, test as base, expect, type Browser } from '@playwright/test';
 import { CIRCUIT, Game } from './game';
 
 /**
@@ -27,7 +27,16 @@ async function savedGame(
   } catch {
     // Not produced yet in this run.
   }
-  const page = await browser.newPage({ viewport: VIEWPORT, ...(baseURL && { baseURL }) });
+  // Always a desktop page, whatever device the test itself emulates.
+  const { userAgent } = devices['Desktop Chrome'];
+  const page = await browser.newPage({
+    viewport: VIEWPORT,
+    userAgent,
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+    ...(baseURL && { baseURL }),
+  });
   try {
     const game = new Game(page);
     await game.boot();

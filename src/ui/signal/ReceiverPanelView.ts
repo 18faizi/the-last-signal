@@ -13,6 +13,7 @@
  * never run their own timers, so there is never more than one animation
  * loop for the whole panel, and it never runs while the panel is closed.
  */
+import { controlLabel } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { ReceiverController } from '../../game/receiver/ReceiverController';
 import type { SignalDefinition } from '../../game/signal/SignalDefinition';
@@ -72,7 +73,7 @@ export class ReceiverPanelView implements Disposable {
     this.closeButton = document.createElement('button');
     this.closeButton.type = 'button';
     this.closeButton.className = 'receiver-panel-close';
-    this.closeButton.textContent = 'CLOSE [ESC]';
+    this.closeButton.textContent = controlLabel('CLOSE [ESC]');
     this.closeButton.addEventListener('click', () => this.onCloseCallback?.());
     header.append(title, this.transcriptButton, this.closeButton);
 

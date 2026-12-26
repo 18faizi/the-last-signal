@@ -7,6 +7,7 @@
  * Purely DOM-based; no Babylon objects. Accessible: role=dialog,
  * aria-modal=true, focus managed on open/close.
  */
+import { controlLabel } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { InventoryService } from '../../game/inventory/InventoryService';
 import type { InventoryRegistry } from '../../game/inventory/InventoryRegistry';
@@ -47,7 +48,7 @@ export class InventoryViewer implements Disposable {
 
     this.closeButton = document.createElement('button');
     this.closeButton.className = 'inv-viewer-close';
-    this.closeButton.textContent = 'CLOSE [TAB]';
+    this.closeButton.textContent = controlLabel('CLOSE [TAB]');
     this.closeButton.type = 'button';
     this.closeButton.addEventListener('click', () => this.close());
 

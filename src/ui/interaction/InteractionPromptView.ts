@@ -1,5 +1,13 @@
+import { usesTouch } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { PromptDisplay } from '../../game/interaction/InteractionPromptFormat';
+
+/** The prompt is tapped rather than read for a key, so it only says what to do. */
+function forTouch(display: PromptDisplay): PromptDisplay {
+  const hold = display.keyHint.startsWith('[HOLD');
+  const text = display.text.replace(/^HOLD E\s+/, '');
+  return { ...display, keyHint: '', text: hold ? `HOLD TO ${text}` : text };
+}
 
 /**
  * Lower-center contextual prompt with integrated hold-progress bar.
@@ -51,7 +59,8 @@ export class InteractionPromptView implements Disposable {
     parent.append(this.root);
   }
 
-  show(display: PromptDisplay): void {
+  show(spec: PromptDisplay): void {
+    const display = usesTouch() ? forTouch(spec) : spec;
     if (display.keyHint !== this.lastKey) {
       this.lastKey = display.keyHint;
       this.keyElement.textContent = display.keyHint;

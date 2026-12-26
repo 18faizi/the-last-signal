@@ -11,6 +11,7 @@
  * gameplay, so ReceiverPanelSession's single 'receiver' input lock stays
  * held for the whole panel lifetime and this view only toggles visibility.
  */
+import { controlLabel } from '../../core/input/touchDevice';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import type { DocumentDefinition } from '../../game/interaction/documents/DocumentDefinition';
 import { renderDocumentBlock } from '../interaction/DocumentReaderView';
@@ -31,7 +32,7 @@ export class TranscriptView implements Disposable {
     this.closeButton = document.createElement('button');
     this.closeButton.type = 'button';
     this.closeButton.className = 'receiver-transcript-close';
-    this.closeButton.textContent = 'BACK TO RECEIVER [ESC]';
+    this.closeButton.textContent = controlLabel('BACK TO RECEIVER [ESC]');
     this.closeButton.addEventListener('click', () => onClose());
 
     this.article = document.createElement('article');

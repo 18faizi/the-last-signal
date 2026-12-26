@@ -1,5 +1,6 @@
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import { DisposableBag } from '../../app/lifecycle/Disposable';
+import { usesTouch } from '../../core/input/touchDevice';
 
 export type PointerLockListener = (locked: boolean) => void;
 
@@ -12,6 +13,8 @@ export type PointerLockListener = (locked: boolean) => void;
  * behavior; we only observe `pointerlockchange`. Errors (denied requests,
  * transient browser refusals) are swallowed into the unlocked state instead
  * of crashing.
+ *
+ * Touch devices have no pointer to lock, so there play is simply always on.
  *
  * Never requests lock automatically — a user gesture is always required.
  */
@@ -29,6 +32,10 @@ export class PointerLockController implements Disposable {
     promptLabel = 'Click to enter movement test',
   ) {
     this.canvas = canvas;
+    if (usesTouch()) {
+      this.locked = true;
+      return;
+    }
     this.buildPrompt(promptParent, promptLabel);
 
     const requestLock = (): void => {

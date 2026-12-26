@@ -87,8 +87,10 @@ export class ProgressionRecoveryValidator {
     }
 
     // Rule 5: Threat recovery check
-    // If restoring into threat encounter, ensure player is not immediately trapped at lethal detection
-    if (snapshot.threat.detectionScore >= 1.0) {
+    // If restoring into threat encounter, ensure player is not immediately trapped at lethal
+    // detection. Escaping mid-pursuit leaves detection full for a moment, which is
+    // harmless: a survived encounter cannot be failed any more.
+    if (snapshot.threat.detectionScore >= 1.0 && snapshot.threat.encounterSurvivals === 0) {
       issues.push({
         severity: 'warning',
         code: 'RESTORE_AT_MAX_DETECTION',

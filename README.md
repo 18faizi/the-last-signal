@@ -76,7 +76,14 @@ transcript, if open). While hiding: `E` leaves the hiding place. While the anten
 (array/azimuth/elevation/polarization), `A/D` (`Shift` for fine) adjust
 it, `Enter` collects a source-analysis sample (or runs the comparison once
 all 3 are collected), `R` parks the selected array, `Space` emergency
-stops it, `Escape` closes the panel.
+stops it, `Escape` closes the panel. Both panels also have buttons for all
+of this; `−`/`+` are coarse steps, `‹`/`›` fine ones, and they repeat while held.
+
+On phones and tablets the game shows touch controls instead: the left thumb
+walks, dragging anywhere else looks around, two fingers zoom an inspected
+item, and buttons cover use (hold it for the generator starter), run, jump,
+crouch, objectives, notes and bag. On an iPhone, Share → Add to Home Screen
+plays without the browser's bars. `pnpm test:e2e:touch` covers this.
 
 ## Requirements
 

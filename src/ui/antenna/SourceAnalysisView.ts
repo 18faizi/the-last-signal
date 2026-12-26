@@ -4,6 +4,7 @@
  * ("indicates", "provisional") and never confirms supernatural causality;
  * it only establishes the local-loop/anomalous classification (spec §14/§28).
  */
+import { controlLabel } from '../../core/input/touchDevice';
 import type { SourceAnalysisSnapshot } from '../../game/source-analysis/SourceAnalysisController';
 
 export class SourceAnalysisView {
@@ -31,7 +32,7 @@ export class SourceAnalysisView {
     this.compareButton = document.createElement('button');
     this.compareButton.type = 'button';
     this.compareButton.className = 'antenna-compare-btn';
-    this.compareButton.textContent = 'RUN COMPARISON [ENTER]';
+    this.compareButton.textContent = controlLabel('RUN COMPARISON [ENTER]');
     this.compareButton.addEventListener('click', () => onRunComparison());
 
     this.revealEl = document.createElement('div');

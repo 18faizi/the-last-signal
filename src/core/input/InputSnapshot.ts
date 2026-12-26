@@ -18,5 +18,7 @@ export interface InputSnapshot {
   readonly pointer: PointerState;
   /** Accumulated wheel delta since the previous snapshot. */
   readonly wheelDelta: number;
+  /** Analogue walking direction from a thumb stick, each -1..1. */
+  readonly moveAxes?: { readonly x: number; readonly z: number };
   readonly windowFocused: boolean;
 }

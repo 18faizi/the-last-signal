@@ -5,6 +5,7 @@
  * and choices to restart or continue exploring facility.
  */
 
+import { controlLabel } from '../../core/input/touchDevice';
 import type { EndingPathway } from '../../game/flow/GameChapter';
 import { DECISION_OPTIONS } from '../../game/decision/FinalDecisionController';
 
@@ -118,14 +119,14 @@ export class PostEndingView {
           border-radius: 4px; font-weight: 600; font-size: 13px; cursor: pointer;
           transition: background 0.15s ease;
         ">
-          [R] RESTART FROM BEGINNING
+          ${controlLabel('[R] RESTART FROM BEGINNING')}
         </button>
         <button id="btn-continue-exploring" style="
           flex: 1; padding: 12px; background: rgba(50, 65, 85, 0.7); color: #cfd8dc;
           border: 1px solid #455a64; border-radius: 4px; font-weight: 600; font-size: 13px;
           cursor: pointer; transition: background 0.15s ease;
         ">
-          [C] CONTINUE EXPLORING
+          ${controlLabel('[C] CONTINUE EXPLORING')}
         </button>
       </div>
     `;

@@ -113,6 +113,18 @@ export default defineConfig({
       },
     },
     {
+      // Phones: an iPhone's screen, touch and browser name, drawn by Chromium.
+      name: 'touch',
+      testMatch: /tests\/e2e\/touch\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+          ...(chromiumExecutable !== undefined && { executablePath: chromiumExecutable }),
+        },
+      },
+    },
+    {
       name: 'production-smoke',
       testMatch: /tests\/e2e\/smoke\.spec\.ts/,
       use: {
