@@ -70,6 +70,10 @@ export class LightZone {
   }
 }
 
+/** Seconds between switching on and light, per metre from the player, and at most. */
+const SPREAD = 0.06;
+const MAX_WAIT = 2.2;
+
 /**
  * All station lighting: moonlight and yard floodlights outside, and one or
  * two fittings per room that only light that room. Rooms run on dim
@@ -78,7 +82,9 @@ export class LightZone {
 export class StationLights {
   readonly moon: DirectionalLight;
   private readonly zones = new Map<ZoneId, LightZone>();
-  private readonly targets = new Map<ZoneId, { value: number; current: number }>();
+  private readonly targets = new Map<ZoneId, { value: number; current: number; wait: number }>();
+  /** A room's lamps have just been switched on: where they are. */
+  onLit: ((place: Vector3) => void) | null = null;
   private readonly shadows: ShadowGenerator[] = [];
   private readonly textures: BaseTexture[] = [];
 
@@ -153,21 +159,29 @@ export class StationLights {
   }
 
   /** Dims the zone to emergency level while its circuit is dead. */
-  bindPower(subscribe: (circuit: PowerCircuitId, set: (on: boolean) => void) => void): void {
+  bindPower(
+    subscribe: (circuit: PowerCircuitId, set: (on: boolean) => void) => void,
+    player: () => Vector3,
+  ): void {
     for (const zone of this.zones.values()) {
       const circuit = zone.spec.circuitId;
       if (circuit === undefined) continue;
-      const target = { value: EMERGENCY_LEVEL, current: EMERGENCY_LEVEL };
+      const target = { value: EMERGENCY_LEVEL, current: EMERGENCY_LEVEL, wait: 0 };
       this.targets.set(zone.id, target);
       zone.setLevel(EMERGENCY_LEVEL);
       subscribe(circuit, (on) => {
+        const lamp = zone.spec.lights[0]?.position;
+        // Light spreads away from the player, room by room.
+        const away = lamp === undefined ? 0 : Vector3.Distance(lamp, player());
+        target.wait = on ? Math.min(MAX_WAIT, 0.15 + away * SPREAD) : 0;
         target.value = on ? 1 : EMERGENCY_LEVEL;
       });
     }
   }
 
   isPowered(id: ZoneId): boolean {
-    return (this.targets.get(id)?.value ?? 1) > EMERGENCY_LEVEL;
+    const target = this.targets.get(id);
+    return target === undefined || (target.value > EMERGENCY_LEVEL && target.wait <= 0);
   }
 
   /** 0 on battery, 1 with the room's circuit live, in between as lamps start. */
@@ -180,6 +194,12 @@ export class StationLights {
   update(seconds: number, now: number): void {
     for (const [id, target] of this.targets) {
       if (target.current === target.value) continue;
+      if (target.wait > 0) {
+        target.wait -= seconds;
+        if (target.wait > 0) continue;
+        const lamp = this.zone(id).spec.lights[0]?.position;
+        if (lamp !== undefined) this.onLit?.(lamp);
+      }
       const step = Math.min(1, seconds * 1.6);
       target.current += (target.value - target.current) * step;
       if (Math.abs(target.current - target.value) < 0.01) target.current = target.value;

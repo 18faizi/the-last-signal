@@ -93,6 +93,8 @@ export class FacilityArt {
   private readonly ticks: Tick[] = [];
   private readonly cleanups: Array<() => void> = [];
   private readonly culled: Array<{ mesh: AbstractMesh; at: Vector3; range: number }> = [];
+  /** A room's lamps have just come on, at this place. */
+  onLit: ((place: Vector3) => void) | null = null;
   private cullTimer = 0;
   private clock = 0;
 
@@ -178,10 +180,14 @@ export class FacilityArt {
     this.dressThreat(blockout);
     for (const zone of lights.all()) zone.attachLights();
 
-    lights.bindPower((circuit, set) => {
-      const binding = PoweredStateBinding.forCircuit(ctx.powerNetwork, circuit, set);
-      this.cleanups.push(() => binding.dispose());
-    });
+    lights.onLit = (place) => this.onLit?.(place);
+    lights.bindPower(
+      (circuit, set) => {
+        const binding = PoweredStateBinding.forCircuit(ctx.powerNetwork, circuit, set);
+        this.cleanups.push(() => binding.dispose());
+      },
+      () => camera.globalPosition,
+    );
 
     const sky = new Sky(scene, artRootFor(this.tier), lights.moon.direction);
     this.cleanups.push(() => sky.dispose());

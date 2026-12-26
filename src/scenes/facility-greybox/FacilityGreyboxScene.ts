@@ -1186,6 +1186,12 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         return mesh ? mesh.getAbsolutePosition() : null;
       },
     });
+    art.onLit = (place) => {
+      // A relay drops in, then the tubes catch.
+      const near = { refDistance: 3, maxDistance: 45 };
+      audioManager.playSpatial('gate_shut', 'sfx', place, { ...near, volume: 0.5, rate: 0.9 });
+      audioManager.playSpatial('electrical_spark', 'sfx', place, { ...near, volume: 0.25 });
+    };
     for (const target of interactionRegistry.all()) {
       if (!(target instanceof DrawerTarget)) continue;
       target.onSound = (sound, at) => {
