@@ -24,6 +24,7 @@ THINGS = {
     "snow_aircon": ("exterior_aircon_unit", None, 2600, 512, 1, 0.5, None),
     "snow_tyre": ("old_tyre", None, 1500, 512, 1, 0.6, None),
     "snow_utility": ("utility_box_02", None, 2200, 512, 1, 0.45, None),
+    "snow_figure": (None, None, 14000, 1024, 1, 0.42, None),
     "snow_truck": ("truck", None, 26000, 2048, 1, 0.5, None),
 }
 
@@ -128,7 +129,12 @@ def make(models, out, name):
     source, only, limit, size, scale, snow, tint = THINGS[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
-    ob = bring(models, source, only)
+    if name == "snow_figure":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import figure
+        ob = figure.build()
+    else:
+        ob = bring(models, source, only)
     if name == "snow_truck":
         ob = tarpaulin(ob)
     me = ob.data
@@ -143,7 +149,7 @@ def make(models, out, name):
         m.ratio = limit / tris
         bpy.ops.object.modifier_apply(modifier="d")
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=0.9)
+    me.set_sharp_from_angle(angle=2.2 if name == "snow_figure" else 0.9)
     vs = [v.co for v in me.vertices]
     lo, hi = (Vector(f(v[i] for v in vs) for i in range(3)) for f in (min, max))
     me.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))

@@ -59,7 +59,7 @@ class BakedDefines {
  * Adds the baked light to a material. The engine's own light map slot adds
  * light without colouring it by the surface, so this does it properly, and
  * holds back reflections where little light falls.
- * Dim places are lifted about twofold, as eyes used to the dark would, so
+ * Dim places are lifted about threefold, as eyes used to the dark would, so
  * a room stays readable on a phone in daylight without the lamps burning out.
  */
 export class BakedLightPlugin extends MaterialPluginBase {
@@ -138,7 +138,7 @@ export class BakedLightPlugin extends MaterialPluginBase {
         var bakedLight: vec3f =
           pow(textureSample(bakedBattery, bakedBatterySampler, fragmentInputs.vMainUV2).rgb, vec3f(2.2)) * uniforms.bakedLevels.x +
           pow(textureSample(bakedMains, bakedMainsSampler, fragmentInputs.vMainUV2).rgb, vec3f(2.2)) * uniforms.bakedLevels.y;
-        bakedLight *= 1.0 + 1.6 / (1.0 + 8.0 * dot(bakedLight, vec3f(0.333)));`;
+        bakedLight = (bakedLight + vec3f(0.0035, 0.0045, 0.0065)) * (1.0 + 2.8 / (1.0 + 11.0 * dot(bakedLight, vec3f(0.333))));`;
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: `
           var bakedBatterySampler: sampler; var bakedBattery: texture_2d<f32>;
@@ -164,7 +164,7 @@ export class BakedLightPlugin extends MaterialPluginBase {
       vec3 bakedLight =
         pow(texture2D(bakedBattery, vMainUV2).rgb, vec3(2.2)) * bakedLevels.x +
         pow(texture2D(bakedMains, vMainUV2).rgb, vec3(2.2)) * bakedLevels.y;
-      bakedLight *= 1.0 + 1.6 / (1.0 + 8.0 * dot(bakedLight, vec3(0.333)));`;
+      bakedLight = (bakedLight + vec3(0.0035, 0.0045, 0.0065)) * (1.0 + 2.8 / (1.0 + 11.0 * dot(bakedLight, vec3(0.333))));`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
         uniform sampler2D bakedBattery;

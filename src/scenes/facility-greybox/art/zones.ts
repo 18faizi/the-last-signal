@@ -53,7 +53,7 @@ export interface ZoneSpec {
 
 const TUBE = new Color3(0.9, 0.97, 1);
 const BULB = new Color3(1, 0.78, 0.5);
-const FLOOD = new Color3(1, 0.86, 0.64);
+const FLOOD = new Color3(1, 0.93, 0.8);
 const DOWN = new Vector3(0, -1, 0);
 const WIDE = 2.85;
 
@@ -81,7 +81,7 @@ const bulb = (x: number, y: number, z: number, intensity: number, range = 9): La
 
 /** Yard floodlight masts: position and the way the heads face. */
 export const FLOOD_MASTS = [
-  { x: -10, z: 3.5, yaw: Math.PI * 0.9 },
+  { x: -8.6, z: 3.5, yaw: Math.PI * 0.9 },
   { x: 10, z: 3.5, yaw: Math.PI * 0.75 },
   { x: 30, z: 3.5, yaw: Math.PI * 1.15 },
 ] as const;
@@ -97,9 +97,9 @@ export const ZONE_SPECS: readonly ZoneSpec[] = [
       ...FLOOD_MASTS.map(({ x, z, yaw }) => ({
         position: new Vector3(x, 5.05, z),
         color: FLOOD,
-        intensity: 420,
+        intensity: 165,
         aim: new Vector3(Math.sin(yaw) * 0.62, -1, Math.cos(yaw) * 0.62).normalize(),
-        angle: 2.3,
+        angle: 2.0,
         range: 34,
       })),
     ],

@@ -199,6 +199,7 @@ import { SaveManager } from '../../systems/save/SaveManager';
 import { InvestigationStore } from '../../systems/investigation/InvestigationStore';
 import { STRUCTURED_DOCUMENTS } from '../../systems/investigation/clueDefinitions';
 import { usesTouch } from '../../core/input/touchDevice';
+import { StationPresence } from './presence/StationPresence';
 import { Flashlight } from '../../game/player/Flashlight';
 import { TouchControls } from '../../ui/touch/TouchControls';
 import { FieldNotesUI } from '../../systems/investigation/components/FieldNotesUI';
@@ -220,6 +221,13 @@ const GENERATOR_CONTROLS: Readonly<Record<string, string>> = {
   selector: 'selector',
   breaker: 'breaker',
 };
+
+/** What the scene reads from the player's motor every frame. */
+interface PlayerMotorView {
+  readonly footPosition: Vector3;
+  readonly horizontalSpeed: number;
+  readonly grounded: boolean;
+}
 
 export const facilityGreyboxSceneDefinition: SceneDefinition = {
   id: 'facility-greybox',
@@ -773,7 +781,9 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     });
 
     // ----- Threat / event-director bindings (Milestone 0.9) -----------------
+    let torch: Flashlight | null = null;
     const threatBindings = bindFacilityThreat({
+      torchOn: () => torch?.on ?? false,
       ctx,
       scene,
       player: controller,
@@ -1210,6 +1220,39 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       usable: () => interaction.currentMode === 'gameplay' && controller.isGameplayViewActive,
     });
 
+    torch = flashlight;
+
+    const motorOf = (): PlayerMotorView | undefined =>
+      (controller as unknown as { motor?: { motorState: PlayerMotorView } }).motor?.motorState;
+    // Automated checks need the station to themselves unless they ask for it.
+    const asked = new URLSearchParams(window.location.search).get('presence');
+    const haunted = asked === 'on' || (asked !== 'off' && !navigator.webdriver);
+    const presence =
+      art.stage === null
+        ? null
+        : new StationPresence({
+            camera: controller.viewCamera,
+            audio: audioManager,
+            doors: doorRegistry,
+            stage: art.stage,
+            feet: () => motorOf()?.footPosition ?? controller.viewCamera.globalPosition,
+            act: () =>
+              antennaRuntimeState.isRevealComplete
+                ? 2
+                : generatorController.snapshot.state === 'Running'
+                  ? 1
+                  : 0,
+            inPlay: () =>
+              gameStartOverlay === null &&
+              interaction.currentMode === 'gameplay' &&
+              controller.isGameplayViewActive,
+            danger: () => {
+              const { threatState } = threatController;
+              if (threatState === 'Dormant' || threatState === 'Inactive') return 0;
+              return Math.max(0.5, threatController.getSnapshot().detection);
+            },
+          });
+
     if (usesTouch()) {
       /** The view under a finger; the engine scales screen pixels itself. */
       const rayAt = (x: number, y: number): Ray => {
@@ -1412,6 +1455,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         triggerVolumes.reset();
         lastCheckedPosition.set(NaN, NaN, NaN);
         threatBindings.resetAll();
+        presence?.reset();
         startGame();
       },
     });
@@ -1907,6 +1951,13 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
           ARCHIVE: finalDecisionController.checkPrerequisites('ARCHIVE'),
         });
         b['skipEndingSequence'] = () => endingSequenceController.skipToCompletion();
+        b['presence'] = (id: string) => presence?.force(id) ?? false;
+        b['getPresence'] = () => ({
+          tension: presence?.director.tension ?? 0,
+          watcher: art.stage?.watcher.visible ?? false,
+          at: presence?.watcherPlace ?? null,
+          prints: art.stage?.footprints.count ?? 0,
+        });
         b['restartGame'] = () => restartController.restart();
       }
     }
@@ -1919,6 +1970,12 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       hintController.update(dt);
       touchControls?.update();
       handsAudio.update();
+      art.torchOn = flashlight.on;
+      const walking = motorOf();
+      if (walking !== undefined) {
+        art.walk(walking.footPosition, walking.horizontalSpeed, walking.grounded);
+      }
+      if (haunted) presence?.update(dt);
 
       // Tick the facility debug overlay (rate-limited internally).
       facilityDebugOverlay?.tick();
@@ -1928,9 +1985,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       threatDebugOverlay?.tick();
 
       // Read motor's foot position without allocating.
-      const motorState = (
-        controller as unknown as { motor: { motorState: { footPosition: Vector3 } } }
-      ).motor?.motorState;
+      const motorState = motorOf();
       if (motorState === undefined) return;
       const fp = motorState.footPosition;
 

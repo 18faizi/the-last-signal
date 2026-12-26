@@ -23,12 +23,15 @@ export interface ExposureInput {
   readonly hidingConcealment: number;
   /** True when the player stands in an authored dark-cover volume. */
   readonly inDarkCover: boolean;
+  /** True while the player's flashlight is on: darkness no longer helps. */
+  readonly torchOn?: boolean;
 }
 
 export const EXPOSURE_LIT = 1.0;
 export const EXPOSURE_EMERGENCY = 0.55;
 export const EXPOSURE_DARK = 0.3;
 export const EXPOSURE_DARK_COVER = 0.12;
+export const EXPOSURE_TORCH = 0.9;
 export const CROUCH_EXPOSURE_FACTOR = 0.75;
 
 export function evaluateExposure(input: ExposureInput): number {
@@ -42,6 +45,9 @@ export function evaluateExposure(input: ExposureInput): number {
   }
   if (input.inDarkCover) {
     base = Math.min(base, EXPOSURE_DARK_COVER);
+  }
+  if (input.torchOn === true) {
+    base = Math.max(base, EXPOSURE_TORCH);
   }
   if (input.crouched) {
     base *= CROUCH_EXPOSURE_FACTOR;

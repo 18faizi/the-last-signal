@@ -245,6 +245,8 @@ class Room:
             share = tris / max(1, sum(count.values()))
         for o in used:
             o.data = o.data.copy()
+            if "clock" in name:  # everything here is opaque, so a dial goes without its glass
+                self._unglaze(o)
             self._tidy(o.data)
             o.data.transform(turn @ o.matrix_world)
             pivot = (turn @ o.matrix_world).translation.copy()
@@ -259,6 +261,14 @@ class Room:
         for o in new:
             if o.type != "MESH" or o not in self.objects:
                 bpy.data.objects.remove(o)
+
+    def _unglaze(self, ob):
+        glass = {i for i, s in enumerate(ob.material_slots) if s.material and "glass" in s.material.name}
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in glass], context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
 
     def ghost(self, *args, **kw):
         """A model the game shows itself: here it only casts its shadow."""

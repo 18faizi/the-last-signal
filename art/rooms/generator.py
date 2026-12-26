@@ -151,9 +151,38 @@ r.model("utility_box_02", (49.4, F, -1.62), 0, anchor="floor", tris=2600)
 r.solid("box", (48.9, F, -1.85), (49.9, 1.3, -1.35))
 r.sheet("poster", (45.95, 2.0, -1.838), (0.5, 0.7), "ears", wall=0, weight=1.2)
 switch(r, "z", -1.85, 1, 50.0, 1.35, 3.0)
-# The game's housing over the tunnel stairs, for its shadow.
-r.box("housing", (46.39, F, 0.08), (47.61, 1.39, 1.66), "iron")
-r.objects.pop()
+# Steel housing over the tunnel stairs: plates on an angle-iron frame, a
+# chequer-plate lid with lifting eyes, stiffeners, rivets and a louvre.
+r.flat("housing", "#56665c", 0.5, 0.1)
+HX, HZ, HT = (46.42, 47.58), (0.16, 1.62), 1.33
+for i, x in enumerate(HX):
+    s = (-1, 1)[i]
+    r.box("plate", (x - 0.004, F, HZ[0]), (x + 0.004, HT, HZ[1]), "housing", 0, 1.2)
+    for z in HZ:
+        r.box("angle", (x - 0.02, F, z - 0.02), (x + 0.02, HT, z + 0.02), "housing", 0.004, 0.8)
+    for z in (0.64, 1.13):
+        r.box("rib", (x + s * 0.004, F + 0.09, z - 0.018), (x + s * 0.034, HT - 0.05, z + 0.018), "housing", 0.004, 0.6)
+    r.box("foot", (x - 0.03, F, HZ[0]), (x + 0.03, F + 0.07, HZ[1]), "iron", 0.004, 0.6)
+    for z in (0.28, 0.4, 0.52, 0.76, 0.88, 1.0, 1.25, 1.37, 1.49):
+        for y in (F + 0.14, HT - 0.06):
+            r.box("rivet", (x + s * 0.004, y - 0.009, z - 0.009), (x + s * 0.011, y + 0.009, z + 0.009), "housing", 0.003, 0.2)
+r.box("plate", (HX[0], F, HZ[1] - 0.004), (HX[1], HT, HZ[1] + 0.004), "housing", 0, 1.2)
+for i in range(9):
+    y = 0.62 + i * 0.05
+    r.box("slat", (46.72, y, HZ[1] + 0.004), (47.28, y + 0.03, HZ[1] + 0.03), "housing", 0.004, 0.4)
+r.box("louvre", (46.68, 0.58, HZ[1] + 0.002), (46.72, 1.1, HZ[1] + 0.034), "housing", 0.004, 0.4)
+r.box("louvre", (47.28, 0.58, HZ[1] + 0.002), (47.32, 1.1, HZ[1] + 0.034), "housing", 0.004, 0.4)
+r.panel("lid", "y", HT + 0.05, 1, HX[0] - 0.05, HX[1] + 0.05, HZ[0] - 0.06, HZ[1] + 0.05, "treadPlate")
+for lo, hi in (((HX[0] - 0.055, HZ[0] - 0.065), (HX[0] - 0.045, HZ[1] + 0.055)), ((HX[1] + 0.045, HZ[0] - 0.065), (HX[1] + 0.055, HZ[1] + 0.055)), ((HX[0] - 0.055, HZ[1] + 0.045), (HX[1] + 0.055, HZ[1] + 0.055))):
+    r.box("rim", (lo[0], HT - 0.02, lo[1]), (hi[0], HT + 0.056, hi[1]), "housing", 0.002, 0.7)
+# The low lintel is striped, because everyone hits it once.
+n = 13
+for i in range(n):
+    x = HX[0] - 0.055 + i * (HX[1] - HX[0] + 0.11) / n
+    r.box("stripe", (x, HT - 0.045, HZ[0] - 0.075), (x + (HX[1] - HX[0] + 0.11) / n, HT + 0.056, HZ[0] - 0.06), "yellow" if i % 2 else "iron", 0, 0.8)
+for x in (46.62, 47.38):
+    for z in (0.4, 1.4):
+        r.tube("eye", [(x - 0.04, HT + 0.05, z), (x - 0.035, HT + 0.1, z), (x + 0.035, HT + 0.1, z), (x + 0.04, HT + 0.05, z)], 0.008, "iron", 0.3)
 r.solid("housing", (46.39, F, 0.12), (47.61, 1.39, 1.66))
 for x in (45.7, 48.3):
     for z in (-0.35, 1.9):

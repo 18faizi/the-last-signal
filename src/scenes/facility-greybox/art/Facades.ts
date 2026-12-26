@@ -1,5 +1,6 @@
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -18,6 +19,80 @@ interface Building {
   /** Corners with a rainwater pipe: x, z, and the wall it hangs on. */
   readonly pipes: ReadonlyArray<readonly [x: number, z: number, outward: number]>;
 }
+
+/** Louvred air vents: centre, the way they face, width and height. */
+const VENTS: ReadonlyArray<
+  readonly [x: number, y: number, z: number, yaw: number, w: number, h: number]
+> = [
+  [39.8, 2.5, -3.4, -Math.PI / 2, 1.5, 1.2],
+  [39.8, 2.5, 3.2, -Math.PI / 2, 1.5, 1.2],
+  [47.6, 2.6, -6.2, Math.PI, 1.8, 1.0],
+  [51.4, 2.6, -6.2, Math.PI, 1.8, 1.0],
+  [45.5, 2.6, 6.2, 0, 1.8, 1.0],
+  [49.5, 2.6, 6.2, 0, 1.8, 1.0],
+  [-10.2, 2.3, 17.6, -Math.PI / 2, 0.8, 0.6],
+  [-10.2, 5.3, 20.4, -Math.PI / 2, 0.8, 0.6],
+  [10.2, 2.3, 17.2, Math.PI / 2, 0.8, 0.6],
+  [5.4, 2.35, 27.2, 0, 1.2, 0.6],
+  [-4.2, 5.3, 27.2, 0, 0.8, 0.6],
+  [37.8, 2.3, -19.5, -Math.PI / 2, 0.7, 0.5],
+  [19.8, 2.3, -15.2, -Math.PI / 2, 0.7, 0.5],
+  [30.6, 2.4, -11.8, 0, 0.7, 0.45],
+];
+
+/** Cable conduits along the walls, with a box where they start and end. */
+const CONDUITS: ReadonlyArray<
+  readonly [yaw: number, ReadonlyArray<readonly [x: number, y: number, z: number]>]
+> = [
+  [
+    -Math.PI / 2,
+    [
+      [-10.2, 0.9, 15.2],
+      [-10.2, 2.75, 15.2],
+      [-10.2, 2.75, 24.5],
+      [-10.2, 5.7, 24.5],
+    ],
+  ],
+  [
+    Math.PI,
+    [
+      [6.6, 0.6, 11.8],
+      [6.6, 2.82, 11.8],
+      [1.5, 2.82, 11.8],
+      [1.5, 5.6, 11.8],
+    ],
+  ],
+  [
+    Math.PI / 2,
+    [
+      [10.2, 1.2, 13.6],
+      [10.2, 2.9, 13.6],
+      [10.2, 2.9, 24.8],
+      [10.2, 1.4, 24.8],
+    ],
+  ],
+  [
+    -Math.PI / 2,
+    [
+      [39.8, 1.3, -1.7],
+      [39.8, 3.6, -1.7],
+      [39.8, 3.6, -5.6],
+      [39.8, 1.4, -5.6],
+    ],
+  ],
+  [
+    0,
+    [
+      [42.2, 1.3, -9.8],
+      [42.2, 2.7, -9.8],
+      [52.4, 2.7, -9.8],
+      [52.4, 1.5, -9.8],
+    ],
+  ],
+];
+
+/** Where the generators' exhaust leaves the roof. */
+export const STACKS: readonly Vector3[] = [new Vector3(44, 5.9, 3.6), new Vector3(50, 5.9, 3.6)];
 
 const N = Math.PI;
 const E = Math.PI / 2;
@@ -73,6 +148,22 @@ const random = (): number => {
   return seed / 2147483647;
 };
 
+/** The same route with its corners bent round a radius. */
+function rounded(path: readonly Vector3[], radius: number): Vector3[] {
+  const out: Vector3[] = [nth(path, 0)];
+  for (let i = 1; i + 1 < path.length; i++) {
+    const [before, corner, after] = [nth(path, i - 1), nth(path, i), nth(path, i + 1)];
+    const a = corner.add(before.subtract(corner).normalize().scale(radius));
+    const b = corner.add(after.subtract(corner).normalize().scale(radius));
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      out.push(Vector3.Lerp(Vector3.Lerp(a, corner, t), Vector3.Lerp(corner, b, t), t));
+    }
+  }
+  out.push(nth(path, path.length - 1));
+  return out;
+}
+
 /** Smooth noise along a line, 0 to 1. */
 function wave(t: number, phase: number): number {
   return (
@@ -90,6 +181,7 @@ function wave(t: number, phase: number): number {
 export function buildFacades(scene: Scene, surfaces: SurfaceMaterials, outside: LightZone): void {
   const metal: Mesh[] = [];
   const pipes: Mesh[] = [];
+  const dark: Mesh[] = [];
   const snow = { p: [] as number[], uv: [] as number[], i: [] as number[] };
   const ice = { p: [] as number[], i: [] as number[] };
   const tile = SURFACES.snow.tile;
@@ -215,6 +307,93 @@ export function buildFacades(scene: Scene, surfaces: SurfaceMaterials, outside: 
     }
   });
 
+  for (const [x, y, z, yaw, w, h] of VENTS) {
+    const at = (right: number, up: number, out: number): Vector3 =>
+      new Vector3(
+        x + Math.cos(yaw) * right + Math.sin(yaw) * out,
+        y + up,
+        z - Math.sin(yaw) * right + Math.cos(yaw) * out,
+      );
+    const part = (
+      into: Mesh[],
+      pw: number,
+      ph: number,
+      pd: number,
+      at_: Vector3,
+      tilt = 0,
+    ): void => {
+      const mesh = CreateBox('facade', { width: pw, height: ph, depth: pd }, scene);
+      mesh.position.copyFrom(at_);
+      mesh.rotation.set(tilt, yaw, 0);
+      into.push(mesh);
+    };
+    part(dark, w, h, 0.02, at(0, 0, 0.012));
+    for (const s of [-1, 1]) {
+      part(metal, 0.07, h + 0.14, 0.1, at((s * w) / 2, 0, 0.05));
+      part(metal, w + 0.14, 0.07, 0.1, at(0, (s * h) / 2, 0.05));
+    }
+    part(metal, w + 0.24, 0.03, 0.2, at(0, h / 2 + 0.08, 0.09), 0.25);
+    const slats = Math.round(h / 0.11);
+    for (let i = 0; i < slats; i++) {
+      part(metal, w, 0.012, 0.11, at(0, -h / 2 + (h * (i + 0.5)) / slats, 0.05), 0.7);
+    }
+  }
+  for (const [yaw, route] of CONDUITS) {
+    const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
+    const path = route.map(([x, y, z]) => new Vector3(x + ox * 0.07, y, z + oz * 0.07));
+    pipes.push(
+      CreateTube('conduit', { path: rounded(path, 0.14), radius: 0.026, tessellation: 8 }, scene),
+    );
+    for (const end of [nth(path, 0), nth(path, path.length - 1)]) {
+      const mesh = CreateBox('facade', { width: 0.24, height: 0.32, depth: 0.14 }, scene);
+      mesh.position.copyFrom(end);
+      mesh.rotation.y = yaw;
+      metal.push(mesh);
+    }
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [a, b] = [nth(path, i), nth(path, i + 1)];
+      const length = Vector3.Distance(a, b);
+      for (let d = 0.6; d < length - 0.3; d += 1.2) {
+        const p = Vector3.Lerp(a, b, d / length);
+        box(metal, 0.07, 0.07, 0.07, p.x, p.y, p.z);
+      }
+    }
+  }
+  for (const { x, y, z } of STACKS) {
+    const pipe = (radius: number, from: number, to: number): void => {
+      pipes.push(
+        CreateTube(
+          'stack',
+          {
+            path: [new Vector3(x, from, z), new Vector3(x, to, z)],
+            radius,
+            tessellation: 18,
+            cap: 3,
+          },
+          scene,
+        ),
+      );
+    };
+    pipe(0.15, 4.0, y - 0.14);
+    pipe(0.3, 4.12, 4.3);
+    pipe(0.185, 4.9, 4.98);
+    pipe(0.27, y, y + 0.03);
+    for (const a of [0, 2.1, 4.2]) {
+      box(metal, 0.02, 0.22, 0.02, x + Math.cos(a) * 0.15, y - 0.06, z + Math.sin(a) * 0.15);
+    }
+  }
+  // Paint and rust keep the same size on every pipe, whatever its length.
+  for (const pipe of pipes) {
+    const uv = pipe.getVerticesData(VertexBuffer.UVKind);
+    if (uv === null || pipe.name === 'facade') continue;
+    const size = pipe.getBoundingInfo().boundingBox.extendSize;
+    const length = Math.max(size.x, size.y, size.z) * 2;
+    pipe.setVerticesData(
+      VertexBuffer.UVKind,
+      uv.map((v, i) => (i % 2 === 0 ? v * length : v * 0.4) / 1.6),
+    );
+  }
+
   function icicle(x: number, y: number, z: number, length: number): void {
     const r = 0.006 + length * 0.045;
     const start = ice.p.length / 3;
@@ -266,6 +445,13 @@ export function buildFacades(scene: Scene, surfaces: SurfaceMaterials, outside: 
   if (eaves) eaves.material = surfaces.get('steel', outside);
   const runs = finish(Mesh.MergeMeshes(pipes, true, true), 'facade-pipes');
   if (runs) runs.material = surfaces.get('steel', outside);
+  const holes = finish(Mesh.MergeMeshes(dark, true, true), 'facade-holes');
+  if (holes) {
+    const material = new StandardMaterial('facade-holes', scene);
+    material.diffuseColor = new Color3(0.02, 0.02, 0.022);
+    material.specularColor = Color3.Black();
+    holes.material = material;
+  }
   const lip = finish(raw('facade-snow', snow), 'facade-snow');
   if (lip) {
     const material = surfaces.get('snow', outside).clone('facade-snow');

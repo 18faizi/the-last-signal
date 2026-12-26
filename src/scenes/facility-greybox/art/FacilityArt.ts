@@ -1,9 +1,9 @@
 import { nth } from './nth';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -23,7 +23,11 @@ import {
   type PlacedArt,
   type PlacementOptions,
 } from './ArtLibrary';
-import { buildFacades } from './Facades';
+import type { PresenceStage } from '../presence/StationPresence';
+import { Breath } from './Breath';
+import { Exhaust } from './Exhaust';
+import { Footprints } from './Footprints';
+import { buildFacades, STACKS } from './Facades';
 import { buildFences } from './Fences';
 import { HandControl } from '../../../game/interaction/HandControl';
 import {
@@ -44,12 +48,9 @@ import { Snowfall } from './Snowfall';
 import { SHADOWLESS, StationLights, type LightZone } from './StationLights';
 import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
-import { buildTerrain } from './Terrain';
+import { buildTerrain, groundHeight, type SnowHeight } from './Terrain';
 import { buildWindows, WINDOW_OPENINGS } from './Windows';
-import {
-  FACILITY_THREAT_FIXTURES,
-  PHONE_DUTY_DESK,
-} from '../threat/facilityThreatDefinitions';
+import { FACILITY_THREAT_FIXTURES, PHONE_DUTY_DESK } from '../threat/facilityThreatDefinitions';
 import { ROOM_PLANS, type RoomPlan } from '../rooms/roomPlans';
 import { FLOOD_MASTS, zoneAt, type ZoneId } from './zones';
 
@@ -111,6 +112,13 @@ export class FacilityArt {
   private cullTimer = 0;
   private clock = 0;
 
+  /** What the presence may use to show itself. */
+  stage: PresenceStage | null = null;
+  private puff!: BaseTexture;
+  private readonly walker = { speed: 0 };
+  /** The player's torch, which also lights their breath. */
+  torchOn = false;
+
   constructor(private readonly scene: Scene) {
     this.tier = detectGraphicsTier(scene.getEngine());
     const engine = scene.getEngine();
@@ -142,7 +150,7 @@ export class FacilityArt {
       'dish',
       'railing',
       'flood_mast',
-      'figure',
+      'snow_figure',
       'telephone',
       'card_reader',
       'wardrobe_open',
@@ -173,15 +181,8 @@ export class FacilityArt {
 
     const named = (pattern: RegExp): AbstractMesh[] => blockout.filter((m) => pattern.test(m.name));
     const structure = named(STRUCTURE).filter((m) => !SUPERSEDED.test(m.name));
-    skinStructure(
-      scene,
-      structure,
-      this.surfaces,
-      lights,
-      FINISHED_ZONES,
-      WINDOW_OPENINGS,
-    );
-    buildTerrain(scene, this.surfaces, outside, this.tier.detail);
+    skinStructure(scene, structure, this.surfaces, lights, FINISHED_ZONES, WINDOW_OPENINGS);
+    const snowHeight = buildTerrain(scene, this.surfaces, outside, this.tier.detail);
     buildFences(scene, named(/^fac-fence-/), this.surfaces, outside);
     buildFacades(scene, this.surfaces, lights.zone('outside'));
     this.updateWindows = buildWindows(
@@ -200,6 +201,7 @@ export class FacilityArt {
     this.dressPower(ctx, blockout);
     this.dressSignals(ctx, blockout);
     this.dressThreat(blockout);
+    this.stage = this.setStage(snowHeight);
     for (const zone of lights.all()) zone.attachLights();
 
     lights.onLit = (place) => this.onLit?.(place);
@@ -217,6 +219,19 @@ export class FacilityArt {
     const snow = new Snowfall(scene, camera, this.tier.snowParticles);
     this.cleanups.push(() => snow.dispose());
     this.ticks.push(() => snow.update());
+    const breath = new Breath(scene, camera, this.puff);
+    this.cleanups.push(() => breath.dispose());
+    this.ticks.push((seconds) => {
+      const { x, y, z } = camera.globalPosition;
+      const room = zoneAt(x, y, z);
+      const light = room === undefined ? 0.42 : this.torchOn ? 0.3 : 0.05;
+      breath.update(
+        seconds,
+        this.walker.speed,
+        room === undefined || !lights.isPowered(room),
+        light,
+      );
+    });
     this.ticks.push((seconds, now) => lights.update(seconds, now));
 
     // What the player can see from here has to be there from the start.
@@ -357,7 +372,9 @@ export class FacilityArt {
       for (const [model, x, y, z, yaw, scale] of list) {
         const lamp = model === 'light_strip' || model === 'bulkhead_lamp';
         const live = lamp ? ['tube'] : model === 'generator' ? ['fan'] : undefined;
-        const art = this.place(model, zone, new Vector3(x, y, z), yaw ?? 0, {
+        // Things out in the snow stand on it, whatever its height there.
+        const ground = model.startsWith('snow_') ? groundHeight(x, z) : 0;
+        const art = this.place(model, zone, new Vector3(x, y + ground, z), yaw ?? 0, {
           scale: scale ?? 1,
           ...(live ? { live } : {}),
           drawDistance: zone.indoor ? 26 : model.startsWith('prop_') ? 60 : 400,
@@ -375,6 +392,10 @@ export class FacilityArt {
     const lamp = new Lamp(art, 'tube');
     let level = -1;
     const dead = FINISHED_ZONES.has(zone) ? 0 : 0.8;
+    // Behind the milky cover nothing catches the light of a dark room.
+    for (const material of art.materials('tube')) {
+      if (material instanceof PBRMaterial) material.environmentIntensity *= 0.12;
+    }
     this.ticks.push((seconds) => {
       const target = this.lights.isPowered(zone) ? (tube ? 3.4 : 2.6) : tube ? dead : 1.6;
       if (level === target) return;
@@ -457,33 +478,8 @@ export class FacilityArt {
         handle.update(seconds);
       });
 
-      if (door.id === 'fg-door-tunnel-maintenance') this.placeStairhead(leaf);
       const readerAt = READERS[door.id];
       if (readerAt !== undefined) this.placeReader(readerAt, () => door.isLocked);
-    }
-  }
-
-  /** The low steel housing over the tunnel stairs in the generator hall. */
-  private placeStairhead(leaf: AbstractMesh): void {
-    const { x, z } = leaf.getAbsolutePosition();
-    const zone = this.lights.zone('generator');
-    const steel = this.surfaces.get('galvanised', zone);
-    for (const [name, w, h, d, dx, y, dz] of [
-      ['west', 0.06, 1.2, 1.5, -0.58, 0.75, 0.86],
-      ['east', 0.06, 1.2, 1.5, 0.58, 0.75, 0.86],
-      ['back', 1.22, 1.2, 0.06, 0, 0.75, 1.6],
-      ['top', 1.3, 0.06, 1.62, 0, 1.36, 0.86],
-    ] as const) {
-      const panel = CreateBox(
-        `art-stairhead-${name}`,
-        { width: w, height: h, depth: d },
-        this.scene,
-      );
-      panel.position.set(x + dx, y, z + dz);
-      panel.material = steel;
-      panel.isPickable = false;
-      panel.freezeWorldMatrix();
-      zone.add(panel);
     }
   }
 
@@ -662,6 +658,13 @@ export class FacilityArt {
     const breakerAt = hand('breaker');
     let spin = 0;
     let crank = 0;
+    const smoke = new Exhaust(
+      this.scene,
+      nth(STACKS, 0).add(new Vector3(0, 0.05, 0)),
+      this.tier.pbr,
+    );
+    this.cleanups.push(() => smoke.dispose());
+    this.puff = smoke.texture;
 
     this.ticks.push((seconds, now) => {
       const g = ctx.generatorController.snapshot;
@@ -697,6 +700,7 @@ export class FacilityArt {
       throwLever.update(seconds);
       breakerLamp.set(g.mainBreaker === 'Closed' && running ? 1 : 0);
 
+      smoke.update(running, cranking, seconds);
       spin += ((running ? 34 : cranking ? 9 : 0) - spin) * Math.min(1, seconds * 1.2);
       this.generators.forEach((art, i) => {
         const fan = art.part('fan');
@@ -875,7 +879,7 @@ export class FacilityArt {
       roots.add(mesh.parent);
     }
     for (const root of roots) {
-      const art = this.library.place('figure', {
+      const art = this.library.place('snow_figure', {
         zone: this.lights.zone('outside'),
         parent: root,
         live: ['body'],
@@ -893,6 +897,42 @@ export class FacilityArt {
       mesh.scaling.setAll(0.42);
       mesh.visibility = 1;
     }
+  }
+
+  /** Prints in the snow, and somebody to leave them. */
+  private setStage(snowHeight: SnowHeight): PresenceStage {
+    const outside = this.lights.zone('outside');
+    const footprints = new Footprints(this.scene, outside, this.tier.pbr, snowHeight);
+    this.cleanups.push(() => footprints.dispose());
+    const root = new TransformNode('watcher', this.scene);
+    const art = this.library.place('snow_figure', { zone: outside, parent: root, live: ['body'] });
+    for (const mesh of art.meshes) SHADOWLESS.add(mesh);
+    root.setEnabled(false);
+    this.ticks.push((_, now) => {
+      if (root.isEnabled()) art.root.rotation.z = 0.015 * Math.sin(now * 0.6);
+    });
+    return {
+      footprints,
+      watcher: {
+        show: (at, facing) => {
+          root.position.copyFrom(at);
+          root.rotation.y = facing;
+          root.setEnabled(true);
+        },
+        hide: () => root.setEnabled(false),
+        get visible() {
+          return root.isEnabled();
+        },
+      },
+      falter: (zone, seconds) => this.lights.falter(zone, seconds),
+    };
+  }
+
+  /** The player's feet this frame: they leave prints in the snow outside. */
+  walk(feet: Vector3, speed: number, grounded: boolean): void {
+    this.walker.speed = speed;
+    const outside = feet.y < 0.6 && zoneAt(feet.x, feet.y + 0.5, feet.z) === undefined;
+    this.stage?.footprints.walk(feet.x, feet.z, grounded && outside);
   }
 
   // ----- Upkeep -------------------------------------------------------------

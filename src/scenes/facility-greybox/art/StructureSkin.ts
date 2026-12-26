@@ -99,7 +99,9 @@ export function skinStructure(
   openings: readonly Opening[] = [],
 ): Mesh[] {
   // The banks beside the road are terrain; what holds the player stays unseen.
-  const solids = structure.filter((m) => !/approach-(embank|cliff)/.test(m.name)).map(solidOf);
+  const solids = structure
+    .filter((m) => !/approach-(embank|cliff)|vehicle-gate-bar/.test(m.name))
+    .map(solidOf);
   const batches = new Map<string, Batch>();
   const rooms = ZONE_SPECS.flatMap((z) => (z.volume ? [z.volume] : []));
 
@@ -217,7 +219,7 @@ function roomOf(name: string): ZoneId {
 }
 
 function finishFor(zone: ZoneId, side: Side, name: string, y: number): SurfaceId {
-  if (/tunnel-hatch-frame|vehicle-gate-bar|ped-gate-lintel/.test(name)) return 'galvanised';
+  if (/tunnel-hatch-frame|ped-gate-lintel/.test(name)) return 'galvanised';
   if (/^fac-step-/.test(name) && side === 'floor' && zone !== 'outside') return 'treadPlate';
   const finish = FINISHES[zone];
   if (zone === 'outside') {

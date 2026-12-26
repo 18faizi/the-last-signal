@@ -73,7 +73,8 @@ function hash(x: number, z: number): number {
   return s - Math.floor(s);
 }
 
-function noise(x: number, z: number): number {
+/** Smooth random hills, 0 to 1. */
+export function snowNoise(x: number, z: number): number {
   const xi = Math.floor(x);
   const zi = Math.floor(z);
   const fx = smooth(0, 1, x - xi);
@@ -84,7 +85,7 @@ function noise(x: number, z: number): number {
 }
 
 const fbm = (x: number, z: number): number =>
-  noise(x, z) * 0.55 + noise(x * 2.1, z * 2.1) * 0.28 + noise(x * 4.3, z * 4.3) * 0.17;
+  snowNoise(x, z) * 0.55 + snowNoise(x * 2.1, z * 2.1) * 0.28 + snowNoise(x * 4.3, z * 4.3) * 0.17;
 
 /** Visual ground height; the walking surface itself stays level at zero. */
 export function groundHeight(x: number, z: number): number {
@@ -98,17 +99,22 @@ export function groundHeight(x: number, z: number): number {
   const east = x > -20;
   const climb = east
     ? Math.max(0, x - 64, Math.abs(z) - 34)
-    : Math.max(0, Math.abs(z) - 11.2, -63.6 - x);
-  const bank = east ? Math.min(climb, 60) * 0.05 : 2.9 * smooth(0, 7.5, climb);
+    : Math.max(0, Math.abs(z) - 11.2 - 22.8 * smooth(-34, -21, x), -63.6 - x);
+  // The road's cutting runs out before it reaches the fence.
+  const cutting = 1 - smooth(-34, -21.5, x);
+  const bank = east ? Math.min(climb, 60) * 0.05 : 2.9 * smooth(0, 7.5, climb) * cutting;
   const lift = smooth(4, 130, climb);
   // Long wind-shaped swells; the mountains behind them are a picture.
   const swell = fbm(x * 0.021 + 3, z * 0.03 + 9);
   const cliff = bank + lift * (3 + 13 * swell ** 1.5);
   const rough = smooth(0, 14, climb) * (fbm(x * 0.11, z * 0.16) - 0.4) * 2.1;
 
-  let height = 0.015 + fbm(x * 0.35, z * 0.35) * 0.07 + (fbm(x * 0.09, z * 0.14) - 0.3) * 0.12 * smooth(1, 5, path);
+  let height =
+    0.015 +
+    fbm(x * 0.35, z * 0.35) * 0.07 +
+    (fbm(x * 0.09, z * 0.14) - 0.3) * 0.12 * smooth(1, 5, path);
   height += 0.34 * Math.exp(-wall / 0.55) * smooth(0.4, 2, path) * (0.45 + fbm(x, z));
-  height += 0.12 * Math.exp(-(((path - 0.55) / 0.38) ** 2));
+  height += 0.085 * Math.exp(-(((path - 0.7) / 0.62) ** 2));
   height = path < 0.25 ? -0.12 + 0.12 * smooth(-0.25, 0.25, path) : height;
   return height + cliff + rough;
 }
@@ -120,10 +126,14 @@ interface Layer {
   readonly p: number[];
   readonly n: number[];
   readonly uv: number[];
+  readonly t: number[];
   readonly c: number[];
   readonly i: number[];
   readonly seen: Map<number, number>;
 }
+
+/** Height of the snow as it is drawn, which is flatter than the formula. */
+export type SnowHeight = (x: number, z: number) => number;
 
 /** Snowfield with trodden paths, banks, drifts and the swells around it. */
 export function buildTerrain(
@@ -131,7 +141,7 @@ export function buildTerrain(
   materials: SurfaceMaterials,
   zone: LightZone,
   detail: number,
-): Mesh[] {
+): SnowHeight {
   const axis = (from: number, to: number, fineFrom: number, fineTo: number): number[] => {
     const values: number[] = [];
     for (let v = from; v < to;) {
@@ -161,8 +171,7 @@ export function buildTerrain(
   // that no pattern repeats, then trodden paths and the scraped road.
   const cover: Readonly<Record<Cover, (i: number, j: number) => number>> = {
     snow: () => 1,
-    snowTurned: (i, j) =>
-      smooth(0.4, 0.62, fbm(nth(xs, i) * 0.16 + 20, nth(zs, j) * 0.16 + 5)),
+    snowTurned: (i, j) => smooth(0.4, 0.62, fbm(nth(xs, i) * 0.16 + 20, nth(zs, j) * 0.16 + 5)),
     snowTrodden: (i, j) => {
       const x = nth(xs, i);
       const z = nth(zs, j);
@@ -185,7 +194,6 @@ export function buildTerrain(
   const layers: readonly Cover[] =
     detail < 0.8 ? ['snow', 'snowTrodden', 'road'] : ['snow', 'snowTurned', 'snowTrodden', 'road'];
 
-  const meshes: Mesh[] = [];
   for (const [order, surface] of layers.entries()) {
     const weights = xs.map((_, i) => zs.map((_z, j) => cover[surface](i, j)));
     let material = materials.get(surface === 'snowTurned' ? 'snow' : surface, zone);
@@ -210,7 +218,22 @@ export function buildTerrain(
       }
     }
   }
-  return meshes;
+  const cell = (values: readonly number[], v: number): number => {
+    let [low, high] = [0, values.length - 2];
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (nth(values, middle) <= v) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  };
+  return (x, z) => {
+    const [i, j] = [cell(xs, x), cell(zs, z)];
+    const fx = (x - nth(xs, i)) / (nth(xs, i + 1) - nth(xs, i));
+    const fz = (z - nth(zs, j)) / (nth(zs, j + 1) - nth(zs, j));
+    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    return fx > fz ? a + (b - a) * fx + (c - b) * fz : a + (c - d) * fx + (d - a) * fz;
+  };
 
   function buildTile(
     surface: Cover,
@@ -221,7 +244,7 @@ export function buildTerrain(
     j0: number,
     j1: number,
   ): void {
-    const layer: Layer = { p: [], n: [], uv: [], c: [], i: [], seen: new Map() };
+    const layer: Layer = { p: [], n: [], uv: [], t: [], c: [], i: [], seen: new Map() };
     const vertex = (i: number, j: number): number => {
       const id = i * zs.length + j;
       const known = layer.seen.get(id);
@@ -235,6 +258,11 @@ export function buildTerrain(
       const index = layer.p.length / 3;
       layer.p.push(x, y, z);
       layer.n.push(nx / length, 1 / length, nz / length);
+      // Tangents of its own: worked out per triangle, every cell would show.
+      const [ux, uz] = surface === 'snowTurned' ? [0.882, 0.471] : [1, 0];
+      const lean = ux * nx + uz * nz;
+      const tangent = Math.hypot(ux, lean, uz);
+      layer.t.push(ux / tangent, -lean / tangent, uz / tangent, -1);
       if (surface === 'snowTurned') {
         const tile = SURFACES.snow.tile * 1.37;
         layer.uv.push((x * 0.88 + z * 0.47) / tile, (z * 0.88 - x * 0.47) / tile);
@@ -272,11 +300,13 @@ export function buildTerrain(
     data.positions = layer.p;
     data.normals = layer.n;
     data.uvs = layer.uv;
+    data.tangents = layer.t;
     data.colors = layer.c;
     data.indices = layer.i;
     data.applyToMesh(mesh);
     if (surface !== 'snow') {
       mesh.hasVertexAlpha = true;
+      mesh.alphaIndex = layers.indexOf(surface); // always in this order
       mesh.receiveShadows = true;
       SHADOWLESS.add(mesh);
     }
@@ -284,6 +314,5 @@ export function buildTerrain(
     mesh.isPickable = false;
     mesh.freezeWorldMatrix();
     zone.add(mesh);
-    meshes.push(mesh);
   }
 }

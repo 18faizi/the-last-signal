@@ -1,6 +1,8 @@
 """staff.py MODELS OUT MODE: galley, mess, bunk room, a private room and the store."""
 import math, os, random, sys
 
+from mathutils import Matrix
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prints
 from fittings import *
@@ -272,13 +274,14 @@ for i, (x, w, h, m) in enumerate(((44.6, 0.5, 0.62, "linen"), (45.5, 0.36, 0.5, 
     for a in range(nx):
         for b in range(ny):
             faces.append([(pt(a, b), None), (pt(a + 1, b), None), (pt(a + 1, b + 1), None), (pt(a, b + 1), None)])
-    for flip in (False, True):
-        ob = r.mesh("washing", [f[::-1] if flip else f for f in faces], m, 0.7, smooth=True)
+    for side in (-1, 1):
+        ob = r.mesh("washing", faces, m, 0.7, smooth=True)
         r._tidy(ob.data)
+        # Each face looks away from the cloth's other side.
+        if ob.data.polygons[0].normal.dot(P(0, 0, side)) < 0:
+            ob.data.flip_normals()
         r._unwrap(ob)
-        if flip:
-            from mathutils import Matrix
-            ob.data.transform(Matrix.Translation(P(0, 0, 0.006)))
+        ob.data.transform(Matrix.Translation(P(0, 0, 0.004 * side)))
 papers(r, F, ((46.8, -17.0), (42.4, -16.4), (54.6, -16.6), (48.2, -20.8)), ("letter", "sheet", "form"), 15)
 r.model("prop_boots", (46.5, F, -22.2), 0.5)
 

@@ -27,10 +27,7 @@ export const ROOM_PLANS = { control, upper, generator, staff, office } as const 
 >;
 
 /** Colliders for a room's furniture. */
-export function buildRoomSolids(
-  geo: FacilityGeometryHelper,
-  room: keyof typeof ROOM_PLANS,
-): void {
+export function buildRoomSolids(geo: FacilityGeometryHelper, room: keyof typeof ROOM_PLANS): void {
   const plan: RoomPlan = ROOM_PLANS[room];
   plan.solids.forEach(({ name, min, max }, i) => {
     const [x0 = 0, y0 = 0, z0 = 0] = min;

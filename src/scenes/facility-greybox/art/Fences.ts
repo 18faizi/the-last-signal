@@ -1,5 +1,9 @@
 import { nth } from './nth';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -78,6 +82,12 @@ export function buildFences(
 
   for (const block of blocks) {
     block.computeWorldMatrix(true);
+    if (block.name.includes('vehicle-gate')) {
+      const { minimumWorld: a, maximumWorld: b } = block.getBoundingInfo().boundingBox;
+      swingGate((a.x + b.x) / 2, a.z + 0.1, b.z - 0.1);
+      block.visibility = 0;
+      continue;
+    }
     const { minimumWorld: a, maximumWorld: b } = block.getBoundingInfo().boundingBox;
     const alongX = b.x - a.x > b.z - a.z;
     const [from, to] = alongX ? [a.x, b.x] : [a.z, b.z];
@@ -128,6 +138,82 @@ export function buildFences(
       steel.push(arm);
     }
     block.visibility = 0;
+  }
+
+  /** Two chained and padlocked leaves, hung between concrete pillars. */
+  function swingGate(x: number, from: number, to: number): void {
+    const [low, high, rail] = [0.14, 2.35, 1.2];
+    const rod = (a: Vector3, b: Vector3, d: number): void => {
+      steel.push(
+        CreateTube('rod', { path: [a, b], radius: d / 2, tessellation: 10, cap: 3 }, scene),
+      );
+    };
+    const middle = (from + to) / 2;
+    for (const [hinge, latch, sag] of [
+      [from, middle - 0.03, 0.012],
+      [to, middle + 0.03, 0.03],
+    ] as const) {
+      // An old gate drops a little on its hinges.
+      const p = (z: number, y: number): Vector3 =>
+        new Vector3(x, y - (sag * (z - hinge)) / (latch - hinge), z);
+      for (const y of [low, rail, high]) rod(p(hinge, y), p(latch, y), y === rail ? 0.04 : 0.055);
+      rod(p(hinge, low - 0.03), p(hinge, high + 0.55), 0.07);
+      rod(p(latch, low), p(latch, high), 0.055);
+      rod(p((hinge + latch) / 2, low), p((hinge + latch) / 2, high), 0.035);
+      rod(p(hinge, rail), p(latch, low), 0.03);
+      rod(p(hinge, high), p(latch, rail), 0.03);
+      for (const y of [2.52, 2.68, 2.84]) rod(p(hinge, y), p(latch, y), 0.008);
+      rod(p(latch, high), p(latch, high + 0.55), 0.03);
+      const width = Math.abs(latch - hinge);
+      const leaf = CreatePlane('fabric', { width, height: high - low }, scene);
+      const uv = leaf.getVerticesData(VertexBuffer.UVKind);
+      if (uv !== null) {
+        leaf.setVerticesData(
+          VertexBuffer.UVKind,
+          uv.map((v, i) => (v * (i % 2 === 0 ? width : high - low)) / FABRIC_TILE),
+        );
+      }
+      leaf.position.set(x, (low + high) / 2, (hinge + latch) / 2);
+      leaf.rotation.y = Math.PI / 2;
+      fabric.push(leaf);
+      for (const y of [0.45, 1.95]) {
+        const out = Math.sign(hinge - latch);
+        rod(new Vector3(x, y, hinge), new Vector3(x, y, hinge + out * 0.35), 0.03);
+      }
+    }
+    // The chain goes twice round both leaves, and its end hangs down.
+    for (let i = 0; i < 26; i++) {
+      const link = CreateTorus(
+        'rod',
+        { diameter: 0.045, thickness: 0.011, tessellation: 10 },
+        scene,
+      );
+      const t = i / 26;
+      if (i < 18) {
+        const a = (i / 18) * Math.PI * 2;
+        link.position.set(
+          x + Math.cos(a) * 0.065,
+          1.32 - 0.03 * Math.sin(a),
+          middle + Math.sin(a) * 0.1,
+        );
+      } else {
+        link.position.set(x - 0.07, 1.3 - (i - 18) * 0.04, middle + 0.02 + 0.01 * Math.sin(i));
+      }
+      link.scaling.z = 1.5;
+      link.rotation.set(i % 2 ? 1.2 : 0, t * 6, i % 2 ? 1.57 : 0.3);
+      steel.push(link);
+    }
+    const lock = CreateBox('rod', { width: 0.03, height: 0.075, depth: 0.065 }, scene);
+    lock.position.set(x - 0.085, 1.22, middle - 0.03);
+    steel.push(lock);
+    const shackle = CreateTorus(
+      'rod',
+      { diameter: 0.045, thickness: 0.011, tessellation: 14 },
+      scene,
+    );
+    shackle.position.set(x - 0.085, 1.27, middle - 0.03);
+    shackle.rotation.z = Math.PI / 2;
+    steel.push(shackle);
   }
 
   const merged: Mesh[] = [];

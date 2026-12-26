@@ -190,8 +190,39 @@ export class StationLights {
     return Math.max(0, (this.zone(id).currentLevel - EMERGENCY_LEVEL) / (1 - EMERGENCY_LEVEL));
   }
 
+  /** Makes a lit room's lamps stumble for a while. False if they are off. */
+  falter(id: ZoneId, seconds: number): boolean {
+    const target = this.targets.get(id);
+    if (target === undefined || target.value <= EMERGENCY_LEVEL || target.current < target.value) {
+      return false;
+    }
+    this.faltering.set(id, seconds);
+    return true;
+  }
+
+  private readonly faltering = new Map<ZoneId, number>();
+
+  /** Slow, uneven dips rather than a strobe, and a last long one. */
+  private stumble(seconds: number, now: number): void {
+    for (const [id, left] of this.faltering) {
+      const target = this.targets.get(id);
+      const rest = left - seconds;
+      if (target === undefined || rest <= 0 || target.value <= EMERGENCY_LEVEL) {
+        this.faltering.delete(id);
+        if (target !== undefined) this.zone(id).setLevel(target.current);
+        continue;
+      }
+      this.faltering.set(id, rest);
+      const dip = 0.5 + 0.5 * Math.sin(now * 9 + Math.sin(now * 5.3) * 2);
+      const level = rest < 0.9 ? 0.12 : 0.35 + 0.65 * dip;
+      const lit = EMERGENCY_LEVEL + (target.current - EMERGENCY_LEVEL) * level;
+      this.zone(id).setLevel(lit);
+    }
+  }
+
   /** Fades rooms towards their target, with a fluorescent stutter on start. */
   update(seconds: number, now: number): void {
+    if (this.faltering.size > 0) this.stumble(seconds, now);
     for (const [id, target] of this.targets) {
       if (target.current === target.value) continue;
       if (target.wait > 0) {
@@ -216,9 +247,13 @@ export class StationLights {
   enableShadows(): void {
     if (this.tier.shadowMapSize === 0) return;
     const outside = this.zone('outside');
+    // The map covers the station and its road, not the snowfields around.
+    this.moon.position = this.moon.direction.normalizeToNew().scale(-130);
+    this.moon.shadowFrustumSize = 172;
+    this.moon.autoCalcShadowZBounds = false;
     this.moon.shadowMinZ = 1;
     this.moon.shadowMaxZ = 260;
-    this.addShadow(this.moon, outside, this.tier.shadowMapSize * 2, 0.0012);
+    this.addShadow(this.moon, outside, this.tier.shadowMapSize * 2, 0.0005, 0.025);
     if (this.tier.preset !== 'high') return;
     for (const zone of this.zones.values()) {
       if (!zone.indoor) continue;
@@ -245,12 +280,13 @@ export class StationLights {
     zone: LightZone,
     size: number,
     bias: number,
+    normalBias = 0.01,
   ): void {
     const generator = new ShadowGenerator(size, light);
     generator.usePercentageCloserFiltering = true;
     generator.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     generator.bias = bias;
-    generator.normalBias = 0.01;
+    generator.normalBias = normalBias;
     const map = generator.getShadowMap();
     if (map === null) return;
     const casters: AbstractMesh[] = [];

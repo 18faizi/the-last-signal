@@ -87,6 +87,8 @@ export interface ThreatBindingsDeps {
   readonly detectionMeter: DetectionMeterView;
   readonly encounterStatus: EncounterStatusView;
   readonly hidingPromptGate: HidingPromptGate;
+  /** A burning torch gives its owner away. */
+  readonly torchOn: () => boolean;
 }
 
 export interface ThreatBindingsHandle {
@@ -323,6 +325,7 @@ export function bindFacilityThreat(deps: ThreatBindingsDeps): ThreatBindingsHand
       crouched,
       hidingConcealment: hidingController.getConcealment().concealment,
       inDarkCover: false,
+      torchOn: deps.torchOn(),
     });
   };
 
