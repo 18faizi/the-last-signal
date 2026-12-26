@@ -40,6 +40,7 @@ export class GameApplication {
   private inputManager: InputManager | null = null;
   private debugOverlay: DebugOverlay | null = null;
   private renderLoopStarted = false;
+  private redraw = false;
 
   constructor(context: ApplicationContext) {
     this.context = context;
@@ -221,18 +222,25 @@ export class GameApplication {
     this.renderLoopStarted = true;
     engine.runRenderLoop(() => {
       const handle = this.sceneManager?.currentHandle;
-      if (handle !== null && handle !== undefined && handle.scene.activeCamera !== null) {
-        handle.scene.render();
-      }
+      if (handle === null || handle === undefined || handle.scene.activeCamera === null) return;
+      // Resizing empties the canvas, so a paused game is drawn once more.
+      if (handle.paused === true && !this.redraw) return;
+      this.redraw = false;
+      handle.scene.render();
     });
   }
 
   private attachResizeHandling(engine: AbstractEngine): void {
     const onResize = (): void => {
       engine.resize();
+      this.redraw = true;
     };
     window.addEventListener('resize', onResize);
-    this.cleanup.add(() => window.removeEventListener('resize', onResize));
+    document.addEventListener('visibilitychange', onResize);
+    this.cleanup.add(() => {
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onResize);
+    });
   }
 
   private setUpDebugOverlay(): void {

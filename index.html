@@ -15,6 +15,14 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0d12'/%3E%3Ccircle cx='8' cy='8' r='3' fill='none' stroke='%238a90a0' stroke-width='1.5'/%3E%3C/svg%3E"
     />
+    <link rel="preload" href="/ui/receiver-dark.webp" as="image" />
+    <link
+      rel="preload"
+      href="/fonts/barlow-condensed-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/src/styles/global.css" />
   </head>
   <body>
@@ -22,13 +30,9 @@
       <canvas id="game-canvas" tabindex="0" aria-label="The Last Signal game viewport"></canvas>
 
       <div id="loading-root" role="status" aria-live="polite">
-        <div class="loading-panel">
-          <h1 class="loading-title">THE LAST SIGNAL</h1>
-          <p id="loading-stage" class="loading-stage">Starting…</p>
-          <div class="loading-bar" aria-hidden="true">
-            <div id="loading-bar-fill" class="loading-bar-fill"></div>
-          </div>
-        </div>
+        <h1 class="wordmark"><span>The last</span><span>Signal</span></h1>
+        <p id="loading-stage" class="menu-note">Starting</p>
+        <div id="loading-bar-fill" class="loading-dial"></div>
       </div>
 
       <div id="fatal-error-root" role="alertdialog" aria-labelledby="fatal-error-title" hidden>

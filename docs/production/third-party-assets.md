@@ -44,7 +44,6 @@ is original work, modelled by the scripts in `art/station`.
 | `prop_tool_chest`      | [metal_tool_chest](https://polyhaven.com/a/metal_tool_chest)                           |
 | `prop_toolbox`         | [metal_toolbox](https://polyhaven.com/a/metal_toolbox)                                 |
 | `prop_jerrycan`        | [metal_jerrycan_green](https://polyhaven.com/a/metal_jerrycan_green)                   |
-| `prop_covered_car`     | [covered_car](https://polyhaven.com/a/covered_car)                                     |
 | `prop_boots`           | [rubber_boots](https://polyhaven.com/a/rubber_boots)                                   |
 | `prop_fire_alarm`      | [fire_alarm](https://polyhaven.com/a/fire_alarm)                                       |
 | `prop_ladder`          | [ladder_sectioned_01](https://polyhaven.com/a/ladder_sectioned_01)                     |
@@ -110,6 +109,7 @@ pieces, the scans above and these Poly Haven scans, also CC0 1.0:
 - [namaqualand_boulders_01](https://polyhaven.com/a/namaqualand_boulders_01)
 - [oil_tin](https://polyhaven.com/a/oil_tin)
 - [old_bed_frame](https://polyhaven.com/a/old_bed_frame)
+- [modular_electricity_poles](https://polyhaven.com/a/modular_electricity_poles)
 - [old_tyre](https://polyhaven.com/a/old_tyre)
 - [painted_wooden_bench](https://polyhaven.com/a/painted_wooden_bench)
 - [painted_wooden_cabinet](https://polyhaven.com/a/painted_wooden_cabinet)
@@ -151,8 +151,10 @@ Surface sources are listed in `art/surfaces.py`. `sky/night.webp` and the two
 
 ## Lettering
 
-Signs and papers are drawn by `art/rooms/prints.py` into pictures; no font file
-ships with the game. The fonts come from the `@fontsource` npm packages.
+Signs and papers are drawn by `art/rooms/prints.py` into pictures. Three font
+files ship in `public/fonts`, for the start screen and the text in the game:
+Barlow Condensed (500 and 600) and Special Elite, with their licences beside
+them. All fonts come from the `@fontsource` npm packages.
 
 | Font                                                                             | Used for                | Licence    |
 | -------------------------------------------------------------------------------- | ----------------------- | ---------- |

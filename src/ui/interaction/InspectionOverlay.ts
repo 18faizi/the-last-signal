@@ -43,7 +43,7 @@ export class InspectionOverlay implements Disposable {
       margin: '12px auto',
       padding: '8px 16px',
       background: 'rgba(25, 45, 75, 0.85)',
-      border: '1px solid #64b5f6',
+      border: '1px solid #d9a55b',
       borderRadius: '4px',
       color: '#90caf9',
       fontWeight: '600',

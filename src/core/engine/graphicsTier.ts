@@ -1,6 +1,7 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { GraphicsQualityPreset } from '../../config/performanceConfig';
+import { readSettings } from '../../state/settingsStorage';
 import { usesTouch } from '../input/touchDevice';
 
 /** What each quality level switches on. */
@@ -58,15 +59,17 @@ export const GRAPHICS_TIERS: Readonly<Record<GraphicsQualityPreset, GraphicsTier
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const MODEST_RENDERER = /adreno|mali|powervr|intel.*(hd|uhd) graphics|videocore/i;
 
-/** Picks a preset from the device and GPU name; `?graphics=low|medium|high` overrides it. */
+/** Picks a preset from the device and GPU name; the player's own choice or `?graphics=low|medium|high` overrides it. */
 export function chooseGraphicsPreset(
   renderer: string,
   search: string,
   handheld = false,
+  chosen?: GraphicsQualityPreset,
 ): GraphicsQualityPreset {
   const requested = new URLSearchParams(search).get('graphics');
   if (requested === 'low' || requested === 'medium' || requested === 'high') return requested;
-  if (handheld) return 'low';
+  if (handheld) return 'low'; // more than this runs a phone out of memory
+  if (chosen !== undefined) return chosen;
   if (SOFTWARE_RENDERER.test(renderer)) return 'low';
   if (MODEST_RENDERER.test(renderer)) return 'medium';
   return 'high';
@@ -85,6 +88,7 @@ export function detectGraphicsTier(engine: AbstractEngine): GraphicsTier {
         `${info.vendor} ${info.renderer}`,
         globalThis.location?.search ?? '',
         handheld,
+        readSettings().graphics,
       )
     ];
   // A phone is short of memory, not speed, and is held close to the eye.

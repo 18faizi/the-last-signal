@@ -34,7 +34,7 @@ test('application boots to the facility-greybox scene without errors', async ({ 
   await page.goto('/');
 
   // Loading screen appears with the game title.
-  await expect(page.locator('.loading-title')).toHaveText('THE LAST SIGNAL');
+  await expect(page.locator('#loading-root .wordmark')).toHaveText(/The last\s*Signal/);
 
   // …and disappears once the initial scene is ready.
   await expect(page.locator('#loading-root')).toBeHidden({ timeout: 30_000 });

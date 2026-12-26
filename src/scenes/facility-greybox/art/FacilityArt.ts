@@ -10,6 +10,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import type { SettingsStore } from '../../../state/settingsStore';
 import { detectGraphicsTier, type GraphicsTier } from '../../../core/engine/graphicsTier';
 import { PoweredStateBinding } from '../../../game/electrical/PoweredStateBinding';
 import { isReceiverPowered } from '../../../game/receiver/ReceiverMode';
@@ -27,6 +28,9 @@ import type { PresenceStage } from '../presence/StationPresence';
 import { Breath } from './Breath';
 import { Cctv } from './Cctv';
 import { Halos } from './Halos';
+import { Ice } from './Ice';
+import { buildPowerLine } from './PowerLine';
+import { LightShafts } from './LightShafts';
 import { Exhaust } from './Exhaust';
 import { Weather } from './Weather';
 import { Footprints } from './Footprints';
@@ -104,6 +108,8 @@ export interface FacilityArtDependencies {
   readonly camera: Camera;
   /** 0 in a clear night sky, 1 when the signal distorts it. */
   readonly signalStrength: () => number;
+  /** Rooms nearer than this are finished before anything is shown. */
+  readonly sight?: number;
 }
 
 /**
@@ -132,8 +138,13 @@ export class FacilityArt {
   private readonly walker = { speed: 0 };
   /** The player's torch, which also lights their breath. */
   torchOn = false;
+  /** Seen from the start screen: there is nobody there to breathe. */
+  onTitle = false;
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    private readonly settings: SettingsStore,
+  ) {
     this.tier = detectGraphicsTier(scene.getEngine());
     const engine = scene.getEngine();
     const { pixelSize } = this.tier;
@@ -163,6 +174,7 @@ export class FacilityArt {
       'waveguide_junction',
       'dish',
       'railing',
+      'snow_pole',
       'flood_mast',
       'snow_figure',
       'telephone',
@@ -181,7 +193,13 @@ export class FacilityArt {
     await this.library.load([...names], onProgress);
   }
 
-  async apply({ ctx, scene, camera, signalStrength }: FacilityArtDependencies): Promise<void> {
+  async apply({
+    ctx,
+    scene,
+    camera,
+    signalStrength,
+    sight = 14,
+  }: FacilityArtDependencies): Promise<void> {
     // Whatever the block-out drew is hidden; it keeps colliding and picking.
     const blockout = scene.meshes.filter((mesh) => !this.library.owns(mesh));
     for (const mesh of blockout) mesh.visibility = 0;
@@ -206,7 +224,12 @@ export class FacilityArt {
     );
     buildDrifts(scene, this.surfaces, outside, snowHeight, piers, this.tier.detail);
     this.cleanups.push(layOldTracks(scene, outside, this.tier.pbr, snowHeight));
+    const ice = new Ice(scene, outside, this.tier, artRootFor(this.tier));
+    this.cleanups.push(() => ice.dispose());
     buildFences(scene, named(/^fac-fence-/), this.surfaces, outside);
+    const veilWires = buildPowerLine(scene, outside, (at, yaw) => {
+      this.place('snow_pole', outside, at, yaw);
+    });
     buildFacades(scene, this.surfaces, lights.zone('outside'));
     this.updateWindows = buildWindows(
       scene,
@@ -255,7 +278,7 @@ export class FacilityArt {
     this.ticks.push((seconds) => {
       const { x, y, z } = camera.globalPosition;
       const room = zoneAt(x, y, z);
-      const light = room === undefined ? 0.42 : this.torchOn ? 0.3 : 0.05;
+      const light = this.onTitle ? 0 : room === undefined ? 0.42 : this.torchOn ? 0.3 : 0.05;
       breath.update(
         seconds,
         this.walker.speed,
@@ -263,12 +286,34 @@ export class FacilityArt {
         light,
       );
     });
+    const shafts = new LightShafts(
+      scene,
+      camera,
+      outside.spec.lights.flatMap(({ position, aim }) => (aim ? [{ position, aim }] : [])),
+      this.tier.pbr,
+    );
+    this.cleanups.push(() => shafts.dispose());
+    this.ticks.push((seconds, now) => {
+      shafts.update(seconds, now, weather.strength);
+      veilWires(weather.strength);
+    });
+    ice.reflect([
+      ...sky.meshes,
+      ...outside.members.filter((mesh) => {
+        const { center, extendSizeWorld: size } = mesh.getBoundingInfo().boundingBox;
+        const near = Math.hypot(mesh.getAbsolutePosition().x + center.x + 6, 0) < 60;
+        const fine = mesh.getTotalIndices() / 3 > 20000;
+        return near && !fine && size.y > 0.6 && !mesh.name.startsWith('terrain-');
+      }),
+    ]);
     // First of all, so that lamps and rooms change in the same frame.
     this.ticks.unshift((seconds, now) => lights.update(seconds, now));
 
     // What the player can see from here has to be there from the start.
     camera.computeWorldMatrix();
-    const near = FINISHED_ROOM_IDS.filter((id) => distanceToRoom(id, camera.globalPosition) < 14);
+    const near = FINISHED_ROOM_IDS.filter(
+      (id) => distanceToRoom(id, camera.globalPosition) < sight,
+    );
     for (const id of near) {
       await this.finishRoom(id, ctx).catch((error: unknown) => {
         console.warn(`Room ${id} did not load; trying again later`, error);
@@ -276,10 +321,15 @@ export class FacilityArt {
     }
     await this.surfaces.whenLoaded();
     lights.enableShadows();
-    const post = new PostProcessing(scene, camera, this.tier);
+    const post = new PostProcessing(scene, camera, this.tier, this.settings);
     scene.blockMaterialDirtyMechanism = false;
     this.cleanups.push(() => post.dispose());
-    this.ticks.push((seconds) => post.update(seconds));
+    this.ticks.push((seconds) => {
+      const { x, y, z } = camera.globalPosition;
+      const room = zoneAt(x, y, z);
+      post.look = room === undefined ? 'night' : lights.isPowered(room) ? 'lit' : 'dark';
+      post.update(seconds);
+    });
 
     const observer = scene.onBeforeRenderObservable.add(() => {
       const seconds = Math.min(0.1, scene.getEngine().getDeltaTime() / 1000);

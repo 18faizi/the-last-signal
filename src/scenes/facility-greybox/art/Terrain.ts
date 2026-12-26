@@ -36,6 +36,15 @@ const ROADS: readonly Rect[] = [
   [-19.5, -2.2, 41, 2.2],
 ];
 
+/** Dips where meltwater froze again: middle and half-widths. */
+export const ICE_BASINS: ReadonlyArray<readonly [x: number, z: number, rx: number, rz: number]> = [
+  [-5.6, -1.4, 5.2, 2.3],
+  [1.0, 6.6, 1.5, 3.2],
+  [-26.4, 0.4, 4.8, 2.5],
+  [9.5, 0.2, 5.0, 1.8],
+];
+export const ICE_LEVEL = -0.035;
+
 type Cover = 'snow' | 'snowTurned' | 'snowTrodden' | 'road';
 
 /** Snow drifts against fences as well as walls. */
@@ -91,6 +100,15 @@ export function snowNoise(x: number, z: number): number {
 const fbm = (x: number, z: number): number =>
   snowNoise(x, z) * 0.55 + snowNoise(x * 2.1, z * 2.1) * 0.28 + snowNoise(x * 4.3, z * 4.3) * 0.17;
 
+/** How far out from the nearest frozen pool: 0 in its middle, about 1 at its edge. */
+export function fromIce(x: number, z: number): number {
+  const nearest = Math.min(
+    ...ICE_BASINS.map(([cx, cz, rx, rz]) => Math.hypot((x - cx) / rx, (z - cz) / rz)),
+  );
+  if (nearest > 3) return nearest;
+  return nearest + (fbm(x * 0.55, z * 0.55) - 0.5) * 0.9 + (fbm(x * 1.7, z * 1.7) - 0.5) * 0.22;
+}
+
 /** Visual ground height; the walking surface itself stays level at zero. */
 export function groundHeight(x: number, z: number): number {
   const building = Math.min(...FOOTPRINTS.map((r) => distance(r, x, z)));
@@ -120,6 +138,13 @@ export function groundHeight(x: number, z: number): number {
   height += 0.34 * Math.exp(-wall / 0.55) * smooth(0.4, 2, path) * (0.45 + fbm(x, z));
   height += 0.085 * Math.exp(-(((path - 0.7) / 0.62) ** 2));
   height = path < 0.25 ? -0.12 + 0.12 * smooth(-0.25, 0.25, path) : height;
+  const out = fromIce(x, z);
+  if (out < 2.4) {
+    height += (ICE_LEVEL - 0.03 - height) * (1 - smooth(1.12, 1.45, out));
+    // The trodden snow around it stands a little higher, and holds it.
+    const rim = smooth(1.12, 1.5, out) * (1 - smooth(1.7, 2.3, out));
+    height += (Math.max(height, -0.012) - height) * rim;
+  }
   return height + cliff + rough;
 }
 

@@ -290,82 +290,6 @@ def barrier_arm():
     a.finish(1024)
 
 
-def truck():
-    """Snowbound 4x4 utility truck, front +X, 5.4 m, ground y=0."""
-    a = Asset("truck")
-    p = "paint_orange"
-    dk = "steel_dark"
-    glass = plain("glass", (0.02, 0.03, 0.035), rough=0.06, metal=0.0)
-    for s in (-1, 1):
-        a.box((5.1, 0.16, 0.10), (-0.05, 0.62, s * 0.42), dk, bevel=0.01)
-    for wx in (1.62, -1.62):
-        a.cyl(0.06, 1.8, (wx, 0.48, 0), dk, "z")
-        for s in (-1, 1):
-            z = s * 0.94
-            a.lathe([(0.24, -0.13), (0.42, -0.14), (0.475, -0.11), (0.48, 0), (0.475, 0.11), (0.42, 0.14), (0.24, 0.13)], (wx, 0.48, z), "rubber", 40, "z")
-            for k in range(26):
-                t = k * 2 * math.pi / 26
-                a.box((0.03, 0.055, 0.27), (wx + 0.478 * math.cos(t), 0.48 + 0.478 * math.sin(t), z), "rubber", rot=(0, 0, t + math.pi / 2 + (0.3 if k % 2 else -0.3)), bevel=0.004, seg=1)
-            a.lathe([(0.25, 0.10), (0.24, 0.05), (0.13, 0.03), (0.11, 0.09), (0, 0.10)], (wx, 0.48, z) , "steel_grey", 32, "z") if s > 0 else a.lathe([(0.25, -0.10), (0.24, -0.05), (0.13, -0.03), (0.11, -0.09), (0, -0.10)], (wx, 0.48, z), "steel_grey", 32, "z")
-            a.box((1.24, 0.05, 0.34), (wx, 1.02, s * 0.95), p, bevel=0.02, seg=3)
-            for q in (-1, 1):
-                a.box((0.05, 0.34, 0.34), (wx + q * 0.60, 0.88, s * 0.95), p, rot=(0, 0, q * 0.35), bevel=0.02)
-    # Bonnet, grille, lamps, bumper.
-    a.box((1.35, 0.55, 1.66), (1.80, 1.18, 0), p, bevel=0.07, seg=5)
-    a.box((1.25, 0.05, 0.9), (1.78, 1.475, 0), p, bevel=0.02, seg=3)
-    a.box((0.04, 0.42, 1.25), (2.475, 1.15, 0), dk, bevel=0.01)
-    for k in range(11):
-        a.box((0.03, 0.36, 0.035), (2.50, 1.15, -0.45 + k * 0.09), "bare_steel", bevel=0.006)
-    for s in (-1, 1):
-        a.lathe([(0.10, 0), (0.10, 0.03), (0.085, 0.04), (0.08, 0.01)], (2.47, 1.17, s * 0.68), "chrome", 32, "x")
-        a.at("lamps")
-        a.lathe([(0.082, 0.012), (0.06, 0.035), (0, 0.045)], (2.47, 1.17, s * 0.68), plain("headlamp", (0.75, 0.75, 0.68), rough=0.1), 28, "x")
-        a.at("body")
-    a.box((0.14, 0.22, 2.0), (2.62, 0.72, 0), dk, bevel=0.03, seg=3)
-    a.cyl(0.10, 0.5, (2.56, 0.90, 0), "bare_steel", "z")
-    a.tube([(2.68, 0.62, -0.65), (2.68, 1.42, -0.65), (2.68, 1.42, 0.65), (2.68, 0.62, 0.65)], 0.03, dk, bend=0.1)
-    # Cab with real window openings.
-    a.box((1.55, 0.78, 1.86), (0.38, 1.14, 0), p, bevel=0.04, seg=4)
-    a.box((1.36, 0.07, 1.80), (0.28, 2.16, 0), p, bevel=0.03, seg=4)
-    for s in (-1, 1):
-        for x0, x1, r in ((1.13, 0.90, 0.05), (0.22, 0.22, 0.045), (-0.36, -0.36, 0.06)):
-            a.tube([(x0, 1.50, s * 0.88), (x1, 2.14, s * 0.84)], r, p, sides=8)
-        a.box((0.68, 0.54, 0.012), (0.60, 1.82, s * 0.865), glass, rot=(s * 0.05, 0, 0), bevel=0)
-        a.box((0.52, 0.54, 0.012), (-0.08, 1.82, s * 0.865), glass, rot=(s * 0.05, 0, 0), bevel=0)
-        a.box((0.012, 0.70, 0.012), (0.98, 1.16, s * 0.934), "rubber", bevel=0)
-        a.box((0.012, 0.70, 0.012), (0.20, 1.16, s * 0.934), "rubber", bevel=0)
-        a.box((0.14, 0.025, 0.03), (0.34, 1.36, s * 0.945), "chrome", bevel=0.008)
-        a.tube([(1.02, 1.52, s * 0.92), (1.10, 1.58, s * 1.12), (1.10, 1.70, s * 1.14)], 0.01, dk)
-        a.box((0.03, 0.26, 0.17), (1.09, 1.80, s * 1.15), dk, bevel=0.02)
-        a.box((1.3, 0.04, 0.18), (0.36, 0.66, s * 0.98), "bare_steel", bevel=0.006)
-    a.box((0.012, 0.66, 1.66), (1.02, 1.80, 0), glass, rot=(0, 0, 0.34), bevel=0)
-    a.box((0.012, 0.46, 1.5), (-0.385, 1.84, 0), glass, bevel=0)
-    for z in (-0.35, 0.30):
-        a.tube([(1.15, 1.52, z), (1.04, 1.80, z + 0.28)], 0.008, "rubber")
-    a.box((0.30, 0.10, 1.0), (0.25, 2.24, 0), dk, bevel=0.01)
-    a.at("beacon", (0.25, 2.30, 0))
-    a.lathe([(0.075, 0), (0.075, 0.10), (0.05, 0.14), (0, 0.145)], (0.25, 2.29, 0), plain("beacon", (0.75, 0.30, 0.02), rough=0.15), 24)
-    a.at("body")
-    # Load bed with stakes, tarpaulin, crates.
-    a.box((2.10, 0.07, 1.96), (-1.60, 1.04, 0), "wood", bevel=0.008)
-    for i in range(9):
-        a.box((2.08, 0.012, 0.20), (-1.60, 1.08, -0.88 + i * 0.22), "wood", bevel=0.004)
-    for s in (-1, 1):
-        for y in (1.20, 1.40, 1.60):
-            a.box((2.08, 0.13, 0.03), (-1.60, y, s * 0.96), "wood", bevel=0.005)
-        for x in (-2.58, -1.95, -1.27, -0.62):
-            a.box((0.05, 0.62, 0.06), (x, 1.36, s * 0.985), dk)
-    for y in (1.20, 1.40, 1.60):
-        a.box((0.03, 0.13, 1.88), (-2.62, y, 0), "wood", bevel=0.005)
-    a.box((0.75, 0.55, 0.62), (-1.05, 1.36, -0.45), "wood", bevel=0.01)
-    a.box((0.62, 0.62, 0.60), (-2.10, 1.39, -0.35), "steel_grey", bevel=0.012)
-    a.lathe([(0, 0), (0.28, 0), (0.29, 0.02), (0.28, 0.30), (0.295, 0.32), (0.28, 0.60), (0.29, 0.80), (0.27, 0.82), (0, 0.82)], (-1.95, 1.08, 0.45), "paint_blue", 36)
-    # Settled snow.
-    for sz, pos in (((1.28, 0.12, 1.70), (0.28, 2.235, 0)), ((1.18, 0.10, 1.50), (1.80, 1.50, 0)), ((2.0, 0.12, 1.84), (-1.6, 1.10, 0)), ((0.74, 0.12, 0.60), (-1.05, 1.66, -0.45)), ((0.60, 0.11, 0.58), (-2.10, 1.73, -0.35))):
-        a.box(sz, pos, "snow", bevel=0.055, seg=5)
-    a.finish(2048, 78)
-
-
 def figure():
     """The thing seen at the edge of the light: tall, wrapped, wrong. Base y=0."""
     a = Asset("figure")
@@ -477,5 +401,5 @@ ASSETS = dict(
     desk_booth=lambda: console_desk("desk_booth", 2.5, 0.9, 1.2, skirt=True),
     desk_supervisor=lambda: console_desk("desk_supervisor", 3.0, 0.9, 1.5, skirt=True),
     telephone=telephone, light_strip=light_strip, bulkhead_lamp=bulkhead, flood_mast=flood_mast,
-    tunnel_hatch=hatch, barrier_arm=barrier_arm, truck=truck, figure=figure, railing=railing,
+    tunnel_hatch=hatch, barrier_arm=barrier_arm, figure=figure, railing=railing,
 )

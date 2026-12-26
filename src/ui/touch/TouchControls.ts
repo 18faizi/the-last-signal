@@ -23,6 +23,8 @@ export interface TouchControlsDeps {
   readonly dragGrabbed?: (deltaX: number, deltaY: number) => void;
   readonly releaseGrabbed?: (tapped: boolean) => void;
   readonly tap?: (x: number, y: number) => void;
+  /** Adds a pause button. */
+  readonly onPause?: () => void;
 }
 
 /**
@@ -78,6 +80,12 @@ export class TouchControls implements Disposable {
       this.button('NOTES', 'touch-notes', 'Field notes', 'KeyJ'),
       this.button('BAG', 'touch-bag', 'Inventory', 'Tab'),
     );
+    const { onPause } = deps;
+    if (onPause !== undefined) {
+      const button = this.button('II', 'touch-pause', 'Pause', 'Pause');
+      this.listen(button, 'pointerup', () => onPause());
+      menu.append(button);
+    }
 
     this.root.append(area, actions, menu, this.button('BACK', 'touch-back', 'Go back', 'Escape'));
     parent.append(this.root);

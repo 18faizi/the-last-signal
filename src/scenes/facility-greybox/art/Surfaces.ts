@@ -107,7 +107,7 @@ export class SurfaceMaterials {
       texture = new Texture(`${this.artRoot}surfaces/${name}.webp`, this.scene, {
         gammaSpace: !linear,
       });
-      texture.anisotropicFilteringLevel = this.tier.preset === 'high' ? 8 : 2;
+      texture.anisotropicFilteringLevel = this.tier.pbr ? 8 : 2;
       this.textures.set(name, texture);
     }
     return texture;

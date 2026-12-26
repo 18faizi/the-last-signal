@@ -54,6 +54,12 @@ export function buildCourtyard(ctx: FacilitySceneContext): void {
     geo.course.pillar(`fac-lamp-${i}`, new Vector3(x, 2.5, 3.5), 0.15, 5);
   }
 
+  // The snow carrier by the generator building
+  for (let i = -1; i <= 1; i++) {
+    const at = new Vector3(33.5 + i * 0.32, 0.9, -8.2 - i * 0.95);
+    geo.course.pillar(`fac-eq-carrier-${i + 1}`, at, 1.9, 1.8);
+  }
+
   // Doorstep of the control building: low enough to walk over
   geo.floor('doorstep-ctrl', { cx: 0.56, cy: -0.2, cz: 11.25, w: 1.9, d: 1.1, h: 0.55 });
 

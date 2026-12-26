@@ -4,6 +4,7 @@ import { performanceConfig, type PerformanceConfig } from '../config/performance
 import { ErrorReporter } from '../core/errors/ErrorReporter';
 import { createApplicationStore, type ApplicationStore } from '../state/applicationStore';
 import { createSettingsStore, type SettingsStore } from '../state/settingsStore';
+import { keepSettings, readSettings } from '../state/settingsStorage';
 
 /** The DOM elements the application requires; located once in main.ts. */
 export interface ApplicationDom {
@@ -39,15 +40,21 @@ export interface ApplicationContext {
 }
 
 export function createApplicationContext(dom: ApplicationDom): ApplicationContext {
+  const settingsStore = createSettingsStore({
+    audioDefaults: gameConfig.audio,
+    initialGraphicsPreset: performanceConfig.initialGraphicsPreset,
+    kept: {
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      ...readSettings(),
+    },
+  });
+  keepSettings(settingsStore);
   return {
     environment,
     gameConfig,
     performanceConfig,
     applicationStore: createApplicationStore({ developmentMode: environment.isDevelopment }),
-    settingsStore: createSettingsStore({
-      audioDefaults: gameConfig.audio,
-      initialGraphicsPreset: performanceConfig.initialGraphicsPreset,
-    }),
+    settingsStore,
     errorReporter: new ErrorReporter(environment),
     dom,
   };

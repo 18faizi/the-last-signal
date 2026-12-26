@@ -17,7 +17,7 @@ THINGS = {
     "snow_outcrop": ("rock_face_01", None, 3600, 1024, 1, 0.85, "rock"),
     "snow_crag": ("rock_face_02", None, 3600, 1024, 1, 0.85, "rock"),
     "snow_shore": ("coast_rocks_03", None, 4200, 1024, 1, 0.8, "rock"),
-    "snow_car": ("covered_car", None, 9000, 2048, 1, 0.86, None),
+    "snow_carrier": ("carrier", None, 30000, 2048, 1, 0.80, None),
     "snow_barrier": ("concrete_road_barrier", None, 1500, 512, 1, 0.6, None),
     "snow_barrel": ("barrel_03", None, 1300, 512, 1, 0.6, None),
     "snow_crate": ("old_military_crate", "_a$", 1800, 512, 1, 0.6, None),
@@ -25,16 +25,19 @@ THINGS = {
     "snow_tyre": ("old_tyre", None, 1500, 512, 1, 0.6, None),
     "snow_utility": ("utility_box_02", None, 2200, 512, 1, 0.45, None),
     "snow_figure": (None, None, 14000, 1024, 1, 0.42, None),
-    "snow_truck": ("truck", None, 26000, 2048, 1, 0.84, None),
+    "snow_truck": ("truck", None, 32000, 2048, 1, 0.80, None),
+    "snow_pole": ("modular_electricity_poles", None, 5200, 1024, 1.12, 0.42, None),
 }
 
 
-def bring(models, name, only):
+def bring(models, name, only, join=True):
     path = next(p for d in models for p in (f"{d}/{name}.glb", f"{d}/{name}/model.gltf") if os.path.exists(p))
     bpy.ops.import_scene.gltf(filepath=path)
     keep = [o for o in bpy.context.scene.objects if o.type == "MESH" and (not only or re.search(only, o.name))]
     for o in keep:
         world = o.matrix_world.copy()
+        if not join:  # pieces of a kit, each at its own origin
+            world.translation = (0, 0, 0)
         o.parent = None
         o.data = o.data.copy()
         o.data.transform(world)
@@ -42,6 +45,8 @@ def bring(models, name, only):
     for o in list(bpy.context.scene.objects):
         if o not in keep:
             bpy.data.objects.remove(o)
+    if not join:
+        return keep
     bpy.ops.object.select_all(action="DESELECT")
     for o in keep:
         o.select_set(True)
@@ -51,79 +56,28 @@ def bring(models, name, only):
     return bpy.context.view_layer.objects.active
 
 
-def tarpaulin(truck):
-    """Lets a canvas fall over the truck and freeze there."""
-    lo = Vector(min(v.co[i] for v in truck.data.vertices) for i in range(3))
-    hi = Vector(max(v.co[i] for v in truck.data.vertices) for i in range(3))
-    truck.modifiers.new("hit", "COLLISION")
-    truck.collision.thickness_outer, truck.collision.cloth_friction = 0.012, 25
-    truck.collision.use_culling = False
-    # Over the cab and the load; the bonnet stays out in the weather.
-    x0, x1 = lo.x - 0.42, 1.2
-    y0, y1 = lo.y - 0.72, hi.y + 0.72
-    nx, ny = int((x1 - x0) / 0.062), int((y1 - y0) / 0.062)
-    bm = bmesh.new()
-    grid = [[bm.verts.new((x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, hi.z + 0.05)) for j in range(ny + 1)] for i in range(nx + 1)]
-    uv = bm.loops.layers.uv.new("UVMap")
-    for i in range(nx):
-        for j in range(ny):
-            f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-            for loop, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
-                loop[uv].uv = (a / nx, b / ny)
-    me = bpy.data.meshes.new("canvas")
-    bm.to_mesh(me)
-    bm.free()
-    cloth = bpy.data.objects.new("canvas", me)
-    bpy.context.collection.objects.link(cloth)
-    c = cloth.modifiers.new("cloth", "CLOTH")
-    s = c.settings
-    s.quality, s.mass = 7, 0.6
-    s.tension_stiffness = s.compression_stiffness = 60
-    s.shear_stiffness, s.bending_stiffness, s.air_damping = 25, 1.6, 2
-    c.collision_settings.distance_min, c.collision_settings.collision_quality = 0.012, 3
-    c.collision_settings.use_self_collision, c.collision_settings.self_distance_min = True, 0.012
-    c.point_cache.frame_end = 75
-    ground = bpy.data.objects.new("ground", bpy.data.meshes.new("ground"))
-    ground.data.from_pydata([(-6, -6, 0.02), (6, -6, 0.02), (6, 6, 0.02), (-6, 6, 0.02)], [], [(0, 1, 2, 3)])
-    bpy.context.collection.objects.link(ground)
-    ground.modifiers.new("hit", "COLLISION")
-    for f in range(1, 76):
-        bpy.context.scene.frame_set(f)
-    bpy.context.view_layer.update()
-    done = bpy.data.meshes.new_from_object(cloth.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    cloth.modifiers.clear()
-    cloth.data = done
-    bpy.data.objects.remove(ground)
-    truck.modifiers.clear()
-    done.shade_smooth()
-    m = bpy.data.materials.new("canvas")
-    m.use_nodes = True
-    t = m.node_tree
-    b = t.nodes["Principled BSDF"]
-    b.inputs["Roughness"].default_value = 0.85
-    n, r = t.nodes.new("ShaderNodeTexNoise"), t.nodes.new("ShaderNodeValToRGB")
-    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 3.5, 9
-    geo = t.nodes.new("ShaderNodeNewGeometry")
-    t.links.new(geo.outputs["Position"], n.inputs[0])
-    e = r.color_ramp.elements
-    e[0].position, e[0].color = 0.35, (0.030, 0.036, 0.022, 1)
-    e[1].position, e[1].color = 0.68, (0.085, 0.092, 0.058, 1)
-    t.links.new(n.outputs[0], r.inputs[0])
-    t.links.new(r.outputs[0], b.inputs["Base Color"])
-    done.materials.clear()
-    done.materials.append(m)
-    # Rope round the load.
-    solid = cloth.modifiers.new("thick", "SOLIDIFY")
-    solid.thickness = 0.012
-    solid.use_rim = False  # a rim would tie both faces to one patch of texture
-    bpy.context.view_layer.objects.active = cloth
-    bpy.ops.object.modifier_apply(modifier="thick")
+def pole(models):
+    """One post of the power line: two crossarms, braces, insulators."""
+    kit = bring(models, "modular_electricity_poles", None, join=False)
+    parts = {o.name: o for o in kit}
+    # The kit lies spread out; every piece's own origin is where it bolts on.
+    want = [("pole_large", 0, 0), ("cap", 0, 6.98), ("support_large_01", 0, 6.45), ("insulators_large", 0, 6.45), ("support_small_01", 0, 5.55), ("insulators_small", 0, 5.55)]
+    used = []
+    for name, x, z in want:
+        o = parts.get(name)
+        if o is None:
+            continue
+        o.data.transform(Matrix.Translation((x, 0, z)))
+        used.append(o)
+    for o in kit:
+        if o not in used:
+            bpy.data.objects.remove(o)
     bpy.ops.object.select_all(action="DESELECT")
-    truck.select_set(True)
-    cloth.select_set(True)
-    bpy.context.view_layer.objects.active = truck
+    for o in used:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = used[0]
     bpy.ops.object.join()
-    return truck
+    return used[0]
 
 
 def make(models, out, name):
@@ -134,10 +88,10 @@ def make(models, out, name):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import figure
         ob = figure.build()
+    elif name == "snow_pole":
+        ob = pole(models)
     else:
         ob = bring(models, source, only)
-    if name == "snow_truck":
-        ob = tarpaulin(ob)
     me = ob.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -155,16 +109,16 @@ def make(models, out, name):
     lo, hi = (Vector(f(v[i] for v in vs) for i in range(3)) for f in (min, max))
     me.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
 
-    if name in ("snow_car", "snow_truck"):  # weeks of snow: a thick, soft-edged lid
+    if name in ("snow_carrier", "snow_truck"):  # weeks of snow: a thick, soft-edged lid
         from mathutils import noise as wave
 
         me.update()
         top = max(v.co.z for v in me.vertices)
         lift = []
-        deep = 1 if name == "snow_car" else 0.7
+        deep = 0.8
         for v in me.vertices:
             k = max(0.0, min(1.0, (v.normal.z - 0.35) / 0.5))
-            k *= k * (3 - 2 * k) * max(0.0, min(1.0, (v.co.z - 0.35 * top) / (0.25 * top)))
+            k *= k * (3 - 2 * k) * max(0.0, min(1.0, (v.co.z - 0.38 * top) / (0.2 * top)))
             lift.append(k * deep * (0.10 + 0.05 * wave.noise(v.co * 1.7) + 0.015 * wave.noise(v.co * 7)))
         for v, k in zip(me.vertices, lift):
             v.co.z += k
@@ -235,7 +189,7 @@ def make(models, out, name):
         L(k, ramp.inputs[0])
         cover = ramp.outputs[0]
         # Rime clings a little to everything else.
-        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], {"snow_car": 0.5, "snow_truck": 0.26}.get(name, 0.13)))
+        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], {"snow_carrier": 0.24, "snow_truck": 0.24}.get(name, 0.13)))
         base = shader.inputs["Base Color"]
         def mix(factor, a, b):
             m = node("ShaderNodeMix")

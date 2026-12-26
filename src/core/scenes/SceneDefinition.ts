@@ -14,6 +14,8 @@ import type { SceneId } from './SceneId';
  */
 export interface SceneHandle extends Disposable {
   readonly scene: Scene;
+  /** While true the last picture stays up and nothing moves. */
+  readonly paused?: boolean;
   /**
    * Development marker text shown bottom-right (e.g. the current milestone).
    * Owned by the scene so milestone strings never live in bootstrap code.

@@ -38,14 +38,12 @@ export class ObjectiveHUDView {
       width: '320px',
       maxWidth: 'calc(100vw - 48px)',
       padding: '12px 16px',
-      background: 'rgba(10, 14, 20, 0.82)',
-      backdropFilter: 'blur(6px)',
-      border: '1px solid rgba(70, 95, 125, 0.45)',
-      borderLeft: '3px solid #64b5f6',
-      borderRadius: '4px',
-      boxShadow: '0 4px 18px rgba(0, 0, 0, 0.5)',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      color: '#e2ebf5',
+      background: 'linear-gradient(90deg, rgba(9, 12, 12, 0.86), rgba(9, 12, 12, 0.62))',
+      border: '0',
+      borderLeft: '2px solid #ff5a35',
+      borderRadius: '0',
+      fontFamily: "'Station', 'Arial Narrow', sans-serif",
+      color: '#eee6d0',
       zIndex: '8900',
       pointerEvents: 'none',
       transition: 'opacity 0.25s ease, transform 0.25s ease',
@@ -57,10 +55,10 @@ export class ObjectiveHUDView {
     // Category / Chapter Header
     this.headerEl = document.createElement('div');
     Object.assign(this.headerEl.style, {
-      fontSize: '11px',
-      letterSpacing: '1.5px',
+      fontSize: '14px',
+      letterSpacing: '1.2px',
       textTransform: 'uppercase',
-      color: '#64b5f6',
+      color: '#d9a55b',
       fontWeight: '600',
       marginBottom: '4px',
       display: 'flex',
@@ -72,10 +70,10 @@ export class ObjectiveHUDView {
     // Title
     this.titleEl = document.createElement('div');
     Object.assign(this.titleEl.style, {
-      fontSize: '14px',
+      fontSize: '21px',
       fontWeight: '600',
-      color: '#ffffff',
-      lineHeight: '1.3',
+      color: '#f3ead2',
+      lineHeight: '1.15',
       marginBottom: '4px',
     });
     this.root.appendChild(this.titleEl);
@@ -83,8 +81,9 @@ export class ObjectiveHUDView {
     // Description
     this.descEl = document.createElement('div');
     Object.assign(this.descEl.style, {
-      fontSize: '12px',
-      color: '#a0b3c6',
+      fontFamily: "'Typed', monospace",
+      fontSize: '14px',
+      color: '#c4bda8',
       lineHeight: '1.4',
       marginBottom: '6px',
     });
@@ -104,8 +103,8 @@ export class ObjectiveHUDView {
     this.recallPromptEl = document.createElement('div');
     Object.assign(this.recallPromptEl.style, {
       marginTop: '8px',
-      fontSize: '10px',
-      color: '#5b738c',
+      fontSize: '13px',
+      color: '#8f8a78',
       letterSpacing: '0.5px',
     });
     this.recallPromptEl.textContent = '[Q] TOGGLE OBJECTIVES';
@@ -209,8 +208,8 @@ export class ObjectiveHUDView {
           display: 'flex',
           alignItems: 'center',
           gap: '6px',
-          fontSize: '11px',
-          color: step.completed ? '#76d275' : '#c2d1e0',
+          fontSize: '15px',
+          color: step.completed ? '#8f8a78' : '#ddd4bd',
           textDecoration: step.completed ? 'line-through' : 'none',
         });
 

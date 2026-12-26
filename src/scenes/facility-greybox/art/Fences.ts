@@ -56,6 +56,51 @@ function chainLink(scene: Scene): StandardMaterial {
   return material;
 }
 
+/** Height of the strip of wire above the fabric, leaning outwards. */
+const WIRE_HIGH = 0.42;
+const WIRE_LONG = 2.4;
+
+/** Three strands with their barbs, painted: far off they fade, not flicker. */
+function barbedWire(scene: Scene): StandardMaterial {
+  const [w, h] = [1024, 128];
+  const texture = new DynamicTexture('barbed-wire', { width: w, height: h }, scene, true);
+  const ctx = texture.getContext() as CanvasRenderingContext2D;
+  ctx.clearRect(0, 0, w, h);
+  for (const [row, y] of [14, 62, 110].entries()) {
+    for (const [width, colour] of [
+      [5, '#5b6268'],
+      [2.4, '#b4bcc2'],
+    ] as const) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      for (let k = 0; k < 16; k++) {
+        const x = (k + 0.3 + row * 0.31) * (w / 16);
+        ctx.moveTo(x - 7, y - 12);
+        ctx.lineTo(x + 5, y + 12);
+        ctx.moveTo(x + 8, y - 11);
+        ctx.lineTo(x - 4, y + 12);
+      }
+      ctx.stroke();
+    }
+  }
+  texture.hasAlpha = true;
+  texture.update(true);
+  texture.anisotropicFilteringLevel = 8;
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const material = new StandardMaterial('barbed-wire-mat', scene);
+  material.diffuseTexture = texture;
+  material.useAlphaFromDiffuseTexture = true;
+  material.backFaceCulling = false;
+  material.twoSidedLighting = true;
+  material.diffuseColor = new Color3(0.8, 0.85, 0.9);
+  material.specularColor = new Color3(0.2, 0.2, 0.2);
+  return material;
+}
+
 /** Turns the solid fence blocks into chain-link bays with barbed wire. */
 export function buildFences(
   scene: Scene,
@@ -65,6 +110,7 @@ export function buildFences(
 ): Mesh[] {
   const steel: Mesh[] = [];
   const fabric: Mesh[] = [];
+  const wires: Mesh[] = [];
   const bar = (
     x: number,
     y: number,
@@ -110,23 +156,21 @@ export function buildFences(
     fabric.push(panel);
 
     const axis = alongX ? 'x' : 'z';
-    const place = (
-      along: number,
-      y: number,
-      len: number,
-      d: number,
-      dir: 'x' | 'y' | 'z',
-      off = 0,
-    ): void => bar(alongX ? along : cross + off, y, alongX ? cross + off : along, len, d, dir);
+    const place = (along: number, y: number, len: number, d: number, dir: 'x' | 'y' | 'z'): void =>
+      bar(alongX ? along : cross, y, alongX ? cross : along, len, d, dir);
     place(mid, top, length, 0.042, axis);
     place(mid, 0.12, length, 0.01, axis);
-    for (const [y, off] of [
-      [2.62, 0.09],
-      [2.78, 0.18],
-      [2.94, 0.27],
-    ] as const) {
-      place(mid, y, length, 0.009, axis, off);
-    }
+    const strip = CreatePlane('wire', { width: length, height: WIRE_HIGH }, scene);
+    strip.setVerticesData(
+      VertexBuffer.UVKind,
+      (strip.getVerticesData(VertexBuffer.UVKind) ?? []).map((v, i) =>
+        i % 2 === 0 ? (v * length) / WIRE_LONG : v,
+      ),
+    );
+    // It leans the way the arms do.
+    strip.rotation.set(0.5, alongX ? 0 : Math.PI / 2, 0);
+    strip.position.set(alongX ? mid : cross + 0.18, 2.78, alongX ? cross + 0.18 : mid);
+    wires.push(strip);
     const bays = Math.max(1, Math.round(length / BAY));
     for (let i = 0; i <= bays; i++) {
       const along = from + (length * i) / bays;
@@ -228,6 +272,12 @@ export function buildFences(
     mesh.name = 'fence-fabric';
     mesh.material = chainLink(scene);
     merged.push(mesh);
+  }
+  const strands = Mesh.MergeMeshes(wires, true, true);
+  if (strands !== null) {
+    strands.name = 'fence-wire';
+    strands.material = barbedWire(scene);
+    merged.push(strands);
   }
   for (const item of merged) {
     item.isPickable = false;

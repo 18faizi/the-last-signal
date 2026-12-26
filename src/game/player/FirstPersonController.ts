@@ -39,6 +39,8 @@ export interface FirstPersonControllerDeps {
   readonly overlayParent: HTMLElement;
   /** Scene-specific pointer-lock prompt label. */
   readonly pointerLockPromptLabel?: string;
+  /** A menu replaces the click prompt and opens when the mouse is let go. */
+  readonly onMouseLetGo?: () => void;
 }
 
 /** Plain-data snapshot for the debug overlay and the dev test bridge. */
@@ -122,6 +124,7 @@ export class FirstPersonController implements Disposable {
       deps.canvas,
       deps.overlayParent,
       deps.pointerLockPromptLabel,
+      deps.onMouseLetGo,
     );
     this.cleanup.add(this.pointerLock);
 

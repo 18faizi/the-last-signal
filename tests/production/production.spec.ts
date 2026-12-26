@@ -1,4 +1,6 @@
-import { devices, expect, test } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
+
+const station = (page: Page, id: string) => page.locator(`.rx-station[data-id=${id}]`);
 
 test('the production build starts a new game and exposes no test surface', async ({ page }) => {
   const errors: string[] = [];
@@ -11,10 +13,11 @@ test('the production build starts a new game and exposes no test surface', async
   await expect(page.locator('#loading-root')).toBeHidden({ timeout: 40_000 });
   await expect(page.locator('#fatal-error-root')).toBeHidden();
 
-  const start = page.locator('#game-start-overlay');
-  await expect(start).toContainText('CLICK ANYWHERE OR PRESS SPACE TO BEGIN');
-  await page.keyboard.press('Space');
-  await expect(start).toBeHidden();
+  const menu = page.locator('#start-menu');
+  await station(page, 'new').click();
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Space'); // the typed lines can be skipped
+  await expect(menu).toBeHidden({ timeout: 12_000 });
   await expect(page.locator('#objective-hud')).toContainText('Reach the Station Perimeter');
 
   // Neither the test bridge nor any of its save/ending helpers ship.
@@ -27,6 +30,44 @@ test('the production build starts a new game and exposes no test surface', async
   await expect(page.locator('#threat-debug-overlay')).toHaveCount(0);
 
   expect(errors).toEqual([]);
+});
+
+test('settings last, the game pauses, and a saved game goes on', async ({ page }) => {
+  test.setTimeout(150_000);
+  const open = async (): Promise<void> => {
+    await page.goto('/');
+    await expect(page.locator('#loading-root')).toBeHidden({ timeout: 40_000 });
+  };
+  await open();
+  await expect(station(page, 'continue')).toBeHidden(); // nothing saved yet
+  await station(page, 'settings').click();
+  const volume = page.getByRole('slider', { name: 'Volume', exact: true });
+  await volume.focus();
+  await expect(volume).toHaveAttribute('aria-valuetext', '80 %');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await expect(volume).not.toHaveAttribute('aria-valuetext', '80 %');
+  const quieter = (await volume.getAttribute('aria-valuetext')) ?? '';
+  await page.keyboard.press('Escape');
+
+  const menu = page.locator('#start-menu');
+  await station(page, 'new').click();
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Space');
+  await expect(menu).toBeHidden({ timeout: 12_000 });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeVisible();
+  await expect(station(page, 'resume')).toBeVisible();
+  await station(page, 'resume').click();
+  await expect(menu).toBeHidden();
+
+  await open();
+  await expect(station(page, 'continue')).toBeVisible();
+  await station(page, 'settings').click();
+  await expect(volume).toHaveAttribute('aria-valuetext', quieter);
+  await page.keyboard.press('Escape');
+  await station(page, 'continue').click();
+  await expect(menu).toBeHidden({ timeout: 12_000 });
 });
 
 test.describe('on a phone', () => {
@@ -51,11 +92,10 @@ test.describe('on a phone', () => {
     await expect(page.locator('#loading-root')).toBeHidden({ timeout: 40_000 });
     expect(art.filter((url) => !url.includes('/art/lite/'))).toEqual([]);
 
-    const start = page.locator('#game-start-overlay');
-    await expect(start).toContainText('TAP ANYWHERE TO BEGIN');
+    const menu = page.locator('#start-menu');
     await expect(page.locator('.touch-stick')).toBeHidden();
-    await start.tap();
-    await expect(start).toHaveCount(0);
+    await station(page, 'new').tap();
+    await expect(menu).toBeHidden({ timeout: 25_000 });
     await expect(page.locator('.touch-stick')).toBeVisible();
     await expect(page.locator('#pointer-lock-prompt')).toHaveCount(0);
 

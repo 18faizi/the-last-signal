@@ -263,8 +263,8 @@ export class FieldNotesUI implements Disposable {
         padding: '10px 16px',
         background: 'transparent',
         border: 'none',
-        borderBottom: isActive ? '2px solid #64b5f6' : '2px solid transparent',
-        color: isActive ? '#64b5f6' : 'rgba(226, 235, 245, 0.65)',
+        borderBottom: isActive ? '2px solid #d9a55b' : '2px solid transparent',
+        color: isActive ? '#d9a55b' : 'rgba(226, 235, 245, 0.65)',
         fontSize: '12px',
         fontWeight: '600',
         letterSpacing: '0.8px',
@@ -342,7 +342,7 @@ export class FieldNotesUI implements Disposable {
         Object.assign(item.style, {
           padding: '10px 12px',
           background: isSelected ? 'rgba(30, 50, 78, 0.65)' : 'rgba(16, 24, 38, 0.45)',
-          border: isSelected ? '1px solid #64b5f6' : '1px solid rgba(70, 95, 125, 0.2)',
+          border: isSelected ? '1px solid #d9a55b' : '1px solid rgba(70, 95, 125, 0.2)',
           borderRadius: '4px',
           cursor: 'pointer',
           transition: 'background 0.15s ease',
@@ -415,7 +415,7 @@ export class FieldNotesUI implements Disposable {
       fontSize: '11px',
       letterSpacing: '1px',
       textTransform: 'uppercase',
-      color: '#64b5f6',
+      color: '#d9a55b',
       marginBottom: '16px',
     });
     meta.innerHTML = `<span>TYPE: ${clue.clueType}</span> · <span>LOCATION: ${clue.zoneId}</span>`;
@@ -513,11 +513,11 @@ export class FieldNotesUI implements Disposable {
         Object.assign(card.style, {
           padding: '12px 18px',
           background: 'rgba(20, 32, 50, 0.75)',
-          border: '1px solid #64b5f6',
+          border: '1px solid #d9a55b',
           borderRadius: '4px',
           boxShadow: '0 0 10px rgba(100, 181, 246, 0.2)',
         });
-        card.innerHTML = `<div style="font-size: 20px; font-weight: 700; color: #64b5f6;">${f.toFixed(1)} MHz</div><div style="font-size: 10px; text-transform: uppercase; color: #90caf9; margin-top: 4px;">HARMONIC LOCK</div>`;
+        card.innerHTML = `<div style="font-size: 20px; font-weight: 700; color: #d9a55b;">${f.toFixed(1)} MHz</div><div style="font-size: 10px; text-transform: uppercase; color: #90caf9; margin-top: 4px;">HARMONIC LOCK</div>`;
         freqGrid.append(card);
       }
       freqSec.append(freqGrid);
@@ -608,7 +608,7 @@ export class FieldNotesUI implements Disposable {
         Object.assign(item.style, {
           padding: '10px 12px',
           background: isSelected ? 'rgba(30, 50, 78, 0.65)' : 'rgba(16, 24, 38, 0.45)',
-          border: isSelected ? '1px solid #64b5f6' : '1px solid rgba(70, 95, 125, 0.2)',
+          border: isSelected ? '1px solid #d9a55b' : '1px solid rgba(70, 95, 125, 0.2)',
           borderRadius: '4px',
           cursor: 'pointer',
         });
@@ -801,7 +801,7 @@ export class FieldNotesUI implements Disposable {
           const found = this.store.isClueDiscovered(cid);
           const clueDef = this.store.getClue(cid);
           const name = clueDef?.title ?? cid;
-          return `<span style="color: ${found ? '#64b5f6' : 'rgba(150, 170, 190, 0.5)'};">${found ? '☑' : '☐'} ${name}</span>`;
+          return `<span style="color: ${found ? '#d9a55b' : 'rgba(150, 170, 190, 0.5)'};">${found ? '☑' : '☐'} ${name}</span>`;
         })
         .join(' · ');
       req.innerHTML = `Required Clues: ${reqList}`;

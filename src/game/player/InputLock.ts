@@ -7,6 +7,7 @@
  * can never accidentally release another's, and double-release is a no-op.
  */
 export type InputSuspensionReason =
+  | 'menu'
   | 'inspection'
   | 'document'
   | 'transition'

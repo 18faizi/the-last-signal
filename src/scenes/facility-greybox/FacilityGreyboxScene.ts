@@ -187,7 +187,10 @@ import { EndingSequenceController } from '../../game/endings/EndingSequenceContr
 import { EndingCinematicView } from '../../ui/endings/EndingCinematicView';
 import { PostEndingView } from '../../ui/endings/PostEndingView';
 import { RestartController } from '../../game/flow/RestartController';
-import { GameStartOverlay } from '../../ui/start/GameStartOverlay';
+import { StartMenu } from '../../ui/title/StartMenu';
+import { keepGraphics } from '../../state/settingsStorage';
+import { CHAPTER_DEFINITIONS, type GameChapter } from '../../game/flow/GameChapter';
+import { TitleCamera } from './title/TitleCamera';
 import { GameFlowDebugOverlay } from '../../ui/debug/GameFlowDebugOverlay';
 import { buildCommandTerminal } from './decision/buildCommandTerminal';
 import type { InputLockToken } from '../../game/player/InputLock';
@@ -257,7 +260,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     const weather = new CourtyardWeather(scene);
 
     // The models download while the level is assembled.
-    const art = new FacilityArt(scene);
+    const art = new FacilityArt(scene, context.settings);
     const artReady = art
       .load((fraction) => context.onLoadProgress?.(fraction))
       .then(
@@ -619,6 +622,13 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
 
     context.onPhysicsReady();
 
+    // ----- Start screen -----------------------------------------------------
+    // Development goes straight into the game unless asked for with ?title=on.
+    const titled =
+      !context.environment.isDevelopment ||
+      new URLSearchParams(window.location.search).get('title') === 'on';
+    let menu: StartMenu | null = null;
+
     // ----- Player -----------------------------------------------------------
     const controller = new FirstPersonController(
       scene,
@@ -630,9 +640,18 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         environment: context.environment,
         canvas: context.canvas,
         overlayParent: context.overlayParent,
-        pointerLockPromptLabel: 'Click to enter The Last Signal — Facility',
+        pointerLockPromptLabel: 'Click to enter Station Echo',
+        ...(titled && { onMouseLetGo: () => openPause() }),
       },
     );
+
+    const titleCamera = new TitleCamera(
+      scene,
+      controller.viewCamera,
+      () => context.settings.getState().reducedMotion,
+    );
+    // The station is loaded round the view the player will see first.
+    if (titled) titleCamera.place(0);
 
     // ----- Art --------------------------------------------------------------
     if (await artReady) {
@@ -643,6 +662,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         scene,
         camera: controller.viewCamera,
         signalStrength: () => (atmosphere.currentPhase === 'SignalDistortion' ? 1 : 0),
+        ...(titled && { sight: 20 }), // the checkpoint stands in the title's picture
       });
     }
 
@@ -1176,17 +1196,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     });
 
     let touchControls: TouchControls | null = null;
-    let gameStartOverlay: GameStartOverlay | null = null;
-    if (!context.environment.isDevelopment) {
-      gameStartOverlay = new GameStartOverlay(context.overlayParent, {
-        onStart: () => {
-          gameStartOverlay = null;
-          startGame();
-        },
-      });
-    } else {
-      startGame();
-    }
+    if (!titled) startGame();
 
     const handsAudio = new HandsAudioSystem(audioManager, {
       doors: doorRegistry,
@@ -1261,7 +1271,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
             act: storyAct,
             ring: () => phone?.ring() ?? false,
             inPlay: () =>
-              gameStartOverlay === null &&
+              menu?.isOpen !== true &&
               interaction.currentMode === 'gameplay' &&
               controller.isGameplayViewActive,
             danger: () => {
@@ -1286,7 +1296,8 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         canvas: context.canvas,
         input: context.input,
         mode: () => interaction.currentMode,
-        covered: () => gameStartOverlay !== null || fieldNotesUI.isOpen,
+        covered: () => menu?.isOpen === true || fieldNotesUI.isOpen,
+        ...(titled && { onPause: () => openPause() }),
         grab: (x, y) => {
           const ray = rayAt(x, y);
           return interaction.grabAlong(ray.origin, ray.direction);
@@ -1358,6 +1369,85 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       },
       saveManager,
     );
+
+    // ----- Start screen and pause -------------------------------------------
+    let titleLock: InputLockToken | null = null;
+    const holdStill = (): void => {
+      titleLock ??= controller.acquireInputLock('menu');
+      controller.setPointerLockPromptSuppressed(true);
+      if (document.pointerLockElement !== null) document.exitPointerLock();
+    };
+    const openPause = (): void => {
+      if (menu === null || menu.isOpen) return;
+      holdStill();
+      audioManager.setBusMuted('master', true);
+      menu.openPause();
+    };
+    // Heard before any open page closes itself on the same key.
+    const onEscape = (event: KeyboardEvent): void => {
+      if (event.code !== 'Escape' || menu === null || menu.isOpen) return;
+      if (interaction.currentMode !== 'gameplay' || fieldNotesUI.isOpen) return;
+      event.stopPropagation();
+      openPause();
+    };
+    if (titled) window.addEventListener('keydown', onEscape, true);
+    const openTitle = (): void => {
+      if (menu === null) return;
+      holdStill();
+      titleCamera.active = true;
+      art.onTitle = true;
+      audioManager.setBusMuted('master', false);
+      void menu.openTitle();
+    };
+    const leaveTitle = (): void => {
+      titleCamera.active = false;
+      art.onTitle = false;
+    };
+    if (titled) {
+      const phoneSized = usesTouch();
+      menu = new StartMenu(context.overlayParent, {
+        settings: context.settings,
+        graphics: {
+          now: art.tier.preset,
+          ...(!phoneSized && {
+            choose: (preset) => {
+              keepGraphics(preset);
+              window.location.reload();
+            },
+          }),
+        },
+        saved: async () => {
+          const save = await saveManager.loadGame('autosave');
+          if (save === null) return null;
+          const { chapterId, playtimeSeconds } = save.metadata;
+          const chapter = CHAPTER_DEFINITIONS[chapterId as GameChapter]?.displayName;
+          if (chapter === undefined) return null;
+          return { chapter, minutes: Math.round(playtimeSeconds / 60) };
+        },
+        onNew: () => {
+          leaveTitle();
+          if (gameFlowState.elapsedPlaytimeSeconds > 0) restartController.restart();
+          else startGame();
+          controller.setPointerLockPromptSuppressed(false); // while the click still counts
+        },
+        onContinue: async () => {
+          if (!(await saveRestoreService.loadGame('autosave'))) return false;
+          leaveTitle();
+          return true;
+        },
+        onResume: () => audioManager.setBusMuted('master', false),
+        onQuit: () => {
+          restartController.restart();
+          openTitle();
+        },
+        onPlay: () => {
+          if (titleLock !== null) controller.releaseInputLock(titleLock);
+          titleLock = null;
+          controller.setPointerLockPromptSuppressed(false);
+        },
+      });
+      openTitle();
+    }
 
     let saveShortcutHandler: ((e: KeyboardEvent) => void) | null = null;
     if (context.environment.isDevelopment && typeof window !== 'undefined') {
@@ -2082,6 +2172,9 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     return {
       scene,
       markerText: 'The Last Signal — Station Echo',
+      get paused() {
+        return menu?.isPaused === true;
+      },
       getDebugFields: () => {
         const snap = facilityState.getSnapshot();
         const genSnap = generatorController.snapshot;
@@ -2252,7 +2345,8 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
           binding.dispose();
         }
 
-        gameStartOverlay?.dispose();
+        window.removeEventListener('keydown', onEscape, true);
+        menu?.dispose();
         objectiveHUDView.dispose();
         activeFinalDecisionView?.dispose();
         activeEndingCinematicView?.dispose();

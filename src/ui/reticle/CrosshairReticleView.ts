@@ -50,8 +50,8 @@ export class CrosshairReticleView implements Disposable {
     this.isHovered = hovered;
 
     if (hovered) {
-      this.dot.style.backgroundColor = '#64b5f6';
-      this.dot.style.boxShadow = '0 0 8px #64b5f6';
+      this.dot.style.backgroundColor = '#d9a55b';
+      this.dot.style.boxShadow = '0 0 8px #d9a55b';
       this.root.style.transform = 'translate(-50%, -50%) scale(1.4)';
     } else {
       this.dot.style.backgroundColor = 'rgba(230, 240, 255, 0.75)';

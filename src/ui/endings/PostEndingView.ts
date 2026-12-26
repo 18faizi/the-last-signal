@@ -74,7 +74,7 @@ export class PostEndingView {
 
     card.innerHTML = `
       <div>
-        <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #64b5f6; font-weight: 600; margin-bottom: 6px;">
+        <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #d9a55b; font-weight: 600; margin-bottom: 6px;">
           MISSION AUDIT DEBRIEFING
         </div>
         <div style="font-size: 22px; font-weight: 700; color: #ffffff;">
@@ -82,7 +82,7 @@ export class PostEndingView {
         </div>
       </div>
 
-      <div style="padding: 14px 18px; background: rgba(25, 38, 54, 0.6); border-left: 4px solid #64b5f6; border-radius: 3px;">
+      <div style="padding: 14px 18px; background: rgba(25, 38, 54, 0.6); border-left: 4px solid #d9a55b; border-radius: 3px;">
         <div style="font-size: 12px; color: #90caf9; font-weight: 600;">
           ENDING: ${stats.pathway} — AUTHORIZED DIRECTIVE: PROTOCOL ${stats.pathway} — ${option.code}
         </div>
