@@ -282,12 +282,13 @@ export function buildMountainApproach(ctx: FacilitySceneContext): void {
   });
 
   // Concrete road barriers along the north edge, up to the security booth
+  // and clear of its door
   for (let i = 0; i < 2; i++) {
     geo.course.box(`fac-barrier-${i}`, {
       width: 0.6,
       height: 0.8,
       depth: 2,
-      position: new Vector3(-24 + i * 2.5, 0.4, 6),
+      position: new Vector3(-24 + i * 2.4, 0.4, 6 + i * 2.5),
       color: materials.palette.concrete.diffuseColor,
     });
   }

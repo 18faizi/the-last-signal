@@ -95,10 +95,24 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   geo.wall('booth-wall-e', { cx: -12, cy: 1.5, cz: 7.5, w: 0.3, h: 3, d: 7 });
   geo.wall('booth-wall-n', { cx: -16, cy: 1.5, cz: 11, w: 8, h: 3, d: 0.3 });
   geo.wall('booth-wall-s', { cx: -16, cy: 1.5, cz: 4, w: 8, h: 3, d: 0.3 });
-  // West wall, with the doorway next to the pedestrian gate
-  geo.wall('booth-wall-w-main', { cx: -20, cy: 1.5, cz: 8.15, w: 0.3, h: 3, d: 5.7 });
-  geo.wall('booth-wall-w-jamb', { cx: -20, cy: 1.5, cz: 4.225, w: 0.3, h: 3, d: 0.15 });
+  // West wall, with the doorway next to the pedestrian gate. The opening is a
+  // hand wider than the frame drawn round it, so nobody catches on a jamb.
+  geo.wall('booth-wall-w-main', { cx: -20, cy: 1.5, cz: 8.2, w: 0.3, h: 3, d: 5.6 });
   geo.wall('booth-wall-w-lintel', { cx: -20, cy: 2.6, cz: 4.8, w: 0.3, h: 0.8, d: 1 });
+
+  // Doorstep, with a slope hidden under the snow up to it.
+  geo.floor('booth-step', { cx: -20.45, cy: 0, cz: 4.8, w: 0.6, d: 1.3 });
+  const slope = geo.course.box('fac-ramp-booth-step', {
+    width: 1.3,
+    height: 0.1,
+    depth: 0.75,
+    position: new Vector3(-21.1, 0.03, 4.8),
+    rotationX: -0.21,
+    rotationY: Math.PI / 2,
+    color: materials.palette.metal.diffuseColor,
+  });
+  slope.isVisible = false;
+  slope.isPickable = false;
 
   const boothDoor = new DoorController(
     DOOR_DEF_BOOTH,

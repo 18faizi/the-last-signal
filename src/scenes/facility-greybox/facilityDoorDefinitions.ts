@@ -91,8 +91,14 @@ export const DOOR_DEF_COMPOUND_GATE: DoorDefinition = {
 export const DOOR_DEF_BOOTH: DoorDefinition = {
   id: 'fg-door-booth',
   label: 'GATE BOOTH',
-  motionConfig: { motionType: 'hinged', width: 0.96, height: 2.03, closedYaw: -Math.PI / 2 },
-  startsOpen: 0.86,
+  motionConfig: {
+    motionType: 'hinged',
+    width: 0.96,
+    height: 2.03,
+    closedYaw: -Math.PI / 2,
+    openAngle: 1.68,
+  },
+  startsOpen: 0.93,
 };
 
 /** Control building entrance — unlocked by default, always open. */
