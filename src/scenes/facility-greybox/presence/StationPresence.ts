@@ -9,9 +9,10 @@ import {
 } from '../../../game/presence/PresenceDirector';
 import type { AudioManager } from '../../../systems/audio/AudioManager';
 import type { AudioClipId } from '../../../systems/audio/types';
-import { groundHeight } from '../art/Terrain';
+import { FOOTPRINTS, groundHeight } from '../art/Terrain';
 import { zoneAt, type ZoneId } from '../art/zones';
 import type { Footprints } from '../art/Footprints';
+import { inPlainView } from './sight';
 
 /** What the art lends to the presence. */
 export interface PresenceStage {
@@ -233,7 +234,8 @@ export class StationPresence {
       if (far < 22 || far > 46) return false;
       // Just outside the view, where a glance will find it.
       const facing = (dx * this.ahead.x + dz * this.ahead.z) / far;
-      return facing < 0.45 && facing > -0.6;
+      if (facing >= 0.45 || facing <= -0.6) return false;
+      return inPlainView([x, z], [px, pz], FOOTPRINTS);
     });
     const post = posts[Math.floor(Math.random() * posts.length)];
     if (post === undefined) return false;

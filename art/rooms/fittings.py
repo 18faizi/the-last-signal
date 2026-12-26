@@ -100,7 +100,7 @@ def window(r, axis, at, sign, u, y, w=1.3, h=0.95, deep=0.24, blind=0.5, frame="
     back = at - sign * deep
     for a, b, c, d in ((u0 - 0.03, u0, y0, y1), (u1, u1 + 0.03, y0, y1), (u0 - 0.03, u1 + 0.03, y1, y1 + 0.03)):
         bar(r, axis, back, at + sign * 0.004, a, b, c, d, "ceiling", 0)
-    bar(r, axis, back, at + sign * 0.055, u0 - 0.07, u1 + 0.07, y0 - 0.035, y0, "pale", 0.008)
+    bar(r, axis, back, at + sign * 0.055, u0 - 0.07, u1 + 0.07, y0 - 0.035, y0 + 0.007, "pale", 0.006)  # over the wall's edge, not level with it
     near = back + sign * 0.05
     for a, b, c, d in ((u0, u0 + 0.05, y0, y1), (u1 - 0.05, u1, y0, y1), (u0, u1, y0, y0 + 0.05), (u0, u1, y1 - 0.05, y1), (u - 0.022, u + 0.022, y0, y1), (u0, u1, y + h * 0.16, y + h * 0.16 + 0.03)):
         bar(r, axis, back, near, a, b, c, d, frame, 0.004)
@@ -241,12 +241,19 @@ def shelf(r, axis, at, sign, u0, u1, y, deep=0.28, mat="pale"):
 
 
 def papers(r, floor, spots, kinds, seed=3, weight=1.1):
-    """Loose sheets on the floor."""
+    """Loose sheets on the floor. Some lie alone; others slid off a pile
+    together and fan out one way."""
     import random
 
     rnd = random.Random(seed)
+    n = 0
     for i, (x, z) in enumerate(spots):
-        r.sheet(f"loose-{i}", (x, floor + 0.004 + (i % 9) * 0.0005, z), (0.21, 0.297), kinds[i % len(kinds)], yaw=rnd.uniform(0, 6.2), curl=rnd.choice((0, 0.008, 0.02)), weight=weight)
+        yaw, way = rnd.uniform(0, 6.2), rnd.uniform(0, 6.2)
+        for k in range(rnd.choice((1, 1, 2, 3, 5))):
+            slid = k * rnd.uniform(0.05, 0.13)
+            at = (x + slid * math.sin(way), floor + 0.004 + (n % 14) * 0.0006, z + slid * math.cos(way))
+            r.sheet(f"loose-{i}", at, (0.21, 0.297), kinds[(i + (k > 2)) % len(kinds)], yaw=yaw + k * rnd.uniform(-0.25, 0.4), curl=rnd.choice((0, 0.008, 0.02)), weight=weight)
+            n += 1
 
 
 def strip_lights(r, spots, power=30, colour=(0.86, 1, 0.92), drop=0.13):
@@ -284,8 +291,10 @@ def files(r, variant, at, yaw=0.0, width=0.5, high=0.31, deep=0.26, weight=1.1):
     dark = (0.004, 1 - 0.004)
     front = [(q(-w, 0, 0), (u1, t0)), (q(w, 0, 0), (u0, t0)), (q(w, high, 0), (u0, t1)), (q(-w, high, 0), (u1, t1))]
     top = [(q(-w, high - 0.02, 0), dark), (q(w, high - 0.02, 0), dark), (q(w, high - 0.02, -deep), dark), (q(-w, high - 0.02, -deep), dark)]
-    left = [(q(-w, 0, -deep), (u1, t0)), (q(-w, 0, 0), (u1 - 0.01, t0)), (q(-w, high, 0), (u1 - 0.01, t1)), (q(-w, high, -deep), (u1, t1))]
-    right = [(q(w, 0, 0), (u0, t0)), (q(w, 0, -deep), (u0 + 0.01, t0)), (q(w, high, -deep), (u0 + 0.01, t1)), (q(w, high, 0), (u0, t1))]
+    # Sides are bare cover: a scrap from the foot of the end file's spine.
+    foot, low = t0 + 0.006, t0 + 0.016
+    left = [(q(-w, 0, -deep), (u1 - 0.004, foot)), (q(-w, 0, 0), (u1 - 0.007, foot)), (q(-w, high, 0), (u1 - 0.007, low)), (q(-w, high, -deep), (u1 - 0.004, low))]
+    right = [(q(w, 0, 0), (u0 + 0.004, foot)), (q(w, 0, -deep), (u0 + 0.007, foot)), (q(w, high, -deep), (u0 + 0.007, low)), (q(w, high, 0), (u0 + 0.004, low))]
     ob = r.mesh("files", [front, top, left, right], "spines", weight, kind=f"files{v}-{width}-{weight}")
     facing(ob, q(0, high / 2, -deep / 2))
     return ob

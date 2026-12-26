@@ -40,12 +40,13 @@ export class Snowfall {
     system.color2 = new Color4(0.62, 0.72, 0.9, 0.45);
     system.colorDead = new Color4(0.6, 0.7, 0.9, 0);
     system.minSize = 0.012;
-    system.maxSize = 0.05;
+    system.maxSize = 0.036;
     system.minLifeTime = 1.6;
     system.maxLifeTime = 3.6;
     this.fullRate = count / 2.6;
     system.emitRate = this.fullRate;
-    system.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    // Flakes only ever catch light; blended, far ones came out as dark specks.
+    system.blendMode = ParticleSystem.BLENDMODE_ADD;
     system.gravity = new Vector3(-0.5, -0.7, 0.3);
     system.minAngularSpeed = -2;
     system.maxAngularSpeed = 2;
@@ -69,7 +70,7 @@ export class Snowfall {
     system.direction2.set(-1 * speed, -0.45, 1.5 * speed);
     system.minLifeTime = 1.6 - 0.7 * storm;
     system.maxLifeTime = 3.6 - 1.6 * storm;
-    system.maxSize = 0.045 + 0.03 * storm;
+    system.maxSize = 0.036 + 0.036 * storm;
     // The stream passes the player from where the wind comes.
     this.emitter.x += 5 * storm;
     this.emitter.z -= 2.5 * storm;

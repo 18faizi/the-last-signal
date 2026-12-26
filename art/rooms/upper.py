@@ -201,7 +201,7 @@ for k in range(3):
     r.tube("loom", [(x - 0.3, F + 2.1, 23.75), (x - 0.3, F + 2.24, 23.4), (x - 0.25, F + 2.3, 22.3)], 0.035, "cable", 0.4)
 r.solid("relays", (2.6, F, 23.5), (5.64, F + 2.1, 23.9))
 # The watch desk that looks along the racks.
-r.model("metal_office_desk", (-7.6, F, 21.0), 0, 0.95, weight=1.2, drop=("tray",))
+r.model("metal_office_desk", (-7.6, F, 21.0), 0, 0.95, weight=1.2, drop=("tray",), tint="#8d897c")
 r.solid("desk", (-8.6, F, 20.5), (-6.6, F + 0.9, 21.46))
 T = F + 0.755
 r.model("prop_instrument", (-8.2, T, 20.8), 0.1, weight=1.2)
@@ -242,12 +242,12 @@ r.solid("alcove-n", (X0, F, 19.36), (-8.45, F + 2.18, 19.48))
 LAMPS = [(-7.9, C, 17.6, 0), (-3.9, C, 17.6, 0), (0.6, C, 17.6, 0), (4.4, C, 16.9, 0), (8.6, C, 15.0, E), (-7.7, C, 13.8, E), (-6.4, C, 23.6, 0), (-1.8, C, 25.1, 0), (3.0, C, 25.1, 0), (3.6, C, 22.8, 0), (7.4, C, 23.0, E)]
 strip_lights(r, LAMPS, 50)
 r.scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.035, 0.07, 1)
-bulkhead(r, 9.79, F + 2.2, 13.6, W, 12)
-bulkhead(r, -9.79, F + 2.2, 17.2, E, 12)
-bulkhead(r, 0.9, F + 2.25, 20.16, 0, 9, (1, 0.16, 0.08))
-bulkhead(r, -9.79, F + 2.2, 24.4, E, 12)
-bulkhead(r, 2.0, F + 2.2, 26.79, N, 10)
-bulkhead(r, 1.9, F + 2.2, 15.9, 0, 9)
+bulkhead(r, 9.79, F + 2.2, 13.6, W, 27)
+bulkhead(r, -9.79, F + 2.2, 17.2, E, 27)
+bulkhead(r, 0.9, F + 2.25, 20.16, 0, 13, (1, 0.16, 0.08))
+bulkhead(r, -9.79, F + 2.2, 24.4, E, 27)
+bulkhead(r, 2.0, F + 2.2, 26.79, N, 23)
+bulkhead(r, 1.9, F + 2.2, 15.9, 0, 20)
 r.light("battery", "SPOT", (0.98, T + 0.36, 12.62), 12, (1, 0.6, 0.27), 0.03, aim=(0.8, T, 12.8), cone=2.2)
 for x, k in ((-7.4, 6), (-3.6, 5), (3.6, 6), (7.4, 7)):
     moon(r, "battery", x, 4.6, 12.0, 0, power=k)

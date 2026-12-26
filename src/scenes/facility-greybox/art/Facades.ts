@@ -463,8 +463,8 @@ export function buildFacades(scene: Scene, surfaces: SurfaceMaterials, outside: 
     const material = new StandardMaterial('facade-ice', scene);
     material.diffuseColor = new Color3(0.5, 0.54, 0.58);
     material.emissiveColor = new Color3(0.012, 0.015, 0.018);
-    material.specularColor = new Color3(0.9, 0.95, 1);
-    material.specularPower = 220;
+    material.specularColor = new Color3(0.2, 0.22, 0.24);
+    material.specularPower = 90;
     material.alpha = 0.55;
     material.backFaceCulling = false;
     material.maxSimultaneousLights = 2;

@@ -21,6 +21,7 @@ r.surface("stripe", "paint", 2.2, "#2b2d2b", 0.6)
 r.surface("floorWorn", "tiles_worn", 1.9, "#c9c6b8", 0.8)
 r.surface("ceiling", "ceiling", 2.5, "#f2f1ec")
 r.surface("steel", "steel", 1.6, "#c0c9c6", 0.8, 0.35)
+r.surface("lino", "paint", 1.3, "#7c927f", 0.75)
 r.surface("corrugated", "corrugated", 2.2, "#c2ccd2", 0.8, 0.5)
 for name, colour, rough, metal in (
     ("iron", "#8f9490", 0.55, 0.5), ("cable", "#1b1b1c", 0.6, 0), ("cream", "#b9b196", 0.5, 0),
@@ -94,7 +95,7 @@ r.box("rad-foot", (X0 + 0.06, 0.33, 8.12), (X0 + 0.21, 0.37, 9.24), "cream", 0.0
 
 # ------------------------------------------------------------- furniture
 DRAWERS = {f"metal_office_desk_drawer_0{i}": f"drawer_{i}" for i in range(1, 7)}
-r.model("metal_office_desk", (-14.5, F, 8.0), 0, 0.95, weight=1.5, parts=DRAWERS, drop=("tray",))
+r.model("metal_office_desk", (-14.5, F, 8.0), 0, 0.95, weight=1.5, parts=DRAWERS, drop=("tray",), tint="#8d897c")
 # Left in the drawers, and moving with them.
 r.model("prop_note_pad", (-13.82, 0.69, 8.2), 0.1, weight=1.3, part="drawer_4")
 r.model("prop_pencil", (-13.78, 0.71, 8.28), 0.9, weight=1.3, part="drawer_4")
@@ -125,10 +126,11 @@ for name, level, z, yaw, scale in (
 ):
     r.model(name, (-12.45, F + 0.127 + level * 0.4825, z), yaw, scale, weight=0.9)
 
-# On the desk.
-D = 0.9
+# On the desk, over its worn linoleum.
+r.box("lino", (-15.355, 0.898, 7.595), (-13.645, 0.9022, 8.405), "lino", 0.0015, 1.6)
+D = 0.902
 r.model("prop_desk_lamp", (-13.72, D, 7.85), 2.6 + 0.9, weight=1.3)
-r.model("prop_television", (-15.15, D, 8.15), 0.25, weight=1.2)
+r.model("prop_television", (-15.15, D, 8.15), 0.25, weight=2.6, tint="#a39a86")
 r.model("prop_binder_closed", (-13.75, D, 7.66), 0.5, weight=1.3)
 r.model("prop_thermos", (-14.1, D, 8.42), 2.2, weight=1.4)
 r.model("prop_pencil_cup", (-13.98, D, 8.12), 0, weight=1.3)

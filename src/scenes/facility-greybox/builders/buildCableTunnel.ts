@@ -125,7 +125,8 @@ export function buildCableTunnel(ctx: FacilitySceneContext): void {
     stepW: 2,
     stepH: 0.3,
     stepD: 0.4,
-    count: 10,
+    // The rest would stand out of the snow, going nowhere.
+    count: 5,
   });
 
   // ----- Collapsed branch (visual only — dead end) ----------------------

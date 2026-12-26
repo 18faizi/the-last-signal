@@ -30,7 +30,8 @@ export function buildDrifts(
   const around = ([x0, z0, x1, z1]: Rect, small: boolean): void => {
     const step = (small ? 0.2 : 0.4) / detail;
     // Points on the wall with the way the drift runs out from there.
-    const outline: Array<readonly [x: number, z: number, ox: number, oz: number]> = [];
+    const outline: Array<readonly [x: number, z: number, ox: number, oz: number, corner: number]> =
+      [];
     const corners = [
       [x0, z0],
       [x1, z0],
@@ -44,25 +45,31 @@ export function buildDrifts(
       const [ox, oz] = [(bz - az) / length, -(bx - ax) / length];
       const count = Math.max(1, Math.round(length / step));
       for (let i = 0; i <= count; i++) {
-        outline.push([ax + ((bx - ax) * i) / count, az + ((bz - az) * i) / count, ox, oz]);
+        const corner = (length * Math.min(i, count - i)) / count;
+        outline.push([ax + ((bx - ax) * i) / count, az + ((bz - az) * i) / count, ox, oz, corner]);
       }
       // Round the corner to the next wall's direction.
       const turn = Math.atan2(oz, ox);
       for (let i = 1; i < 4; i++) {
         const angle = turn + (i / 4) * (Math.PI / 2);
-        outline.push([bx, bz, Math.cos(angle), Math.sin(angle)]);
+        outline.push([bx, bz, Math.cos(angle), Math.sin(angle), 0]);
       }
     }
     outline.push(nth(outline, 0));
     const first = p.length / 3;
-    for (const [x, z, ox, oz] of outline) {
+    for (const [x, z, ox, oz, corner] of outline) {
       const trodden = Math.min(1, Math.max(0, (awayFromPaths(x, z) - 0.1) / 1.3));
       // The wind comes over the road: more lies behind the buildings.
       const lee = 0.75 + 0.35 * ox + 0.1 * oz;
       const swell =
         snowNoise(x * 0.32 + 11, z * 0.32) * 0.7 + snowNoise(x * 1.1, z * 1.1 + 7) * 0.3;
+      // Around a corner it blows hardest, and little stays.
+      const scour = small ? 1 : 0.16 + 0.84 * Math.min(1, corner / 2.2) ** 1.5;
       const height =
-        (small ? 0.05 + 0.22 * swell : 0.05 + 0.75 * swell ** 1.6) * lee * (0.12 + 0.88 * trodden);
+        (small ? 0.05 + 0.22 * swell : 0.05 + 0.75 * swell ** 1.6) *
+        lee *
+        scour *
+        (0.12 + 0.88 * trodden);
       const reach = (small ? 0.3 : 0.45) + height * 2.4;
       for (let r = 0; r <= RINGS; r++) {
         const f = r / RINGS;

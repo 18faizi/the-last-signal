@@ -15,7 +15,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "wallPeel", "dadoPeel", "dadoBlue", "dadoBrown", "stripe", "ceiling", "steel", "galvanised", "floorMosaic", "floorWood", "floorConcrete", "wallTiles", "concreteBlock")
-for name in ("spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "menu", "letter", "travel", "roster", "cork", "clock"):
+for name in ("spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "menu", "letter", "travel", "roster", "cork", "clock", "rug"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 ENTRY = (47.0, 49.0, F, 2.5)
@@ -171,7 +171,7 @@ r.solid("coffee-table", (55.3, F, -12.2), (56.1, 0.62, -11.4))
 r.model("chess_set", (55.7, F + 0.5, -11.8), 0.4, 0.6, anchor="floor", tris=9000, weight=1.2)
 r.model("painted_wooden_cabinet", (57.45, F, -11.6), W, 0.8, anchor="floor")
 r.solid("tv-stand", (57.1, F, -12.15), (57.8, 1.1, -11.05))
-r.model("Television_01", (57.45, F + 0.945, -11.6), W, 0.95, anchor="floor")
+r.model("Television_01", (57.45, F + 0.945, -11.6), W, 0.95, anchor="floor", weight=1.8)
 r.model("wooden_bookshelf_worn", (53.6, F, -13.52), 0, 0.92, anchor="floor", tris=3000)
 r.solid("books", (52.95, F, -13.85), (54.25, 2.0, -13.2))
 for lv in range(5):
@@ -208,7 +208,7 @@ r.model("vintage_suitcase", (38.6, 2.15, -18.2), E, only="_01_", anchor="floor",
 r.model("painted_wooden_bench", (40.4, F, -14.5), N, anchor="floor")
 r.solid("bench", (39.8, F, -14.85), (41.0, 0.8, -14.15))
 r.model("prop_boots", (39.5, F, -14.45), N + 0.1)
-r.model("ArmChair_01", (49.8, F, -15.2), N + 0.5, 0.86, anchor="floor", tris=3500)
+r.model("painted_wooden_chair_01", (49.8, F, -15.2), N + 0.5, 1.0, anchor="floor", tris=2400, tint="#94836a")
 r.solid("armchair", (49.3, F, -15.65), (50.3, 0.95, -14.65))
 r.model("side_table_01", (50.75, F, -14.7), 0.1, anchor="floor", tris=1400)
 r.model("vintage_oil_lamp", (50.75, F + 0.55, -14.7), 0.4, anchor="floor", tris=2500)
@@ -226,9 +226,30 @@ r.model("painted_wooden_cabinet", (57.4, F, -15.9), W, 0.95, anchor="floor")
 r.solid("cabinet", (57.0, F, -16.5), (57.8, 1.35, -15.3))
 r.model("prop_boombox", (57.4, F + 1.12, -15.9), W + 0.2, 0.8, tris=2500)
 r.model("life_jacket", (57.78, 1.6, -17.4), W, 0.8, anchor="wall", tris=2500)
-r.model("prop_wooden_crate", (54.0, F, -18.45), 0.1)
-r.model("prop_ammo_crate", (52.7, F, -18.45), 0.0)
-r.solid("crates", (52.2, F, -18.85), (54.5, 0.62, -18.1))
+r.model("prop_wooden_crate", (52.6, F, -18.42), 0.1)
+r.model("prop_ammo_crate", (53.55, F, -18.5), 0.0)
+r.solid("crates", (52.1, F, -18.85), (54.0, 0.62, -18.05))
+# Film night: the screen still up, the projector still plugged in, the
+# stools as they were left.
+r.model("projector_screen", (46.3, F, -18.7), E - 0.12, anchor="floor", tris=2200)
+r.solid("screen", (45.75, F, -19.3), (46.75, 1.8, -18.1))
+r.model("painted_wooden_nightstand", (50.0, F, -18.5), W, 0.95, anchor="floor")
+r.model("filmstrip_projector_8mm", (50.0, F + 0.62, -18.5), W + 0.08, 1.15, anchor="floor", tris=4200, weight=1.5)
+r.solid("projector", (49.7, F, -18.8), (50.3, 0.95, -18.2))
+r.tube("flex", [(50.2, F + 0.64, -18.55), (50.33, 0.5, -18.6), (50.5, F + 0.006, -18.7), (51.6, F + 0.006, -18.35), (52.05, F + 0.006, -18.6), (52.3, F + 0.05, -18.9)], 0.006, "cable", 0.4, 5)
+r.model("folding_wooden_stool", (48.55, F, -18.0), W + 0.3, anchor="floor", tris=1500)
+r.model("folding_wooden_stool", (48.4, F, -19.05), W - 0.5, anchor="floor", tris=1500)
+r.model("folding_wooden_stool", (49.05, F, -17.55), 0.7, anchor="floor", tris=1500, roll=E)
+r.model("SchoolChair_01", (49.3, F, -19.15), W - 0.2, 0.86, anchor="floor", tris=2600)
+r.model("prop_bean_can", (48.75, F, -18.4), 0.5)
+# A game of chess, broken off. One chair went over backwards.
+r.model("round_wooden_table_01", (54.7, F, -16.95), 0.3, 0.74, anchor="floor", tris=2400)
+r.solid("chess", (54.25, F, -17.4), (55.15, 0.95, -16.5))
+r.model("chess_set", (54.7, F + 0.74, -16.95), 0.12, 0.8, anchor="floor", tris=7000, weight=1.4)
+r.model("prop_cigarettes", (54.32, F + 0.768, -16.8), 0.6, weight=1.4, pitch=-E)
+r.model("prop_pencil_cup", (55.08, F + 0.74, -16.75), 0.4)
+r.model("painted_wooden_chair_01", (54.75, F, -16.1), N + 0.2, 1.0, anchor="floor", tris=2400, tint="#94836a")
+r.model("painted_wooden_chair_01", (55.0, F, -18.0), 0.25, 1.0, anchor="floor", tris=2400, pitch=-E, tint="#94836a")
 # Table tennis, and the game that was never finished.
 r.box("tt-top", (41.7, 0.9, -17.15), (44.3, 0.925, -15.70), "pipegreen", 0.004, 1)
 for z in (-17.15, -15.73):
@@ -251,9 +272,8 @@ for x, z, a, m in ((42.2, -16.10, 0.4, "red"), (43.8, -16.70, 2.2, "black")):
     r.box("handle", (x + 0.06, 0.927, z - 0.013), (x + 0.17, 0.945, z + 0.013), "pale", 0.005, 1)
 r.model("prop_bean_can", (44.1, 0.926, -16.00), 0.3)
 r.solid("table-tennis", (41.7, F, -17.15), (44.3, 0.95, -15.70))
-r.box("rug", (48.7, F, -17.3), (51.1, F + 0.012, -15.4), "curtain", 0.004, 0.9)
-r.box("rug-edge", (48.85, F + 0.012, -17.15), (50.95, F + 0.0135, -15.55), "pale", 0, 0.7)
-r.box("rug-field", (48.95, F + 0.0135, -17.05), (50.85, F + 0.0145, -15.65), "curtain", 0, 0.9)
+r.box("rug-back", (48.71, F, -17.29), (51.09, F + 0.008, -15.41), "rag", 0.003, 0.4)
+r.sheet("rug", (49.9, F + 0.0095, -16.35), (2.4, 1.9), "rug", weight=1.0)
 for x0, x1 in ((46.2, 46.55), (47.45, 47.8), (49.6, 49.95), (50.85, 51.2)):  # curtains
     n = 14
     faces = [[((x0 + (x1 - x0) * (i + a) / n, y, Z0 + 0.09 + 0.028 * math.sin((i + a) * 2.1)), None) for a, y in ((0, 1.0), (1, 1.0), (1, 2.36), (0, 2.36))] for i in range(n)]

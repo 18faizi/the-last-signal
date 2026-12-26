@@ -472,10 +472,13 @@ class Asset:
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.003, scale_to_bounds=False)
+        # Room around every patch, or its neighbour's paint shows along the edge.
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin_method="FRACTION", margin=7 / size, rotate=True)
         bpy.ops.object.mode_set(mode="OBJECT")
 
         scene = bpy.context.scene
-        scene.render.bake.margin = 6
+        scene.render.bake.margin, scene.render.bake.margin_type = 3, "EXTEND"
         images = {}
         mats = {s.material for ob in obs for s in ob.material_slots}
         for channel in ("col", "arm", "nor"):

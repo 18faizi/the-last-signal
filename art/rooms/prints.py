@@ -6,6 +6,7 @@ ART_FONTS is a folder with the lettering as .ttf files, converted from the
 nothing-you-could-do-400 (letters). All are free to use (OFL or Apache).
 """
 import math, os, random
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 D = os.environ["ART_FONTS"] + "/"
@@ -297,6 +298,32 @@ def more(out, typed):
     d.text((310, 640), "WEAR EAR DEFENDERS", font=SANS(40), fill=(40, 36, 32), anchor="mm")
     d.text((310, 700), "IN THE GENERATOR HALL", font=SANS(34), fill=(40, 36, 32), anchor="mm")
     im.save(f"{out}/ears.png")
+
+    # A woven rug: stepped diamonds, faded where people walk.
+    w, h = 960, 760
+    yarn = [(96, 34, 28), (34, 40, 50), (166, 138, 92), (120, 62, 38), (52, 62, 48)]
+    rug = np.zeros((h // 4, w // 4, 3), np.float32)
+    gy, gx = np.mgrid[0 : h // 4, 0 : w // 4]
+    side = np.minimum(np.minimum(gx, w // 4 - 1 - gx), np.minimum(gy, h // 4 - 1 - gy))
+    rug[:] = yarn[0]
+    cx, cy = np.abs((gx - w / 8) // 3 * 3), np.abs((gy - h / 8) // 3 * 3)
+    for k in (-1, 0, 1):
+        d = np.abs((gx - w / 8 - k * 62) // 3 * 3) + cy * 1.15
+        for limit, c in ((44, 1), (36, 2), (30, 3), (20, 1), (13, 2), (6, 0)):
+            rug[d < limit] = yarn[c]
+    small = (np.abs(gx // 3 % 12 - 5.5) + np.abs(gy // 3 % 12 - 5.5) < 2.6) & (np.abs(rug - np.array(yarn[0])).sum(-1) < 1)
+    rug[small] = yarn[2]
+    for lo, hi, c in ((0, 3, 1), (3, 5, 2), (5, 19, 1), (19, 21, 2), (21, 23, 3)):
+        rug[(side >= lo) & (side < hi)] = yarn[c]
+    zig = (side >= 6) & (side < 18) & (np.abs((gx + gy) // 2 % 12 - 6) + np.abs(side - 12) < 6)
+    rug[zig] = yarn[3]
+    noise = np.random.default_rng(8)
+    rug = np.asarray(Image.fromarray(rug.astype(np.uint8)).resize((w, h), Image.NEAREST)).astype(np.float32)
+    rug *= (0.80 + 0.2 * (np.arange(h) % 4 / 3))[:, None, None] * (0.93 + 0.07 * (np.arange(w) % 3 / 2))[None, :, None]
+    rug *= noise.normal(1, 0.07, (h, w, 1)) * noise.normal(1, 0.05, (h, 1, 1))
+    worn = np.asarray(Image.fromarray((noise.random((9, 11)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32)[..., None] / 255
+    rug = rug * (1 - 0.35 * worn) + np.array((104, 92, 74)) * 0.35 * worn
+    Image.fromarray(np.clip(rug, 0, 255).astype(np.uint8)).resize((760, 602), Image.LANCZOS).save(f"{out}/rug.png")
 
     # A wall clock's face. They all stopped together: the control room's other
     # two were set to London and Moscow, so only their hours differ.

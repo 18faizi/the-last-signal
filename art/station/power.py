@@ -118,6 +118,11 @@ def fuel_valve():
     a = Asset("gen_fuel_valve")
     a.cyl(0.042, 1.5, (0, -0.55, -0.02), "paint_yellow", sides=24)
     a.cyl(0.042, 1.6, (0, 0.98, -0.02), "paint_yellow", sides=24)
+    # At its foot the pipe turns into the wall.
+    a.cyl(0.056, 0.10, (0, -1.24, -0.02), "cast_iron", sides=28, bevel=0.006)
+    a.cyl(0.056, 0.10, (0, -1.29, -0.045), "cast_iron", "z", sides=28, bevel=0.012)
+    a.cyl(0.042, 0.16, (0, -1.29, -0.13), "paint_yellow", "z", sides=24)
+    a.cyl(0.085, 0.014, (0, -1.29, -0.155), "cast_iron", "z", sides=32)
     for y in (-0.115, 0.115):
         for d in (0, 0.024):
             a.cyl(0.082, 0.02, (0, y + (d if y > 0 else -d), -0.02), "cast_iron", sides=32)
