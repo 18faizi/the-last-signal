@@ -243,13 +243,13 @@ r.model("folding_wooden_stool", (49.05, F, -17.55), 0.7, anchor="floor", tris=15
 r.model("SchoolChair_01", (49.3, F, -19.15), W - 0.2, 0.86, anchor="floor", tris=2600)
 r.model("prop_bean_can", (48.75, F, -18.4), 0.5)
 # A game of chess, broken off. One chair went over backwards.
-r.model("round_wooden_table_01", (54.7, F, -16.95), 0.3, 0.74, anchor="floor", tris=2400)
-r.solid("chess", (54.25, F, -17.4), (55.15, 0.95, -16.5))
-r.model("chess_set", (54.7, F + 0.74, -16.95), 0.12, 0.8, anchor="floor", tris=7000, weight=1.4)
-r.model("prop_cigarettes", (54.32, F + 0.768, -16.8), 0.6, weight=1.4, pitch=-E)
-r.model("prop_pencil_cup", (55.08, F + 0.74, -16.75), 0.4)
-r.model("painted_wooden_chair_01", (54.75, F, -16.1), N + 0.2, 1.0, anchor="floor", tris=2400, tint="#94836a")
-r.model("painted_wooden_chair_01", (55.0, F, -18.0), 0.25, 1.0, anchor="floor", tris=2400, pitch=-E, tint="#94836a")
+r.model("round_wooden_table_01", (54.7, F, -15.8), 0.3, 0.74, anchor="floor", tris=2400)
+r.solid("chess", (54.25, F, -16.25), (55.15, 0.95, -15.35))
+r.model("chess_set", (54.7, F + 0.74, -15.8), 0.12, 0.8, anchor="floor", tris=7000, weight=1.4)
+r.model("prop_cigarettes", (54.32, F + 0.768, -15.65), 0.6, weight=1.4, pitch=-E)
+r.model("prop_pencil_cup", (55.08, F + 0.74, -15.6), 0.4)
+r.model("painted_wooden_chair_01", (54.75, F, -14.95), N + 0.2, 1.0, anchor="floor", tris=2400, tint="#94836a")
+r.model("painted_wooden_chair_01", (53.65, F, -15.75), 0.25, 1.0, anchor="floor", tris=2400, pitch=-E, tint="#94836a")
 # Table tennis, and the game that was never finished.
 r.box("tt-top", (41.7, 0.9, -17.15), (44.3, 0.925, -15.70), "pipegreen", 0.004, 1)
 for z in (-17.15, -15.73):

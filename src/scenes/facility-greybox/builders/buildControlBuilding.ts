@@ -181,7 +181,7 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   if (genKeyDef !== undefined) {
     const target = createPickup(
       genKeyDef,
-      new Vector3(2.7, 0.97, 16.9),
+      new Vector3(2.7, 0.97, 17.32),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,

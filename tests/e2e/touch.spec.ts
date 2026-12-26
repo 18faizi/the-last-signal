@@ -259,7 +259,7 @@ test('every item to collect can be seen and reached', async ({ game }) => {
   // [pickup, item height and place, where the player stands]
   const items: Array<[string, [number, number, number], [number, number]]> = [
     ['compound-gate-key', [-14.95, 0.97, 7.55], [-15.6, 6.2]],
-    ['generator-key', [2.7, 0.97, 16.9], [4.2, 18.4]],
+    ['generator-key', [2.7, 0.97, 17.32], [4.2, 18.4]],
     ['archive-key', [-3.1, 0.97, 18.22], [-3.1, 16.9]],
     ['maintenance-card', [40.55, 1.2, -2.95], [41.9, -3.3]],
     ['override-seal-1', [41.5, 1.2, 3], [42, 1.6]],
