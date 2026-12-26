@@ -65,6 +65,17 @@ export interface ThreatControllerDeps {
 /** Stimulus strength an Observing/Unaware threat reacts to immediately. */
 const OBSERVING_REACT_THRESHOLD = 0.4;
 
+/** States in which the player knows that something is after them. */
+const HOUNDING: ReadonlySet<ThreatState> = new Set([
+  'Suspicious',
+  'Investigating',
+  'Searching',
+  'Pursuing',
+  'LostTarget',
+]);
+/** Seconds of that before it gives up of its own accord. */
+export const HOUNDING_LIMIT = 80;
+
 export class ThreatController {
   private state: ThreatState = 'Dormant';
   private readonly bus = new ThreatEventBus();
@@ -85,6 +96,8 @@ export class ThreatController {
   private investigationDone = false;
   private searchDone = false;
   private withdrawDone = false;
+  /** Seconds the player has been hounded without a rest. */
+  private hounding = 0;
   /**
    * EDGE flag set by the suspicion controller's one-shot full-detection
    * event. Pursuit begins on this edge exactly once per encounter — the
@@ -338,6 +351,7 @@ export class ThreatController {
     this.investigationDone = false;
     this.searchDone = false;
     this.withdrawDone = false;
+    this.hounding = 0;
     this.pendingPursuit = false;
     this._brain.reset();
     this._searchBehavior.reset();
@@ -488,7 +502,14 @@ export class ThreatController {
       }
     }
 
-    if (this.state === 'Searching' && this.searchDone) {
+    // Fear needs rests: after long pressure it loses interest, out of sight.
+    const hounded = HOUNDING.has(this.state);
+    this.hounding = hounded ? this.hounding + dt : Math.max(0, this.hounding - dt / 2);
+    const bored =
+      hounded && this.hounding > HOUNDING_LIMIT && !this.hasLos && this.state !== 'Pursuing';
+
+    if ((this.state === 'Searching' && this.searchDone) || bored) {
+      this.hounding = 0;
       this.searchDone = false;
       this.emit({ kind: 'SearchExhausted' });
       this.withdraw();

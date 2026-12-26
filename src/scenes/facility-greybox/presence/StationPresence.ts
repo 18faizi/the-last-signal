@@ -18,6 +18,15 @@ export interface PresenceStage {
   readonly footprints: Footprints;
   /** The watcher's body; hidden until it is placed. */
   readonly watcher: Watcher;
+  /** The security monitor on the control desk. */
+  readonly monitor: {
+    readonly watched: boolean;
+    /** Where one would stand to be on its next picture. */
+    readonly stage: { readonly x: number; readonly z: number };
+    /** Which way to look to face that camera. */
+    readonly facing: number;
+    next(): void;
+  };
   /** A room's lamps stumble and recover. False if they are off. */
   falter(zone: ZoneId, seconds: number): boolean;
 }
@@ -73,6 +82,8 @@ export class StationPresence {
   private beats: Beat[] = [];
   private readonly ahead = new Vector3();
   private seenFor = 0;
+  /** Seconds left of standing in front of a camera. */
+  private filmed = 0;
   private watcherAt = Vector3.Zero();
 
   constructor(private readonly sources: PresenceSources) {
@@ -90,6 +101,7 @@ export class StationPresence {
       moment('knocks', 2, 0.4, 2, (view) => this.knocks(view)),
       moment('lights-falter', 2, 0.25, 4, (view) => this.lightsFalter(view)),
       moment('watcher', 4, 0.45, 4, (view) => this.watch(view)),
+      moment('on-camera', 9, 0.4, 3, () => this.onCamera()),
       moment('steps-behind', 1.5, 0.45, 2, (view) => this.stepsBehind(view)),
     ]);
   }
@@ -123,6 +135,7 @@ export class StationPresence {
     this.director.reset();
     this.beats = [];
     this.sources.stage.watcher.hide();
+    this.filmed = 0;
     this.sources.stage.footprints.clear();
   }
 
@@ -221,10 +234,29 @@ export class StationPresence {
     return true;
   }
 
+  /** The next picture on the monitor has somebody in it, looking up. */
+  private onCamera(): boolean {
+    const { monitor, watcher } = this.sources.stage;
+    if (!monitor.watched || watcher.visible) return false;
+    const { x, z } = monitor.stage;
+    this.watcherAt.set(x, groundHeight(x, z) - 0.03, z);
+    this.filmed = 8.5;
+    monitor.next();
+    watcher.show(this.watcherAt, monitor.facing);
+    return true;
+  }
+
   /** It leaves when nobody looks, and never lets anyone come close. */
   private followWatcher(seconds: number): void {
-    const { watcher, footprints } = this.sources.stage;
+    const { watcher } = this.sources.stage;
     if (!watcher.visible) return;
+    if (this.filmed > 0) {
+      this.filmed -= seconds;
+      if (this.filmed > 0) return;
+      watcher.hide();
+      this.leaveTracks(0.8);
+      return;
+    }
     const eye = this.sources.camera.globalPosition;
     const to = this.watcherAt.subtract(eye);
     const far = to.length();
@@ -243,7 +275,11 @@ export class StationPresence {
     this.seenFor = 0;
     // Its tracks stay: they lead away from the station, and stop.
     if (this.watcherAt.y > 4) return;
-    const yaw = Math.atan2(this.watcherAt.x - eye.x, this.watcherAt.z - eye.z) + 0.4;
+    this.leaveTracks(Math.atan2(this.watcherAt.x - eye.x, this.watcherAt.z - eye.z) + 0.4);
+  }
+
+  private leaveTracks(yaw: number): void {
+    const { footprints } = this.sources.stage;
     for (let i = 0; i < 11; i++) {
       footprints.press(
         this.watcherAt.x + Math.sin(yaw) * 0.95 * i,

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SoundStimulusRegistry } from '../../game/threat/perception/SoundStimulusRegistry';
-import { ThreatController, type ThreatPerceptionInput } from '../../game/threat/ThreatController';
+import {
+  HOUNDING_LIMIT,
+  ThreatController,
+  type ThreatPerceptionInput,
+} from '../../game/threat/ThreatController';
 import { ThreatError } from '../../game/threat/ThreatError';
 import type { ThreatDefinition } from '../../game/threat/ThreatDefinition';
 import type { ThreatNavGraph } from '../../game/threat/behavior/ThreatSearchPattern';
@@ -230,6 +234,20 @@ describe('ThreatController — pursuit, loss, search, withdraw', () => {
     expect(events.some((e) => e.kind === 'WithdrawCompleted')).toBe(true);
     expect(events.some((e) => e.kind === 'ThreatDeactivated')).toBe(true);
     expect(controller.position.x).toBe(0);
+  });
+
+  it('gives up after hounding an unseen player for too long, whatever draws it on', () => {
+    const { controller, events } = make();
+    controller.activateUnawareAt('home');
+    let gaveUpAfter = 0;
+    for (let i = 0; i < 4000 && gaveUpAfter === 0; i++) {
+      // Fresh leads without a pause would keep a search going for ever.
+      if (i % 5 === 0) controller.commandInvestigate({ x: i % 10 === 0 ? 6 : 12, y: 0, z: 0 });
+      controller.update(0.05, QUIET);
+      if (events.some((e) => e.kind === 'WithdrawStarted')) gaveUpAfter = i * 0.05;
+    }
+    expect(gaveUpAfter).toBeGreaterThan(HOUNDING_LIMIT * 0.9);
+    expect(gaveUpAfter).toBeLessThan(HOUNDING_LIMIT * 1.6);
   });
 
   it('emits PlayerCaptured exactly once at the capture boundary', () => {

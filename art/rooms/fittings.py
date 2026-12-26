@@ -271,7 +271,7 @@ def moon(r, layer, x, y, z, yaw, w=1.2, h=0.9, power=6, colour=(0.45, 0.62, 1)):
     r.light(layer, "AREA", (x, y, z), power, colour, w, h, aim=(x + math.sin(yaw), y - 0.35, z + math.cos(yaw)))
 
 
-def files(r, variant, at, yaw=0.0, width=0.5, high=0.31, deep=0.26):
+def files(r, variant, at, yaw=0.0, width=0.5, high=0.31, deep=0.26, weight=1.1):
     """A run of box files; there are a dozen different ones to repeat."""
     v = variant % 12
     row, col = v % 4, v // 4
@@ -285,7 +285,7 @@ def files(r, variant, at, yaw=0.0, width=0.5, high=0.31, deep=0.26):
     top = [(q(-w, high - 0.02, 0), dark), (q(w, high - 0.02, 0), dark), (q(w, high - 0.02, -deep), dark), (q(-w, high - 0.02, -deep), dark)]
     left = [(q(-w, 0, -deep), (u1, t0)), (q(-w, 0, 0), (u1 - 0.01, t0)), (q(-w, high, 0), (u1 - 0.01, t1)), (q(-w, high, -deep), (u1, t1))]
     right = [(q(w, 0, 0), (u0, t0)), (q(w, 0, -deep), (u0 + 0.01, t0)), (q(w, high, -deep), (u0 + 0.01, t1)), (q(w, high, 0), (u0, t1))]
-    ob = r.mesh("files", [front, top, left, right], "spines", 1.1, kind=f"files{v}-{width}")
+    ob = r.mesh("files", [front, top, left, right], "spines", weight, kind=f"files{v}-{width}-{weight}")
     facing(ob, q(0, high / 2, -deep / 2))
     return ob
 

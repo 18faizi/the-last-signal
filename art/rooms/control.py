@@ -151,7 +151,7 @@ switch(r, "z", 12.2, 1, 1.4, 1.35)
 # ======================================================== the control room
 D = F + 0.755  # desk tops, 0.95 scale
 for x in (-5.0, -3.0):
-    r.model("metal_office_desk", (x, F, 18.0), 0, (1.0, 1.0, 1.0)[0], weight=1.3, drop=("tray",))
+    r.model("metal_office_desk", (x, F, 18.0), 0, 1.0, weight=1.3, drop=("tray",), tint="#8d897c")
 r.solid("comms-desk", (-6.0, F, 17.52), (-2.0, 0.94, 18.48))
 T = F + 0.79
 # The set-up along the back of the desk, in a wooden frame.
@@ -162,13 +162,13 @@ for x in (-6.0, -4.66, -3.32, -2.03):
 r.box("bench-panel", (-5.98, T, 17.5), (-2.02, T + 0.45, 17.512), "wood")
 r.model("prop_transceiver", (-5.42, T, 17.86), 0.0, weight=1.4, tris=5000)
 r.model("prop_instrument", (-4.95, T + 0.01, 17.74), 0.0, 0.95, weight=1.2)
-r.model("Television_01", (-3.95, T, 17.82), 0.0, 0.92, anchor="floor", weight=1.2)
+r.model("Television_01", (-3.95, T, 17.82), N, 0.92, anchor="floor", weight=1.2)
 r.model("prop_instrument", (-3.12, T + 0.01, 17.74), 0.0, 0.95, weight=1.2)
 r.model("retro_multimeter", (-2.7, T, 17.78), 0.2, anchor="floor", tris=2500, weight=1.2)
 r.box("dial-box", (-2.45, T + 0.02, 17.56), (-2.08, T + 0.38, 17.76), "darkiron", 0.01)
 r.sheet("dials", (-2.265, T + 0.2, 17.765), (0.32, 0.32), "dials", wall=0, weight=1.4)
 for i, x in enumerate((-5.75, -4.35, -2.75)):
-    files(r, i * 5, (x, T + 0.47, 17.84), 0, 0.5, 0.3)
+    files(r, i * 5, (x, T + 0.47, 17.84), 0, 0.5, 0.3, weight=2.6)
 r.model("prop_boombox", (-5.1, T + 0.47, 17.68), 0.08, 0.72, tris=2500)
 r.model("prop_cardboard_box", (-3.45, T + 0.47, 17.68), E, 0.62)
 r.model("prop_desk_lamp", (-2.2, T, 18.2), 0.5, weight=1.2)
@@ -269,7 +269,7 @@ r.tube("floor-lead", [(-6.0, 0.7, 17.6), (-6.1, 0.18, 17.5), (-7.2, 0.166, 17.6)
 switch(r, "z", 16.15, 1, 1.55, 1.35)
 
 # ========================================================= the duty office
-r.model("metal_office_desk", (3.0, F, 17.0), 0, 0.98, weight=1.4, drop=("tray",))
+r.model("metal_office_desk", (3.0, F, 17.0), 0, 0.98, weight=1.4, drop=("tray",), tint="#8d897c")
 r.solid("duty-desk", (2.0, F, 16.55), (4.0, 0.94, 17.46))
 r.model("prop_desk_lamp", (2.25, F + 0.775, 16.95), 0.8, weight=1.3)
 r.model("prop_binder_closed", (2.45, F + 0.775, 17.2), 1.2, 1.1, weight=1.3)

@@ -7,7 +7,6 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { detectGraphicsTier, type GraphicsTier } from '../../../core/engine/graphicsTier';
@@ -25,6 +24,7 @@ import {
 } from './ArtLibrary';
 import type { PresenceStage } from '../presence/StationPresence';
 import { Breath } from './Breath';
+import { Cctv } from './Cctv';
 import { Exhaust } from './Exhaust';
 import { Weather } from './Weather';
 import { Footprints } from './Footprints';
@@ -117,6 +117,7 @@ export class FacilityArt {
   /** What the presence may use to show itself. */
   stage: PresenceStage | null = null;
   weather: Weather | null = null;
+  private sky: Sky | null = null;
   private puff!: BaseTexture;
   private readonly walker = { speed: 0 };
   /** The player's torch, which also lights their breath. */
@@ -204,7 +205,8 @@ export class FacilityArt {
     this.dressPower(ctx, blockout);
     this.dressSignals(ctx, blockout);
     this.dressThreat(blockout);
-    this.stage = this.setStage(snowHeight);
+    const cctv = this.placeMonitor(ctx, camera);
+    this.stage = this.setStage(snowHeight, cctv);
     for (const zone of lights.all()) zone.attachLights();
 
     lights.onLit = (place) => this.onLit?.(place);
@@ -217,6 +219,7 @@ export class FacilityArt {
     );
 
     const sky = new Sky(scene, artRootFor(this.tier), lights.moon.direction);
+    this.sky = sky;
     this.cleanups.push(() => sky.dispose());
     this.ticks.push((seconds, now) => sky.update(seconds, now, signalStrength()));
     const snow = new Snowfall(scene, camera, this.tier.snowParticles);
@@ -902,8 +905,24 @@ export class FacilityArt {
     }
   }
 
+  /** The television on the control desk shows the station's cameras. */
+  private placeMonitor(ctx: FacilitySceneContext, camera: Camera): Cctv {
+    const outside = this.lights.zone('outside');
+    const cctv = new Cctv({
+      scene: this.scene,
+      outside: () => [...(this.sky?.meshes ?? []), ...outside.members],
+      physical: this.tier.pbr,
+      rate: this.tier.preset === 'high' ? 8 : this.tier.pbr ? 4 : 1.5,
+      powered: () => this.lights.isPowered('control'),
+    });
+    ctx.interactionRegistry.register(cctv);
+    this.cleanups.push(() => cctv.dispose());
+    this.ticks.push((seconds) => cctv.update(seconds, camera.globalPosition));
+    return cctv;
+  }
+
   /** Prints in the snow, and somebody to leave them. */
-  private setStage(snowHeight: SnowHeight): PresenceStage {
+  private setStage(snowHeight: SnowHeight, monitor: Cctv): PresenceStage {
     const outside = this.lights.zone('outside');
     const footprints = new Footprints(this.scene, outside, this.tier.pbr, snowHeight);
     this.cleanups.push(() => footprints.dispose());
@@ -916,6 +935,7 @@ export class FacilityArt {
     });
     return {
       footprints,
+      monitor,
       watcher: {
         show: (at, facing) => {
           root.position.copyFrom(at);

@@ -76,12 +76,19 @@ export function buildCommandTerminal(
 
   // CRT Telemetry text
   sctx.fillStyle = '#39ff74';
-  sctx.font = 'bold 22px monospace';
-  sctx.fillText('STATION ECHO · COMMAND TERMINAL', 24, 45);
-  sctx.font = '16px monospace';
-  sctx.fillText('STATUS: ONLINE · PROTOCOL STANDBY', 24, 85);
-  sctx.fillText('> READY FOR AUTHORIZED PROTOCOL DIRECTIVE', 24, 125);
-  sctx.fillText('• OMEGA (SILENCE)  • SIGMA (RESPONSE)  • DELTA (ARCHIVE)', 24, 165);
+  const lines = [
+    ['bold 24px monospace', 'STATION ECHO', 50],
+    ['17px monospace', 'COMMAND TERMINAL        ONLINE', 78],
+    ['17px monospace', '> SELECT ONE PROTOCOL', 126],
+    ['bold 20px monospace', '  OMEGA    SILENCE', 164],
+    ['bold 20px monospace', '  SIGMA    RESPONSE', 196],
+    ['bold 20px monospace', '  DELTA    ARCHIVE', 228],
+    ['17px monospace', '> AUTHORIZATION REQUIRED _', 276],
+  ] as const;
+  for (const [font, text, y] of lines) {
+    sctx.font = font;
+    sctx.fillText(text, 30, y);
+  }
 
   // CRT scanlines
   sctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
