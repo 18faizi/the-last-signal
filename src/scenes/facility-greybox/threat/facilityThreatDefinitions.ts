@@ -294,7 +294,7 @@ export const FACILITY_MANIFESTATIONS: readonly ManifestationDefinition[] = [
     // Event B: the lobby duty phone indicator blinking (placeholder).
     id: MANIFEST_LOBBY_PHONE,
     type: 'mechanical-disturbance',
-    position: { x: 3, y: 1.05, z: 17.3 },
+    position: { x: 3, y: 1.05, z: 17.05 },
     facingYaw: 0,
     durationSeconds: 5,
     disturbance: 'phone-indicator',
@@ -331,7 +331,7 @@ export const FACILITY_THREAT_FIXTURES: readonly ThreatLightFixtureDefinition[] =
   },
   {
     id: PHONE_DUTY_DESK,
-    position: { x: 3, y: 1.05, z: 17.3 },
+    position: { x: 3, y: 1.05, z: 17.05 },
     color: { r: 0.2, g: 0.7, b: 0.3 },
     initiallyOn: false,
   },
