@@ -32,7 +32,7 @@ test('the game can be played from the first frame to an ending', async ({ game }
 
   await test.step('search the control building', async () => {
     await game.walkTo(0, 10.2);
-    await game.openDoor('fg-door-control-entrance', 0, 12);
+    await game.openDoor('fg-door-control-entrance', 0.55, 12);
     await game.walkTo(0.4, 14);
     await expect.poll(async () => (await game.flow()).chapter).toBe('FacilityInvestigation');
     await game.walkTo(0, 18.2);
