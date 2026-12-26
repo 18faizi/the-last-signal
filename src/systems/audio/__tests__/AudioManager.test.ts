@@ -313,7 +313,7 @@ describe('EnvironmentalAudioSystem', () => {
     expect(playSpatialSpy).toHaveBeenCalledWith(
       'generator_rumble',
       'sfx',
-      { x: -16, y: 1.2, z: 4 },
+      { x: 47, y: 1.2, z: 0 },
       expect.objectContaining({ loop: true, panningModel: 'HRTF' }),
     );
 

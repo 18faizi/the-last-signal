@@ -3,7 +3,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { PowerCircuitId } from '../../../game/power/PowerCircuitId';
 import {
   CIRCUIT_CONTROL_ROOM_ID,
-  CIRCUIT_EMERGENCY_SECURITY_ID,
   CIRCUIT_GENERATOR_AUXILIARY_ID,
   CIRCUIT_ROOFTOP_ANTENNA_ID,
   CIRCUIT_STAFF_QUARTERS_ID,
@@ -31,6 +30,8 @@ export interface Box {
 }
 
 export interface LampSpec {
+  /** Runs on the station battery, not the zone's circuit. */
+  readonly battery?: boolean;
   readonly position: Vector3;
   readonly color: Color3;
   readonly intensity: number;
@@ -108,8 +109,9 @@ export const ZONE_SPECS: readonly ZoneSpec[] = [
     indoor: true,
     volume: { min: [-20, 0, 4], max: [-12, 3, 11] },
     ambient: 0.71,
-    circuitId: CIRCUIT_EMERGENCY_SECURITY_ID,
-    lights: [ceiling(-16, 2.7, 7.6, 66), bulb(-14.2, 1.55, 8.1, 3.5, 4)],
+    // The desk lamp and door lamp are on the battery; the tubes need the grid.
+    circuitId: CIRCUIT_CONTROL_ROOM_ID,
+    lights: [ceiling(-16, 2.7, 7.6, 66), { ...bulb(-14.2, 1.55, 8.1, 2, 4), battery: true }],
   },
   {
     id: 'lobby',

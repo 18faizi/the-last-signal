@@ -86,6 +86,8 @@ export function skinStructure(
   structure: readonly AbstractMesh[],
   materials: SurfaceMaterials,
   lights: StationLights,
+  /** Rooms that bring their own walls. */
+  finished: ReadonlySet<ZoneId> = new Set(),
 ): Mesh[] {
   const solids = structure.map(solidOf);
   const batches = new Map<string, Batch>();
@@ -149,6 +151,8 @@ export function skinStructure(
             if (inside(x, y, z, solid)) continue;
             const zone = zoneAt(x, y, z) ?? 'outside';
             if (zone === 'outside' && y < -0.4) continue;
+            if (finished.has(zone)) continue;
+            if (axis !== 1 && finished.has(roomOf(solid.name))) continue;
             const side: Side = axis !== 1 ? 'wall' : sign > 0 ? 'floor' : 'ceiling';
             const surface = finishFor(zone, side, solid.name, y);
             addTile(batches, zone, surface, axis, sign, plane, u, v, [
@@ -182,6 +186,11 @@ export function skinStructure(
   }
   for (const mesh of structure) mesh.visibility = 0;
   return meshes;
+}
+
+/** The room a wall belongs to, from its name (`fac-wall-booth-wall-n`). */
+function roomOf(name: string): ZoneId {
+  return (/^fac-wall-(\w+)-/.exec(name)?.[1] ?? 'outside') as ZoneId;
 }
 
 function finishFor(zone: ZoneId, side: Side, name: string, y: number): SurfaceId {

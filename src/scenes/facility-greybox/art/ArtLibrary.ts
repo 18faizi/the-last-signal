@@ -90,6 +90,7 @@ export class PlacedArt {
  */
 export class ArtLibrary {
   private readonly templates = new Map<string, Template>();
+  private readonly rooms = new Map<string, Template>();
   private readonly sources = new Map<string, Mesh>();
   private readonly materials = new Map<string, Material>();
 
@@ -106,11 +107,37 @@ export class ArtLibrary {
     const queue = [...names];
     const loadNext = async (): Promise<void> => {
       for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
-        this.templates.set(name, await this.loadTemplate(name));
+        this.templates.set(name, await this.loadTemplate(`models/${name}.glb`));
         onProgress?.(++finished / names.length);
       }
     };
     await Promise.all(Array.from({ length: PARALLEL_LOADS }, loadNext));
+  }
+
+  async loadRoom(id: string): Promise<void> {
+    this.rooms.set(id, await this.loadTemplate(`rooms/${id}/room.glb`));
+  }
+
+  /** Shows a finished room where it was modelled; there is only ever one. */
+  placeRoom(id: string): PlacedArt {
+    const template = this.rooms.get(id);
+    if (template === undefined) throw new Error(`Room not loaded: ${id}`);
+    const root = new TransformNode(`room-${id}`, this.scene);
+    const parts = new Map<string, TransformNode>();
+    const meshes: AbstractMesh[] = [];
+    for (const [name, part] of template) {
+      const node = new TransformNode(`room-${id}-${name}`, this.scene);
+      node.parent = root;
+      node.position.copyFrom(part.pivot);
+      parts.set(name, node);
+      for (const mesh of part.meshes) {
+        mesh.name = `room-${id}-${name}`;
+        mesh.parent = node;
+        mesh.setEnabled(true);
+        meshes.push(mesh);
+      }
+    }
+    return new PlacedArt(root, parts, meshes);
   }
 
   place(name: string, options: PlacementOptions): PlacedArt {
@@ -155,19 +182,20 @@ export class ArtLibrary {
 
   /** Whether a mesh is one of the hidden originals the copies are made from. */
   owns(mesh: AbstractMesh): boolean {
-    for (const template of this.templates.values()) {
+    for (const template of [...this.templates.values(), ...this.rooms.values()]) {
       for (const part of template.values()) if (part.meshes.includes(mesh as Mesh)) return true;
     }
     return false;
   }
 
   dispose(): void {
-    for (const template of this.templates.values()) {
+    for (const template of [...this.templates.values(), ...this.rooms.values()]) {
       for (const part of template.values()) {
         for (const mesh of part.meshes) mesh.dispose(false, true);
       }
     }
     this.templates.clear();
+    this.rooms.clear();
     this.sources.clear();
     this.materials.clear();
   }
@@ -221,17 +249,18 @@ export class ArtLibrary {
     return copy;
   }
 
-  private async loadTemplate(name: string): Promise<Template> {
-    const container = await LoadAssetContainerAsync(
-      `${artRootFor(this.tier)}models/${name}.glb`,
-      this.scene,
-      {
-        // Repeated parts (breakers, lamps) each need geometry of their own.
-        pluginOptions: {
-          gltf: { createInstances: false },
+  private async loadTemplate(file: string): Promise<Template> {
+    const container = await LoadAssetContainerAsync(`${artRootFor(this.tier)}${file}`, this.scene, {
+      // Repeated parts (breakers, lamps) each need geometry of their own.
+      pluginOptions: {
+        gltf: {
+          createInstances: false,
+          // The simple materials on phones expect colours as stored; without
+          // this they come out decoded, dark and red.
+          useSRGBBuffers: this.tier.pbr,
         },
       },
-    );
+    });
     const parts = new Map<string, { pivot: Vector3; meshes: Mesh[] }>();
     for (const node of container.transformNodes) node.computeWorldMatrix(true);
     for (const abstract of container.meshes) {
@@ -252,7 +281,14 @@ export class ArtLibrary {
       mesh.position.setAll(0);
       mesh.rotation.setAll(0);
       mesh.scaling.setAll(1);
+      // Meshes in one file can share an index list, and mirroring edits it.
+      const indices = mesh.getIndices(true);
+      if (indices !== null) mesh.setIndices(indices.slice());
       mesh.bakeTransformIntoVertices(local);
+      // The loader took the size from the file, where it is packed into -1..1;
+      // left as is, pieces vanish while still in view.
+      if (mesh.geometry !== null) mesh.geometry.useBoundingInfoFromGeometry = false;
+      mesh.refreshBoundingInfo();
       mesh.isPickable = false;
       part.meshes.push(mesh);
     }

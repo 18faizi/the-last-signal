@@ -6,6 +6,7 @@
  * animation, and the Havok ANIMATED physics body tracks the mesh transform
  * automatically (disablePreStep = false).
  */
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 
 export interface DoorMotion {
@@ -16,6 +17,12 @@ export interface DoorMotion {
    * Called every frame during animation.
    */
   applyFraction(fraction: number): void;
+  /** World direction the handle moves in as the door opens, at this point. */
+  openingDirection(fraction: number, result: Vector3): void;
+  /** Where one takes hold of it, at mid height. */
+  handlePoint(result: Vector3): void;
+  /** Metres the handle travels from shut to fully open. */
+  readonly handleTravel: number;
   /**
    * Dispose Babylon resources owned by this motion (aggregates, materials).
    * Meshes die with the scene — do not dispose them here.

@@ -225,8 +225,9 @@ test('the booth note can be read and closed with a thumb on the stick, then the 
   await expect.poll(() => game.mode()).toBe('gameplay');
   await fingers.up();
 
-  await lookAt(game, 'fg-pickup-compound-gate-key', -14.95, 0.97, 7.55);
+  await lookAt(game, 'fg-pickup-compound-gate-key', -14.62, 0.97, 7.68);
   await use.tap();
+  await page.getByText('TAKE ITEM').tap();
   await expect.poll(() => game.items()).toContain('fg-compound-gate-key');
   await game.teleport(-21.7, 0.2, 3.3);
   await game.face(-20, 3.3);
@@ -272,4 +273,26 @@ test('every item to collect can be seen and reached', async ({ game }) => {
       await lookAt(game, `fg-pickup-${id}`, x, y, z);
     });
   }
+});
+
+test('a finger slides the desk drawer, and a tap on a thing uses it', async ({ game }) => {
+  await game.teleport(-15.2, 0.2, 9.35, Math.PI);
+  const { page } = game;
+  const fingers = await Fingers.on(page);
+  // Tilt the view down to the drawers.
+  await fingers.down([1, 480, 100]);
+  for (let y = 110; y <= 270; y += 10) await fingers.move([1, 480, y]);
+  await fingers.up();
+  const prompt = page.locator('#interaction-prompt');
+  await expect(prompt).toHaveText(/OPEN DRAWER/);
+
+  await fingers.down([1, 367, 150]);
+  for (let y = 156; y <= 240; y += 6) await fingers.move([1, 367, y]);
+  await fingers.up();
+  await expect(prompt).toHaveText(/CLOSE DRAWER/);
+
+  // A tap on it, rather than a drag, shuts it.
+  await fingers.down([1, 367, 150]);
+  await fingers.up();
+  await expect(prompt).toHaveText(/OPEN DRAWER/);
 });

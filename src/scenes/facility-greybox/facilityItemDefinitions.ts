@@ -72,7 +72,10 @@ export const FACILITY_PICKUP_DEFS: readonly PickupDefinition[] = [
     id: 'fg-pickup-compound-gate-key',
     itemId: 'fg-compound-gate-key',
     label: 'COMPOUND GATE KEY',
-    mode: 'direct',
+    mode: 'inspect-before-collect',
+    inspectionTitle: 'Compound Gate Key',
+    inspectionDescription:
+      'Cold to the touch. Whoever left this post meant to come back for it. It fits the pedestrian gate outside.',
   },
   {
     id: 'fg-pickup-generator-key',

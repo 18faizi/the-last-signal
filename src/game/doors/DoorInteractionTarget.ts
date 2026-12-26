@@ -6,6 +6,7 @@
  * code in InteractionSystem. The DoorController owns the state machine;
  * this adapter translates it into the InteractionTarget contract.
  */
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
@@ -17,6 +18,7 @@ import {
   type InteractionResult,
   type InteractionTarget,
 } from '../interaction/InteractionTarget';
+import type { Grabbable } from '../interaction/Grab';
 import type { DoorController } from './DoorController';
 
 export class DoorInteractionTarget implements InteractionTarget {
@@ -25,11 +27,26 @@ export class DoorInteractionTarget implements InteractionTarget {
   private readonly controller: DoorController;
   private readonly scene: Scene;
   private observer: Observer<Scene> | null = null;
+  readonly grab: Grabbable;
   private deniedReason: string | null = null;
 
   constructor(controller: DoorController, scene: Scene) {
     this.controller = controller;
     this.scene = scene;
+    const direction = new Vector3();
+    const handle = new Vector3();
+    this.grab = {
+      get direction() {
+        controller.motion.openingDirection(controller.doorState.openFraction, direction);
+        return direction;
+      },
+      isHandle: (point) => {
+        controller.motion.handlePoint(handle);
+        return Math.hypot(point.x - handle.x, point.z - handle.z) < 0.35;
+      },
+      pull: (metres) => controller.pull(metres),
+      release: () => controller.letGo(),
+    };
 
     // Update the controller each frame from a scene observer.
     this.observer = scene.onBeforeRenderObservable.add(() => {

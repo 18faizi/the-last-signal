@@ -31,6 +31,7 @@ import {
   DOOR_COLOR_UNLOCKED,
 } from './HingedDoorMotion';
 import { SlidingDoorMotion } from './SlidingDoorMotion';
+import { Coast } from '../interaction/Grab';
 import { DoorObstructionProbe } from './DoorObstructionProbe';
 
 export type DoorEventKind =
@@ -63,6 +64,9 @@ export class DoorController {
   private readonly probe: DoorObstructionProbe;
   private readonly speed: number;
   private readonly listeners = new Set<DoorListener>();
+  private readonly coast = new Coast();
+  private held = false;
+  private swinging = false;
 
   constructor(
     definition: DoorDefinition,
@@ -115,6 +119,7 @@ export class DoorController {
 
     this.probe = new DoorObstructionProbe(scene, this.motion.meshes);
     this.updateColor();
+    this.restAtStart();
   }
 
   // ----- public API ------------------------------------------------------
@@ -234,6 +239,28 @@ export class DoorController {
       this.forceUnlock();
     }
     this.forceClosed();
+    this.restAtStart();
+  }
+
+  /**
+   * Moves the door by hand: its handle travels this many metres, positive to
+   * open. A locked door does not give.
+   */
+  pull(metres: number): void {
+    if (this.state.access === 'locked') return;
+    if (this.state.physical !== 'open') {
+      if (metres <= 0 && this.state.physical === 'closed') return;
+      if (this.state.physical === 'closed') this.emit({ kind: 'door-opening', doorId: this.id });
+      this.state.physical = 'open';
+    }
+    this.state.autoCloseCountdown = Number.NaN;
+    this.held = true;
+    this.swinging = true;
+    this.coast.push(metres);
+  }
+
+  letGo(): void {
+    this.held = false;
   }
 
   /**
@@ -275,6 +302,8 @@ export class DoorController {
       return;
     }
 
+    if (this.swinging && this.state.physical === 'open') this.swing(deltaSeconds);
+
     if (this.state.physical === 'open') {
       if (!Number.isNaN(this.state.autoCloseCountdown)) {
         this.state.autoCloseCountdown -= deltaSeconds;
@@ -301,13 +330,41 @@ export class DoorController {
 
   // ----- private ---------------------------------------------------------
 
+  private restAtStart(): void {
+    const start = this.definition.startsOpen ?? 0;
+    if (start <= 0) return;
+    this.state.physical = 'open';
+    this.state.openFraction = start;
+    this.motion.applyFraction(start);
+  }
+
+  /** Follows the hand, then coasts; a door left just ajar falls shut. */
+  private swing(seconds: number): void {
+    const moved = this.coast.step(seconds, this.held) / this.motion.handleTravel;
+    const before = this.state.openFraction;
+    this.state.openFraction = Math.max(0, Math.min(1, before + moved));
+    this.motion.applyFraction(this.state.openFraction);
+    if (this.held || Math.abs(moved) > 1e-5) return;
+    this.swinging = false;
+    if (this.state.openFraction < 0.06) this.startClose();
+    else if (before < 1) this.emit({ kind: 'door-opened', doorId: this.id });
+  }
+
   private startOpen(): void {
+    this.stopSwing();
     this.state.physical = 'opening';
     this.state.autoCloseCountdown = Number.NaN;
     this.emit({ kind: 'door-opening', doorId: this.id });
   }
 
+  private stopSwing(): void {
+    this.swinging = false;
+    this.held = false;
+    this.coast.stop();
+  }
+
   private startClose(): void {
+    this.stopSwing();
     this.state.physical = 'closing';
     this.state.autoCloseCountdown = Number.NaN;
     this.emit({ kind: 'door-closing', doorId: this.id });

@@ -2,6 +2,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Grabbable } from './Grab';
 
 export type InteractionTargetId = string;
 
@@ -68,6 +69,9 @@ export interface InteractionTarget {
   readonly holdDurationSeconds?: number;
   /** Hold targets: whether completion can be repeated with a new press. */
   readonly repeatable?: boolean;
+
+  /** Set when the player can move it by hand as well as use it. */
+  readonly grab?: Grabbable;
 
   getPrompt(context: InteractionContext): InteractionPromptSpec;
   getAvailability(context: InteractionContext): InteractionAvailability;

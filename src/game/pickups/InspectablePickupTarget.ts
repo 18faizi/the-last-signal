@@ -12,8 +12,11 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { InventoryService } from '../inventory/InventoryService';
 import {
@@ -25,6 +28,59 @@ import {
   type InteractionResult,
 } from '../interaction/InteractionTarget';
 import { PICKUP_AIM_RADIUS, type PickupDefinition } from './PickupDefinition';
+
+/** Size on screen of what is held up, in metres at the view's distance. */
+const HELD_SIZE = 0.68;
+
+/** Copies the finished model on a pickup, centred and at a size to look at. */
+function copyForHand(pickup: AbstractMesh, scene: Scene): TransformNode | null {
+  const parts = pickup
+    .getChildMeshes()
+    .filter(
+      (m) =>
+        !m.name.endsWith('-glint') &&
+        m.isEnabled() &&
+        m.visibility > 0 &&
+        m.isVisible &&
+        m.getTotalVertices() > 0,
+    );
+  if (parts.length === 0) return null;
+  // Measured in the model's own space, so how it lies in the world is undone.
+  const own = pickup.getChildTransformNodes(true).find((node) => parts[0]?.isDescendantOf(node));
+  if (own === undefined) return null;
+  const upright = own.computeWorldMatrix(true).clone().invert();
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = min.negate();
+  for (const part of parts) {
+    const place = part.computeWorldMatrix(true).multiply(upright);
+    for (const corner of part.getBoundingInfo().boundingBox.vectors) {
+      const at = Vector3.TransformCoordinates(corner, place);
+      min.minimizeInPlace(at);
+      max.maximizeInPlace(at);
+    }
+  }
+  const size = max.subtract(min);
+  const scale = HELD_SIZE / Math.max(size.x, size.y, size.z, 0.001);
+  const centre = min.add(max).scale(0.5);
+  const root = new TransformNode(`${pickup.name}-held`, scene);
+  const fit = upright.multiply(
+    Matrix.Translation(-centre.x, -centre.y, -centre.z).multiply(
+      // It lies flat in the world; held up, its top faces the player.
+      Matrix.RotationX(-Math.PI / 2).multiply(Matrix.Scaling(scale, scale, scale)),
+    ),
+  );
+  for (const part of parts) {
+    const source = part instanceof InstancedMesh ? part.sourceMesh : (part as Mesh);
+    const copy = source.clone(`${part.name}-held`, null, true);
+    copy.setEnabled(true);
+    part.getWorldMatrix().multiply(fit).decomposeToTransformNode(copy);
+    copy.parent = root;
+    copy.isPickable = false;
+    // Its own, because closing the view throws the model's materials away.
+    copy.material = source.material?.clone(`${part.name}-held`) ?? null;
+  }
+  return root;
+}
 
 export class InspectablePickupTarget implements InspectableTarget {
   readonly kind = 'inspect' as const;
@@ -76,6 +132,8 @@ export class InspectablePickupTarget implements InspectableTarget {
   }
 
   buildInspectionModel(scene: Scene): TransformNode {
+    const held = this.meshes[0] && copyForHand(this.meshes[0], scene);
+    if (held) return held;
     const root = CreateBox(
       `pickup-inspect-${this.id}`,
       {

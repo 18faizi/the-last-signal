@@ -24,6 +24,7 @@ import {
   type PlacementOptions,
 } from './ArtLibrary';
 import { buildFences } from './Fences';
+import { FINISHED_ROOMS, FinishedRoom } from './FinishedRoom';
 import { Gauge, Hinge, Lamp, PushButton, type Tick } from './liveControls';
 import { PickupGlint } from './PickupGlint';
 import { PLACEMENTS, REPLACEMENTS } from './placements';
@@ -40,6 +41,7 @@ import { FLOOD_MASTS, zoneAt, type ZoneId } from './zones';
 
 const DOORS: Readonly<Record<string, { model: string; zone: ZoneId; flipped?: boolean }>> = {
   'fg-door-compound-gate': { model: 'door_gate', zone: 'outside' },
+  'fg-door-booth': { model: 'door_office', zone: 'booth' },
   'fg-door-control-entrance': { model: 'door_control', zone: 'outside' },
   'fg-door-archive': { model: 'door_archive', zone: 'control' },
   'fg-door-generator': { model: 'door_generator', zone: 'outside' },
@@ -107,7 +109,7 @@ export class FacilityArt {
   }
 
   /** Downloads the models; safe to run while the level is still being built. */
-  load(onProgress?: (fraction: number) => void): Promise<void> {
+  async load(onProgress?: (fraction: number) => void): Promise<void> {
     const names = new Set<string>([
       'switchboard',
       'gen_status',
@@ -139,7 +141,10 @@ export class FacilityArt {
       ...REPLACEMENTS.map(([, model]) => model),
       ...Object.values(PLACEMENTS).flatMap((list) => list.map(([model]) => model)),
     ]);
-    return this.library.load([...names], onProgress);
+    await Promise.all([
+      this.library.load([...names], onProgress),
+      ...FINISHED_ROOMS.map((id) => this.library.loadRoom(id)),
+    ]);
   }
 
   async apply({ ctx, scene, camera, signalStrength }: FacilityArtDependencies): Promise<void> {
@@ -156,7 +161,8 @@ export class FacilityArt {
 
     const named = (pattern: RegExp): AbstractMesh[] => blockout.filter((m) => pattern.test(m.name));
     const structure = named(STRUCTURE).filter((m) => !SUPERSEDED.test(m.name));
-    skinStructure(scene, structure, this.surfaces, lights);
+    skinStructure(scene, structure, this.surfaces, lights, new Set(FINISHED_ROOMS));
+    for (const id of FINISHED_ROOMS) this.finishRoom(id, ctx);
     buildTerrain(scene, this.surfaces, outside, this.tier.detail);
     buildFences(scene, named(/^fac-fence-/), this.surfaces, outside);
     buildWindows(scene, lights, this.surfaces);
@@ -204,6 +210,31 @@ export class FacilityArt {
     for (const cleanup of this.cleanups.reverse()) cleanup();
     this.surfaces.dispose();
     this.library.dispose();
+  }
+
+  // ----- Finished rooms -----------------------------------------------------
+
+  private readonly rooms: FinishedRoom[] = [];
+
+  private finishRoom(id: (typeof FINISHED_ROOMS)[number], ctx: FacilitySceneContext): void {
+    const room = new FinishedRoom(
+      this.scene,
+      this.library,
+      this.surfaces,
+      this.tier,
+      id,
+      this.lights.zone(id),
+      this.lights.zone('outside'),
+    );
+    this.rooms.push(room);
+    this.cleanups.push(() => room.dispose());
+    for (const drawer of room.drawers()) {
+      ctx.interactionRegistry.register(drawer);
+      this.cleanups.push(() => drawer.dispose());
+    }
+    this.ticks.push(() => {
+      room.maps.mains = this.lights.mainsLevel(id);
+    });
   }
 
   // ----- Placement ----------------------------------------------------------
@@ -260,8 +291,9 @@ export class FacilityArt {
   private glowWithZone(art: PlacedArt, zone: ZoneId, tube: boolean): void {
     const lamp = new Lamp(art, 'tube');
     let level = -1;
+    const dead = (FINISHED_ROOMS as readonly string[]).includes(zone) ? 0 : 0.8;
     this.ticks.push((seconds) => {
-      const target = this.lights.isPowered(zone) ? (tube ? 3.4 : 2.6) : tube ? 0.8 : 1.6;
+      const target = this.lights.isPowered(zone) ? (tube ? 3.4 : 2.6) : tube ? dead : 1.6;
       if (level === target) return;
       level = level < 0 ? target : level + (target - level) * Math.min(1, seconds * 2);
       if (Math.abs(level - target) < 0.02) level = target;
@@ -452,7 +484,8 @@ export class FacilityArt {
   private followPickup(mesh: AbstractMesh, art: PlacedArt): void {
     let shown = true;
     this.ticks.push(() => {
-      const visible = mesh.isEnabled() && mesh.isVisible;
+      // Not `isVisible`: a key's anchor is an invisible box from the start.
+      const visible = mesh.isEnabled();
       if (visible === shown) return;
       shown = visible;
       art.root.setEnabled(visible);

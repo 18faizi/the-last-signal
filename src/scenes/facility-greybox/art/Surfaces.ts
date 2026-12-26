@@ -26,6 +26,9 @@ export const SURFACES = {
   dadoBlue: { texture: 'paint', tile: 2.2, tint: '#64809a', roughness: 0.62 },
   stripe: { texture: 'paint', tile: 2.2, tint: '#2b2d2b', roughness: 0.6 },
   plaster: { texture: 'paint', tile: 2.6, tint: '#ded6c0', bump: 1.4 },
+  wallPeel: { texture: 'paint_peel', tile: 3.4, tint: '#cfc7ac', bump: 1.3 },
+  dadoPeel: { texture: 'paint_peel', tile: 2.9, tint: '#5d7862', roughness: 0.8, bump: 1.2 },
+  floorWorn: { texture: 'tiles_worn', tile: 1.9, tint: '#c9c6b8', roughness: 0.8 },
   concrete: { texture: 'concrete', tile: 3, tint: '#cfd0cb' },
   concreteStained: { texture: 'concrete_stained', tile: 2.6, tint: '#d8d4cc' },
   concreteBlock: { texture: 'concrete_block', tile: 2.4, tint: '#c4c9cc' },
@@ -62,7 +65,6 @@ export class SurfaceMaterials {
     let material = this.materials.get(key);
     if (material === undefined) {
       material = this.create(id, key, zone);
-      this.materials.set(key, material);
     }
     return material;
   }
@@ -100,7 +102,14 @@ export class SurfaceMaterials {
     return texture;
   }
 
-  private create(id: SurfaceId, key: string, zone: LightZone): Material {
+  /** A material of its own for a finish, for callers that change it. */
+  create(id: SurfaceId, key: string, zone: LightZone): Material {
+    const material = this.build(id, key, zone);
+    this.materials.set(key, material);
+    return material;
+  }
+
+  private build(id: SurfaceId, key: string, zone: LightZone): Material {
     const spec: SurfaceSpec = SURFACES[id];
     const tint = Color3.FromHexString(spec.tint ?? '#ffffff');
     if (!this.tier.pbr) {

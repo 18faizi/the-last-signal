@@ -62,6 +62,8 @@ export interface DoorDefinition {
    * Omit or 0 to disable auto-close.
    */
   readonly autoCloseSeconds?: number;
+  /** How far open it stands in a new game, 0 to 1. Default 0. */
+  readonly startsOpen?: number;
   /**
    * Animation speed multiplier (default 1). Values > 1 are faster.
    */

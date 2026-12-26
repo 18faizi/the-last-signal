@@ -26,7 +26,7 @@ export default defineConfig({
   projects: [
     {
       name: 'foundation',
-      testMatch: /tests\/e2e\/(movement|interaction|access|facility)\.spec\.ts/,
+      testMatch: /tests\/e2e\/(movement|interaction|access|facility|hands)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {

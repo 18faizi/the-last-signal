@@ -46,6 +46,7 @@ export interface DoorBridgeSnapshot {
 
 export interface TestBridge {
   getPlayerState(): PlayerDebugSnapshot;
+  getViewState(): { yaw: number; pitch: number; eyeHeight: number };
   setPointerLockBypass(enabled: boolean): void;
   respawn(): void;
   /** Settings-integration verification (spec §24): routed through the real store. */
@@ -96,6 +97,7 @@ export function installTestBridge(
   }
   const bridge: TestBridge = {
     getPlayerState: () => controller.getDebugSnapshot(),
+    getViewState: () => controller.getViewState(),
     setPointerLockBypass: (enabled: boolean) => controller.setPointerLockBypass(enabled),
     respawn: () => controller.respawn(),
     setMouseSensitivity: (value: number) => settings.getState().setMouseSensitivity(value),

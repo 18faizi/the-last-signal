@@ -1,9 +1,8 @@
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import type { Camera } from '@babylonjs/core/Cameras/camera';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import type { InputSnapshot } from '../../../core/input/InputSnapshot';
@@ -23,14 +22,11 @@ import {
 /**
  * Object-inspection mode.
  *
- * Representation strategy (documented per spec): the inspected object is a
- * **fresh primitive assembly built by the target** (`buildInspectionModel`)
- * parked at a rig position far above the playable area, viewed by a
- * dedicated `TargetCamera`. The world mesh is never touched, the model has
- * no physics, and a dedicated hemispheric light with `includedOnlyMeshes`
- * guarantees visibility against the dark clear color. Camera and light are
- * created once and reused across sessions, so repeated open/close cycles
- * add no cameras, lights or observers.
+ * The inspected object is a fresh model built by the target
+ * (`buildInspectionModel`), held up in front of the player's own camera, so
+ * the room stays in view behind it. It is drawn over the scene, so a nearby
+ * wall cannot cut into it, has no physics, and has a light of its own. The
+ * holder and the light are created once and reused across sessions.
  *
  * Pointer-lock strategy: inspection **keeps pointer lock** and reroutes the
  * frame's mouse deltas from camera look to model rotation. Pressing Escape
@@ -38,18 +34,18 @@ import {
  * "close inspection". In dev bypass mode (no real lock), an explicit Escape
  * keydown listener closes it instead.
  */
-const RIG_CENTER = new Vector3(0, 500, 0);
+/** Drawn after the world, with a fresh depth buffer. */
+const HELD_GROUP = 1;
 
 export class InspectionController implements Disposable {
   private readonly scene: Scene;
   private readonly player: FirstPersonController;
   private readonly overlay: InspectionOverlay;
 
-  private camera: TargetCamera | null = null;
+  private holder: TransformNode | null = null;
   private light: HemisphericLight | null = null;
   private model: TransformNode | null = null;
   private currentTarget: InspectableTarget | null = null;
-  private previousCamera: Camera | null = null;
   private lockToken: InputLockToken | null = null;
   private view: InspectionViewState = initialInspectionView(DEFAULT_INSPECTION_VIEW_CONFIG);
   private closeRequested = false;
@@ -100,20 +96,19 @@ export class InspectionController implements Disposable {
     this.lockToken = this.player.acquireInputLock('inspection');
     try {
       const model = target.buildInspectionModel(this.scene);
-      model.position.copyFrom(RIG_CENTER);
       this.model = model;
 
       this.ensureRig();
-      if (this.light !== null) {
-        this.light.includedOnlyMeshes = model.getChildMeshes(false);
-      }
+      const meshes = model.getChildMeshes(false);
+      if (model instanceof AbstractMesh) meshes.push(model);
+      for (const mesh of meshes) mesh.renderingGroupId = HELD_GROUP;
+      if (this.light !== null) this.light.includedOnlyMeshes = meshes;
+      model.parent = this.holder;
 
       this.view = initialInspectionView(DEFAULT_INSPECTION_VIEW_CONFIG);
       this.applyView();
 
-      this.previousCamera = this.scene.activeCamera;
-      this.scene.activeCamera = this.camera;
-
+      this.currentTarget = target;
       this.overlay.show(target.inspectionTitle, target.inspectionDescription);
 
       // Inspect-before-collect pickups: wire the TAKE ITEM button.
@@ -134,7 +129,9 @@ export class InspectionController implements Disposable {
 
       // Wire flip and highlight buttons on overlay
       this.overlay.setFlipCallback(() => this.flip());
-      this.overlay.setHighlightCallback(() => this.highlight());
+      if ('inspectionClueId' in target) {
+        this.overlay.setHighlightCallback(() => this.highlight());
+      }
 
       this.closeRequested = false;
       document.addEventListener('keydown', this.keyListener);
@@ -216,8 +213,8 @@ export class InspectionController implements Disposable {
 
   dispose(): void {
     this.teardownSession();
-    this.camera?.dispose();
-    this.camera = null;
+    this.holder?.dispose();
+    this.holder = null;
     this.light?.dispose();
     this.light = null;
   }
@@ -225,10 +222,6 @@ export class InspectionController implements Disposable {
   private teardownSession(): void {
     document.removeEventListener('keydown', this.keyListener);
     this.takeItem = null;
-    if (this.previousCamera !== null) {
-      this.scene.activeCamera = this.previousCamera;
-      this.previousCamera = null;
-    }
     if (this.light !== null) {
       this.light.includedOnlyMeshes = [];
     }
@@ -244,11 +237,11 @@ export class InspectionController implements Disposable {
     }
   }
 
-  /** Camera and light are lazily created once and reused across sessions. */
+  /** Holder and light are lazily created once and reused across sessions. */
   private ensureRig(): void {
-    if (this.camera === null) {
-      this.camera = new TargetCamera('inspection-camera', RIG_CENTER.clone(), this.scene);
-      this.camera.minZ = 0.05;
+    if (this.holder === null) {
+      this.holder = new TransformNode('inspection-holder', this.scene);
+      this.holder.parent = this.player.viewCamera;
     }
     if (this.light === null) {
       this.light = new HemisphericLight('inspection-light', new Vector3(0.3, 1, -0.5), this.scene);
@@ -258,11 +251,9 @@ export class InspectionController implements Disposable {
   }
 
   private applyView(): void {
-    if (this.model === null || this.camera === null) {
-      return;
-    }
+    if (this.model === null) return;
     this.model.rotation.set(this.view.pitch, this.view.yaw, 0);
-    this.camera.position.set(RIG_CENTER.x, RIG_CENTER.y, RIG_CENTER.z - this.view.radius);
-    this.camera.setTarget(RIG_CENTER);
+    // A little above the middle, clear of the text underneath.
+    this.model.position.set(0, 0.17 * this.view.radius, this.view.radius);
   }
 }

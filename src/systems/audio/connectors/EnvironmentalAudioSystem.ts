@@ -4,7 +4,7 @@
  * Binds background audio loops to facility state:
  * - Outdoor wind loop (dynamically attenuated indoor vs outdoor).
  * - 60Hz/120Hz electrical room hum (energized when facility circuits are powered).
- * - 3D spatial diesel generator rumble at generator coordinates (-16, 1.2, 4).
+ * - 3D spatial diesel generator rumble at generator coordinates of the generator hall.
  */
 import type { AudioManager } from '../AudioManager';
 import type { IAudioConnector } from '../types';
@@ -22,9 +22,10 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
   private generatorSoundId: number | null = null;
   private lastWasOutdoor = false;
   private lastGeneratorRunning = false;
-  private lastFacilityPowered = false;
+  private humAudible = false;
 
-  private readonly GENERATOR_POSITION = { x: -16, y: 1.2, z: 4 };
+  /** The machine in the generator hall. */
+  private readonly GENERATOR_POSITION = { x: 47, y: 1.2, z: 0 };
 
   constructor(
     private readonly audio: AudioManager,
@@ -33,7 +34,7 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
     const initial = this.getEnvState();
     this.lastWasOutdoor = initial.isOutdoor;
     this.lastGeneratorRunning = initial.isGeneratorRunning;
-    this.lastFacilityPowered = initial.isFacilityPowered;
+    this.humAudible = initial.isFacilityPowered && !initial.isOutdoor;
     this.startAmbientLoops(initial);
   }
 
@@ -62,12 +63,10 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
     }
 
     // 2. Facility electrical hum (powered indoors vs unpowered)
-    if (
-      state.isFacilityPowered !== this.lastFacilityPowered ||
-      state.isOutdoor !== this.lastWasOutdoor
-    ) {
-      this.lastFacilityPowered = state.isFacilityPowered;
-      const targetHumVol = state.isFacilityPowered && !state.isOutdoor ? 0.5 : 0;
+    const humAudible = state.isFacilityPowered && !state.isOutdoor;
+    if (humAudible !== this.humAudible) {
+      this.humAudible = humAudible;
+      const targetHumVol = humAudible ? 0.5 : 0;
       this.audio.fade('ambience_facility_hum', targetHumVol > 0 ? 0 : 0.5, targetHumVol, 1.5);
     }
 

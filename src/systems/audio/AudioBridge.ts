@@ -34,7 +34,12 @@ export interface AudioBridgeOptions {
   receiverController: ReceiverController;
   threatController: ThreatController;
   settings?: SettingsStore;
+  /** True under a roof, whichever gameplay zone this is part of. */
+  isIndoors?: () => boolean;
 }
+
+const isYard = (zoneId: string | null): boolean =>
+  zoneId !== null && /courtyard|gate|perimeter|approach/.test(zoneId);
 
 export class AudioBridge implements Disposable {
   readonly audio: AudioManager;
@@ -60,6 +65,7 @@ export class AudioBridge implements Disposable {
       receiverController,
       threatController,
       settings,
+      isIndoors = () => false,
     } = options;
 
     this.audio = audio;
@@ -67,12 +73,14 @@ export class AudioBridge implements Disposable {
     // 1. Footstep System
     this.footsteps = new FootstepAudioSystem(audio, () => {
       const snap = controller.getDebugSnapshot();
+      const zoneId = zoneRegistry.activeZoneIds[0] ?? null;
       return {
         grounded: snap.grounded,
         horizontalSpeed: snap.horizontalSpeed,
         sprinting: snap.mode === 'sprinting',
         crouched: snap.crouched,
-        zoneId: zoneRegistry.activeZoneIds[0] ?? null,
+        // The gate zone is snow, except on the booth's own floor.
+        zoneId: isIndoors() && isYard(zoneId) ? null : zoneId,
       };
     });
 
@@ -80,12 +88,7 @@ export class AudioBridge implements Disposable {
     this.environment = new EnvironmentalAudioSystem(audio, () => {
       const zoneId = zoneRegistry.activeZoneIds[0] ?? null;
       const isOutdoor =
-        zoneId === null ||
-        zoneId.includes('courtyard') ||
-        zoneId.includes('gate') ||
-        zoneId.includes('perimeter') ||
-        zoneId.includes('approach') ||
-        zoneId.includes('roof');
+        !isIndoors() && (zoneId === null || isYard(zoneId) || zoneId.includes('roof'));
       const genSnap = generatorController.snapshot;
       const powerSnap = powerNetwork.getSnapshot();
       const isFacilityPowered = powerSnap.circuits.some((c) => c.effective === 'energized');

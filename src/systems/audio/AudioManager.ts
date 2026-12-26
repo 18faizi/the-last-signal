@@ -15,10 +15,27 @@ import type {
   AudioClipId,
   AudioBusState,
   PlaySoundOptions,
+  RecordedOnlyClipId,
   SpatialAudioOptions,
 } from './types';
 import { AUDIO_BUS_IDS } from './types';
-import { AudioSynth } from './synth/AudioSynth';
+import { RECORDINGS, recordingUrl, takeName } from './recordings';
+import { AudioSynth, type SynthClipId } from './synth/AudioSynth';
+
+/** Generated sounds that stand in when these cannot be loaded. */
+const RECORDED_ONLY: Readonly<Record<RecordedOnlyClipId, SynthClipId>> = {
+  door_open: 'footstep_wood',
+  door_creak: 'footstep_wood',
+  door_shut: 'landing_thud',
+  gate_open: 'footstep_metal',
+  gate_shut: 'footstep_metal',
+  door_unlock: 'footstep_metal',
+  drawer_open: 'footstep_metal',
+  drawer_shut: 'footstep_metal',
+  torch_click: 'footstep_metal',
+  key_pickup: 'footstep_metal',
+  paper: 'footstep_snow',
+};
 
 export class AudioManager implements Disposable {
   private readonly buses = new Map<AudioBusId, AudioBusState>();
@@ -28,7 +45,10 @@ export class AudioManager implements Disposable {
   private disposed = false;
   private removeUnlockListeners: (() => void) | null = null;
 
-  constructor() {
+  private readonly recordedHowls = new WeakSet<Howl>();
+  private readonly lastTake = new Map<AudioClipId, number>();
+
+  constructor(private readonly useRecordings = false) {
     for (const id of AUDIO_BUS_IDS) {
       this.buses.set(id, { volume: 1.0, muted: false });
     }
@@ -164,8 +184,10 @@ export class AudioManager implements Disposable {
   ): void {
     if (this.disposed) return;
     try {
-      Howler.pos(pos.x, pos.y, pos.z);
-      Howler.orientation(forward.x, forward.y, forward.z, up.x, up.y, up.z);
+      // The game's Z axis runs the other way from the browser's; left as is,
+      // what is on the right is heard on the left.
+      Howler.pos(pos.x, pos.y, -pos.z);
+      Howler.orientation(forward.x, forward.y, -forward.z, up.x, up.y, -up.z);
     } catch {
       // Graceful no-op in headless/mocked environments
     }
@@ -181,15 +203,18 @@ export class AudioManager implements Disposable {
     options: SpatialAudioOptions = {},
   ): number {
     const howl = this.getOrCreateHowl(clipId, busId);
-    const soundId = howl.play();
+    const soundId = this.start(howl, clipId);
 
     howl.loop(options.loop ?? false, soundId);
     if (options.rate !== undefined) {
       howl.rate(options.rate, soundId);
     }
+    if (options.volume !== undefined) {
+      howl.volume(options.volume * this.getEffectiveVolume(busId), soundId);
+    }
 
     try {
-      howl.pos(position.x, position.y, position.z, soundId);
+      howl.pos(position.x, position.y, -position.z, soundId);
       howl.pannerAttr(
         {
           panningModel: options.panningModel ?? 'HRTF',
@@ -214,7 +239,7 @@ export class AudioManager implements Disposable {
    */
   play(clipId: AudioClipId, busId: AudioBusId, options: PlaySoundOptions = {}): number {
     const howl = this.getOrCreateHowl(clipId, busId);
-    const soundId = howl.play();
+    const soundId = this.start(howl, clipId);
 
     if (options.loop !== undefined) {
       howl.loop(options.loop, soundId);
@@ -232,7 +257,7 @@ export class AudioManager implements Disposable {
         howl.pos(
           options.spatialPosition.x,
           options.spatialPosition.y,
-          options.spatialPosition.z,
+          -options.spatialPosition.z,
           soundId,
         );
         if (options.spatialOptions) {
@@ -317,7 +342,7 @@ export class AudioManager implements Disposable {
     inHowl.loop(true);
     if (!inHowl.playing()) {
       inHowl.volume(0);
-      inHowl.play();
+      this.start(inHowl, inClipId);
     }
     inHowl.fade(0, targetVol, durationSeconds * 1000);
   }
@@ -329,19 +354,62 @@ export class AudioManager implements Disposable {
       return existing;
     }
 
-    const uri = AudioSynth.getClipUri(clipId);
-    const effectiveVol = this.getEffectiveVolume(busId);
-
-    const howl = new Howl({
-      src: [uri],
-      format: ['wav'],
-      volume: effectiveVol,
-      autoplay: false,
-    });
+    const volume = this.getEffectiveVolume(busId);
+    const howl = this.useRecordings
+      ? this.recorded(clipId, volume)
+      : this.generated(clipId, volume);
 
     this.howls.set(clipId, howl);
     this.clipBusMap.set(clipId, busId);
     return howl;
+  }
+
+  /** Fetches recordings before they are needed, so none starts late. */
+  preload(clips: ReadonlyArray<readonly [AudioClipId, AudioBusId]>): void {
+    for (const [clip, bus] of clips) this.getOrCreateHowl(clip, bus);
+  }
+
+  /** Plays one of a recording's takes, never the same twice running. */
+  private start(howl: Howl, clipId: AudioClipId): number {
+    const count = RECORDINGS[clipId]?.takes.length ?? 0;
+    if (count === 0 || !this.recordedHowls.has(howl)) return howl.play();
+    const last = this.lastTake.get(clipId) ?? -1;
+    const take = count === 1 ? 0 : (last + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    this.lastTake.set(clipId, take);
+    return howl.play(takeName(take));
+  }
+
+  private recorded(clipId: AudioClipId, volume: number): Howl {
+    const recording = RECORDINGS[clipId];
+    if (recording === undefined) return this.generated(clipId, volume);
+    const howl = new Howl({
+      src: [recordingUrl(clipId)],
+      volume,
+      sprite: Object.fromEntries(
+        recording.takes.map(([at, length], i) => [
+          takeName(i),
+          [at, length, recording.loop ?? false] as [number, number, boolean],
+        ]),
+      ),
+      onloaderror: () => {
+        // Offline or blocked: carry on with the generated sound, if any.
+        if (this.disposed || this.howls.get(clipId) !== howl) return;
+        console.warn(`[Audio] Recording unavailable: ${clipId}`);
+        this.howls.set(clipId, this.generated(clipId, volume));
+      },
+    });
+    this.recordedHowls.add(howl);
+    return howl;
+  }
+
+  private generated(clipId: AudioClipId, volume: number): Howl {
+    const id = clipId in RECORDED_ONLY ? RECORDED_ONLY[clipId as RecordedOnlyClipId] : clipId;
+    return new Howl({
+      src: [AudioSynth.getClipUri(id as SynthClipId)],
+      format: ['wav'],
+      volume,
+      autoplay: false,
+    });
   }
 
   // ----- Lifecycle & Teardown -----------------------------------------------

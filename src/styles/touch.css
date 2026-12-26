@@ -79,7 +79,7 @@ html.touch #ready-marker {
   position: absolute;
   right: var(--edge-r);
   bottom: var(--edge-b);
-  width: 178px;
+  width: 216px;
   height: 150px;
 }
 
@@ -112,6 +112,11 @@ html.touch #ready-marker {
 .touch-actions .touch-jump {
   right: 8px;
   bottom: 94px;
+}
+
+.touch-actions .touch-light {
+  right: 160px;
+  bottom: 50px;
 }
 
 .touch-button.touch-ready {

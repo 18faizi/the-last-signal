@@ -22,7 +22,7 @@ import { DoorController } from '../../../game/doors/DoorController';
 import { DoorInteractionTarget } from '../../../game/doors/DoorInteractionTarget';
 import { createPickup } from '../../../game/pickups/PickupController';
 import { createReadableDocument } from '../../interaction-test/testTargets/documentTargets';
-import { DOOR_DEF_COMPOUND_GATE } from '../facilityDoorDefinitions';
+import { DOOR_DEF_BOOTH, DOOR_DEF_COMPOUND_GATE } from '../facilityDoorDefinitions';
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
 import { SignageBuilder } from '../props/SignageBuilder';
 
@@ -35,7 +35,7 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   // South fence
   geo.fence('fence-s', { cx: 31, cy: 1.5, cz: -32, w: 100, h: 3, d: 0.3 });
   // West fence (north of gate)
-  geo.fence('fence-w-n', { cx: -20, cy: 1.5, cz: 19.5, w: 0.3, h: 3, d: 25 });
+  geo.fence('fence-w-n', { cx: -20, cy: 1.5, cz: 21.6, w: 0.3, h: 3, d: 20.8 });
   // West fence (south of gate + vehicle gate area)
   geo.fence('fence-w-s', { cx: -20, cy: 1.5, cz: -19.5, w: 0.3, h: 3, d: 25 });
   // East fence
@@ -60,16 +60,16 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
 
   // ----- Pedestrian gate frame -------------------------------------------
   // North pillar of pedestrian gate
-  geo.wall('ped-gate-pillar-n', { cx: -20, cy: 1.5, cz: 6.5, w: 0.8, h: 3, d: 0.8 });
+  geo.wall('ped-gate-pillar-n', { cx: -20.25, cy: 1.5, cz: 6.5, w: 0.8, h: 3, d: 0.8 });
   // South pillar (same as vehicle gate north pillar)
   // Lintel above pedestrian gate
   geo.wall('ped-gate-lintel', {
     cx: -20,
     cy: 2.6,
-    cz: 4.5,
+    cz: 3.22,
     w: 0.3,
     h: 0.5,
-    d: 2.5,
+    d: 1.25,
     color: materials.palette.metal.diffuseColor,
   });
 
@@ -95,25 +95,30 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   geo.wall('booth-wall-e', { cx: -12, cy: 1.5, cz: 7.5, w: 0.3, h: 3, d: 7 });
   geo.wall('booth-wall-n', { cx: -16, cy: 1.5, cz: 11, w: 8, h: 3, d: 0.3 });
   geo.wall('booth-wall-s', { cx: -16, cy: 1.5, cz: 4, w: 8, h: 3, d: 0.3 });
-  // West wall with window (opening)
-  geo.wallWithOpening('booth-wall-w', {
-    cx: -20,
-    cy: 1.5,
-    cz: 7.5,
-    wallW: 7,
-    wallH: 3,
-    wallD: 0.3,
-    openW: 1.8,
-    openH: 1.4,
-    openOffsetX: 0,
-  });
+  // West wall, with the doorway next to the pedestrian gate
+  geo.wall('booth-wall-w-main', { cx: -20, cy: 1.5, cz: 8.15, w: 0.3, h: 3, d: 5.7 });
+  geo.wall('booth-wall-w-jamb', { cx: -20, cy: 1.5, cz: 4.225, w: 0.3, h: 3, d: 0.15 });
+  geo.wall('booth-wall-w-lintel', { cx: -20, cy: 2.6, cz: 4.8, w: 0.3, h: 0.8, d: 1 });
+
+  const boothDoor = new DoorController(
+    DOOR_DEF_BOOTH,
+    new Vector3(-19.93, 1.17, 4.32),
+    scene,
+    ctx.inventory,
+    ctx.itemRegistry,
+  );
+  ctx.doorRegistry.register(boothDoor);
+  ctx.interactionRegistry.register(new DoorInteractionTarget(boothDoor, scene));
 
   // Desk
-  geo.equipmentSolid('booth-desk', { cx: -14.5, cy: 0.45, cz: 8, w: 2.5, h: 0.9, d: 1.2 });
+  geo.equipmentSolid('booth-desk', { cx: -14.5, cy: 0.45, cz: 8, w: 1.9, h: 0.9, d: 0.9 });
   // Locker
-  geo.equipmentSolid('booth-locker', { cx: -19.3, cy: 1, cz: 6, w: 0.6, h: 2, d: 0.7 });
+  geo.equipmentSolid('booth-locker', { cx: -19.3, cy: 1.15, cz: 6, w: 0.6, h: 2, d: 0.7 });
+  // Work table and shelves
+  geo.equipmentSolid('booth-table', { cx: -17.9, cy: 0.5, cz: 10.38, w: 1.9, h: 0.75, d: 0.9 });
+  geo.equipmentSolid('booth-shelves', { cx: -12.45, cy: 1.15, cz: 9.2, w: 0.5, h: 2, d: 1.05 });
   // Filing cabinet
-  geo.equipmentSolid('booth-filing', { cx: -19.3, cy: 0.5, cz: 9, w: 0.6, h: 1, d: 0.5 });
+  geo.equipmentSolid('booth-filing', { cx: -19.3, cy: 0.65, cz: 10.45, w: 0.6, h: 1, d: 0.5 });
 
   // Gate control box on wall
   geo.equipment('booth-gate-ctrl', {
@@ -130,7 +135,7 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   if (gateKeyDef !== undefined) {
     const target = createPickup(
       gateKeyDef,
-      new Vector3(-14.95, 0.97, 7.55), // front edge of the desk
+      new Vector3(-14.62, 0.97, 7.68), // front edge of the desk
       scene,
       ctx.inventory,
       ctx.interactionRegistry,

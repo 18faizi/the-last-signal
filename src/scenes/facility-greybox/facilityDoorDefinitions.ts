@@ -87,6 +87,14 @@ export const DOOR_DEF_COMPOUND_GATE: DoorDefinition = {
   speedMultiplier: 1.5,
 };
 
+/** Security booth: never locked, and left standing open by whoever fled. */
+export const DOOR_DEF_BOOTH: DoorDefinition = {
+  id: 'fg-door-booth',
+  label: 'GATE BOOTH',
+  motionConfig: { motionType: 'hinged', width: 0.96, height: 2.03, closedYaw: -Math.PI / 2 },
+  startsOpen: 0.86,
+};
+
 /** Control building entrance — unlocked by default, always open. */
 export const DOOR_DEF_CONTROL_ENTRANCE: DoorDefinition = {
   id: 'fg-door-control-entrance',
@@ -152,6 +160,7 @@ export const DOOR_DEF_RELAY_ROOM: DoorDefinition = {
 
 export const ALL_DOOR_DEFS: readonly DoorDefinition[] = [
   DOOR_DEF_COMPOUND_GATE,
+  DOOR_DEF_BOOTH,
   DOOR_DEF_CONTROL_ENTRANCE,
   DOOR_DEF_ARCHIVE,
   DOOR_DEF_GENERATOR,

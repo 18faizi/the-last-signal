@@ -173,6 +173,39 @@ export class Game {
   }
 
   /** Walks there with real key presses, re-aiming on the way. Fails if blocked. */
+  /** Where `lookAt` left the mouse. */
+  pointer = { x: 0, y: 0 };
+
+  /** Turns and tilts the view to a point, with real mouse movement. */
+  async lookAt(x: number, y: number, z: number): Promise<void> {
+    const at = await this.position();
+    const view = this.page.viewportSize() ?? { width: 800, height: 450 };
+    // High up, so there is room to look down and then drag further.
+    let [mx, my] = [view.width / 2, 40];
+    await this.page.mouse.move(mx, my);
+    for (let i = 0; i < 12; i++) {
+      const { yaw, pitch, eyeHeight } = await this.call<{
+        yaw: number;
+        pitch: number;
+        eyeHeight: number;
+      }>('getViewState');
+      const flat = Math.hypot(x - at.x, z - at.z);
+      const turn = Math.atan2(x - at.x, z - at.z) - yaw;
+      const dYaw = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const dPitch = Math.atan2(y - eyeHeight, flat) - pitch;
+      if (Math.abs(dYaw) < 0.012 && Math.abs(dPitch) < 0.012) {
+        this.pointer = { x: mx, y: my };
+        return;
+      }
+      const step = (radians: number) => Math.max(-150, Math.min(150, radians / 0.0022));
+      mx += step(dYaw);
+      my -= step(dPitch);
+      await this.page.mouse.move(mx, my);
+      await this.page.waitForTimeout(120);
+    }
+    throw new Error('Could not aim');
+  }
+
   async walkTo(x: number, z: number): Promise<void> {
     const { keyboard } = this.page;
     // Only getting closer counts: a player pinned against a wall still jitters.

@@ -201,6 +201,9 @@ export class FirstPersonController implements Disposable {
     return this.inputLocks.reasons;
   }
 
+  /** True while the mouse is moving something in the world instead of the view. */
+  lookSuspended = false;
+
   /** Whether gameplay-style input (lock or dev bypass) is currently live. */
   get isGameplayViewActive(): boolean {
     return (this.pointerLock.isLocked || this.pointerLockBypass) && !this.inputLocks.isLocked;
@@ -213,6 +216,11 @@ export class FirstPersonController implements Disposable {
    */
   get currentSnapshot(): InputSnapshot | null {
     return this.frameSnapshot;
+  }
+
+  getViewState(): { yaw: number; pitch: number; eyeHeight: number } {
+    const { yaw, pitch, camera } = this.cameraRig;
+    return { yaw, pitch, eyeHeight: camera.position.y };
   }
 
   /** Copies the camera's world position and forward direction into refs (no allocation). */
@@ -321,7 +329,7 @@ export class FirstPersonController implements Disposable {
       (locked || this.pointerLockBypass) && snapshot.windowFocused && !this.inputLocks.isLocked;
 
     if (movementActive) {
-      if (!justRelocked) {
+      if (!justRelocked && !this.lookSuspended) {
         this.cameraRig.applyLook(snapshot.pointer.deltaX, snapshot.pointer.deltaY);
       }
       this.currentIntent = computeMovementIntent(

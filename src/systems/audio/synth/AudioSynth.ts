@@ -5,16 +5,18 @@
  * Zero external asset dependencies, zero network requests, instant startup,
  * and reliable across all environments including headless CI.
  */
-import type { AudioClipId } from '../types';
+import type { AudioClipId, RecordedOnlyClipId } from '../types';
+
+export type SynthClipId = Exclude<AudioClipId, RecordedOnlyClipId>;
 
 export class AudioSynth {
-  private static readonly cache = new Map<AudioClipId, string>();
+  private static readonly cache = new Map<SynthClipId, string>();
 
   /**
    * Retrieves the base64 WAV data URI for the specified audio clip,
    * generating it on first access.
    */
-  static getClipUri(id: AudioClipId): string {
+  static getClipUri(id: SynthClipId): string {
     const cached = this.cache.get(id);
     if (cached) return cached;
 
@@ -23,7 +25,7 @@ export class AudioSynth {
     return uri;
   }
 
-  private static generateClip(id: AudioClipId): string {
+  private static generateClip(id: SynthClipId): string {
     const sampleRate = 22050;
 
     switch (id) {

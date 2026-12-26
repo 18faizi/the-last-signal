@@ -24,6 +24,20 @@ export interface AudioBusState {
 
 export type SurfaceType = 'concrete' | 'metal' | 'snow' | 'wood';
 
+/** Sounds that exist only as recordings, with no generated stand-in. */
+export type RecordedOnlyClipId =
+  | 'door_open'
+  | 'door_creak'
+  | 'door_shut'
+  | 'gate_open'
+  | 'gate_shut'
+  | 'door_unlock'
+  | 'drawer_open'
+  | 'drawer_shut'
+  | 'torch_click'
+  | 'key_pickup'
+  | 'paper';
+
 export type AudioClipId =
   | 'footstep_concrete'
   | 'footstep_metal'
@@ -38,7 +52,8 @@ export type AudioClipId =
   | 'radio_carrier'
   | 'threat_heartbeat'
   | 'threat_pursuit'
-  | 'threat_distortion';
+  | 'threat_distortion'
+  | RecordedOnlyClipId;
 
 export interface SpatialAudioOptions {
   /** Reference distance for attenuation (default: 1). */

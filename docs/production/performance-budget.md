@@ -39,8 +39,8 @@ initial bundle well under budget (≈ 1.8 MB raw / ≈ 0.4 MB gzip today).
 | low    | simple lit textures, half resolution                 | none                                             | phones, tablets, software rendering, automated tests |
 
 If the frame rate stays under 42 fps, `PostProcessing` gives up ambient
-occlusion, then antialiasing, then resolution. The art takes 24 MB of the
-25 MB scene budget; adding to it means removing something.
+occlusion, then antialiasing, then resolution. The art and sound take
+26.4 MB at high quality (slightly over the scene budget) and 12.2 MB at low.
 
 ## Memory
 

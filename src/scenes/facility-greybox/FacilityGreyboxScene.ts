@@ -10,7 +10,8 @@
  * No per-frame Zustand writes — all progression state lives in FacilityRuntimeState.
  */
 import { Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Ray } from '@babylonjs/core/Culling/ray';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import type {
   SceneCreationContext,
@@ -61,6 +62,8 @@ import { HorizonBackdrop } from '../../environment/vista/HorizonBackdrop';
 import type { SkyPhase } from '../../environment/types';
 import { CourtyardWeather } from './atmosphere/CourtyardWeather';
 import { FacilityArt } from './art/FacilityArt';
+import { zoneAt } from './art/zones';
+import { DrawerTarget } from '../../game/interaction/DrawerTarget';
 import { FacilityLighting } from './atmosphere/FacilityLighting';
 import { CrosshairReticleView } from '../../ui/reticle/CrosshairReticleView';
 import { PowerDebugOverlay } from './overlay/PowerDebugOverlay';
@@ -189,12 +192,14 @@ import { GameFlowDebugOverlay } from '../../ui/debug/GameFlowDebugOverlay';
 import { buildCommandTerminal } from './decision/buildCommandTerminal';
 import type { InputLockToken } from '../../game/player/InputLock';
 import { AudioManager } from '../../systems/audio/AudioManager';
+import { HandsAudioSystem } from '../../systems/audio/connectors/HandsAudioSystem';
 import { createAudioBridge } from '../../systems/audio/hooks/useAudioBridge';
 import { SaveRestoreService } from '../../systems/save/SaveRestoreService';
 import { SaveManager } from '../../systems/save/SaveManager';
 import { InvestigationStore } from '../../systems/investigation/InvestigationStore';
 import { STRUCTURED_DOCUMENTS } from '../../systems/investigation/clueDefinitions';
 import { usesTouch } from '../../core/input/touchDevice';
+import { Flashlight } from '../../game/player/Flashlight';
 import { TouchControls } from '../../ui/touch/TouchControls';
 import { FieldNotesUI } from '../../systems/investigation/components/FieldNotesUI';
 
@@ -623,7 +628,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     }
 
     // ----- Audio System (Milestone 1.1) -------------------------------------
-    const audioManager = new AudioManager();
+    const audioManager = new AudioManager(true);
     const audioBridge = createAudioBridge({
       audio: audioManager,
       scene,
@@ -634,6 +639,10 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       receiverController,
       threatController,
       settings: context.settings,
+      isIndoors: () => {
+        const { x, y, z } = controller.viewCamera.globalPosition;
+        return zoneAt(x, y, z) !== undefined;
+      },
     });
 
     // ----- UI views ---------------------------------------------------------
@@ -1157,12 +1166,55 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       startGame();
     }
 
+    const handsAudio = new HandsAudioSystem(audioManager, {
+      doors: doorRegistry,
+      inventory,
+      mode: () => interaction.currentMode,
+    });
+    for (const target of interactionRegistry.all()) {
+      if (!(target instanceof DrawerTarget)) continue;
+      target.onSound = (sound, at) => {
+        const clip = sound === 'open' ? 'drawer_open' : 'drawer_shut';
+        audioManager.playSpatial(clip, 'sfx', at, { volume: 0.7 });
+      };
+    }
+
+    const flashlight = new Flashlight({
+      scene,
+      camera: controller.viewCamera,
+      input: context.input,
+      physical: art.tier.pbr,
+      shadows: art.tier.preset === 'high',
+      onSwitch: () => audioManager.play('torch_click', 'sfx', { volume: 0.5 }),
+      usable: () => interaction.currentMode === 'gameplay' && controller.isGameplayViewActive,
+    });
+
     if (usesTouch()) {
+      /** The view under a finger; the engine scales screen pixels itself. */
+      const rayAt = (x: number, y: number): Ray => {
+        const bounds = context.canvas.getBoundingClientRect();
+        return scene.createPickingRay(
+          x - bounds.left,
+          y - bounds.top,
+          Matrix.Identity(),
+          controller.viewCamera,
+        );
+      };
       touchControls = new TouchControls(context.overlayParent, {
         canvas: context.canvas,
         input: context.input,
         mode: () => interaction.currentMode,
         covered: () => gameStartOverlay !== null || fieldNotesUI.isOpen,
+        grab: (x, y) => {
+          const ray = rayAt(x, y);
+          return interaction.grabAlong(ray.origin, ray.direction);
+        },
+        dragGrabbed: (dx, dy) => interaction.dragGrabbed(dx, dy),
+        releaseGrabbed: (tapped) => interaction.releaseGrabbed(tapped),
+        tap: (x, y) => {
+          const ray = rayAt(x, y);
+          interaction.tapAlong(ray.origin, ray.direction);
+        },
       });
     }
 
@@ -1845,6 +1897,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       gameFlowState.updatePlaytime(dt);
       hintController.update(dt);
       touchControls?.update();
+      handsAudio.update();
 
       // Tick the facility debug overlay (rate-limited internally).
       facilityDebugOverlay?.tick();
@@ -2148,6 +2201,8 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         safeZoneRegistry.clear();
 
         unsubscribeAntennaAtmosphere();
+        handsAudio.dispose();
+        flashlight.dispose();
         art.dispose();
         geo.dispose();
         materials.dispose();

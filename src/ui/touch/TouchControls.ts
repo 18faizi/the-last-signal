@@ -8,6 +8,9 @@ import { STICK_RADIUS, stickAxes } from './stick';
 /** A swipe covers far fewer pixels than a mouse does, so it turns further. */
 const LOOK_SCALE = 2.4;
 const PINCH_SCALE = 4;
+/** A finger that moves less than this, for less than this long, is a tap. */
+const TAP_PIXELS = 10;
+const TAP_MS = 350;
 
 export interface TouchControlsDeps {
   readonly canvas: HTMLElement;
@@ -15,6 +18,11 @@ export interface TouchControlsDeps {
   readonly mode: () => InteractionMode;
   /** True while a screen outside the interaction system covers the game. */
   readonly covered: () => boolean;
+  /** Takes hold of what is on screen here; false if it cannot be moved. */
+  readonly grab?: (x: number, y: number) => boolean;
+  readonly dragGrabbed?: (deltaX: number, deltaY: number) => void;
+  readonly releaseGrabbed?: (tapped: boolean) => void;
+  readonly tap?: (x: number, y: number) => void;
 }
 
 /**
@@ -33,6 +41,8 @@ export class TouchControls implements Disposable {
   private readonly drags = new Map<number, { x: number; y: number }>();
   private readonly prompt: HTMLElement | null;
   private stickPointer: number | null = null;
+  private grabPointer: number | null = null;
+  private readonly touchStarts = new Map<number, { x: number; y: number; at: number }>();
   private shown = '';
 
   constructor(
@@ -57,6 +67,7 @@ export class TouchControls implements Disposable {
       this.toggle('RUN', 'Run', 'ShiftLeft'),
       this.button('JUMP', 'touch-jump', 'Jump', 'Space'),
       this.toggle('CROUCH', 'Crouch', 'KeyC'),
+      this.button('LIGHT', 'touch-light', 'Flashlight', 'KeyF'),
       this.useButton,
     );
 
@@ -183,11 +194,24 @@ export class TouchControls implements Disposable {
     this.listen(surface, 'pointerdown', (event) => {
       surface.setPointerCapture(event.pointerId);
       this.drags.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.touchStarts.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+        at: performance.now(),
+      });
+      if (this.grabPointer === null && this.deps.grab?.(event.clientX, event.clientY) === true) {
+        this.grabPointer = event.pointerId;
+      }
     });
     this.listen(surface, 'pointermove', (event) => {
       const last = this.drags.get(event.pointerId);
       if (last === undefined) return;
       const next = { x: event.clientX, y: event.clientY };
+      if (event.pointerId === this.grabPointer) {
+        this.deps.dragGrabbed?.((next.x - last.x) * LOOK_SCALE, (next.y - last.y) * LOOK_SCALE);
+        this.drags.set(event.pointerId, next);
+        return;
+      }
       const other = [...this.drags].find(([id]) => id !== event.pointerId)?.[1];
       if (other !== undefined && this.deps.mode() === 'inspecting') {
         const spread = (p: { x: number; y: number }): number =>
@@ -202,7 +226,24 @@ export class TouchControls implements Disposable {
       this.drags.set(event.pointerId, next);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      this.listen(surface, type, (event) => this.drags.delete(event.pointerId));
+      this.listen(surface, type, (event) => this.liftFinger(event));
+    }
+  }
+
+  private liftFinger(event: PointerEvent): void {
+    const start = this.touchStarts.get(event.pointerId);
+    if (start === undefined) return; // already handled by an earlier event
+    this.touchStarts.delete(event.pointerId);
+    this.drags.delete(event.pointerId);
+    const tapped =
+      event.type === 'pointerup' &&
+      performance.now() - start.at < TAP_MS &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) < TAP_PIXELS;
+    if (event.pointerId === this.grabPointer) {
+      this.grabPointer = null;
+      this.deps.releaseGrabbed?.(tapped);
+    } else if (tapped) {
+      this.deps.tap?.(event.clientX, event.clientY);
     }
   }
 
@@ -240,6 +281,11 @@ export class TouchControls implements Disposable {
   private releaseAll(): void {
     this.releaseStick();
     this.drags.clear();
+    this.touchStarts.clear();
+    if (this.grabPointer !== null) {
+      this.grabPointer = null;
+      this.deps.releaseGrabbed?.(false);
+    }
     for (const code of [...this.held.keys()]) this.release(code);
   }
 

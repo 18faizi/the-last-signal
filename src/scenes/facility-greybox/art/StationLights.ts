@@ -44,8 +44,13 @@ export class LightZone {
     return this.spec.indoor;
   }
 
-  addLight(light: Light): void {
-    this.fullIntensity.set(light, light.intensity);
+  get currentLevel(): number {
+    return this.level;
+  }
+
+  /** Lamps on the battery stay lit whatever the zone's circuit does. */
+  addLight(light: Light, onBattery = false): void {
+    if (!onBattery) this.fullIntensity.set(light, light.intensity);
     this.lights.push(light);
   }
 
@@ -125,9 +130,14 @@ export class StationLights {
               );
         light.diffuse = lamp.color.clone();
         light.specular = lamp.color.scale(0.6);
-        light.intensity = tier.pbr ? lamp.intensity : Math.min(1.3, lamp.intensity / 30);
+        // Phones fade light evenly over its range instead of by distance
+        // squared, so a small lamp close to what it lights needs more.
+        const close = (lamp.range ?? 18) <= 5;
+        light.intensity = tier.pbr
+          ? lamp.intensity
+          : Math.min(1.3, lamp.intensity / (close ? 4 : 30));
         light.range = lamp.range ?? 18;
-        zone.addLight(light);
+        zone.addLight(light, lamp.battery);
       }
     }
   }
@@ -158,6 +168,12 @@ export class StationLights {
 
   isPowered(id: ZoneId): boolean {
     return (this.targets.get(id)?.value ?? 1) > EMERGENCY_LEVEL;
+  }
+
+  /** 0 on battery, 1 with the room's circuit live, in between as lamps start. */
+  mainsLevel(id: ZoneId): number {
+    if (!this.targets.has(id)) return 1;
+    return Math.max(0, (this.zone(id).currentLevel - EMERGENCY_LEVEL) / (1 - EMERGENCY_LEVEL));
   }
 
   /** Fades rooms towards their target, with a fluorescent stutter on start. */

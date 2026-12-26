@@ -34,7 +34,10 @@ export class HingedDoorMotion implements DoorMotion {
   private readonly pivot: Mesh;
   private readonly leaf: Mesh;
   private readonly aggregate: PhysicsAggregate;
+  readonly handleTravel: number;
   private readonly openAngle: number;
+  private readonly handleSide: number;
+  private readonly width: number;
   private readonly closedYaw: number;
 
   constructor(
@@ -48,6 +51,9 @@ export class HingedDoorMotion implements DoorMotion {
     this.openAngle = config.openAngle ?? Math.PI / 2;
     this.closedYaw = config.closedYaw ?? 0;
     const hingeOnLeft = config.hingeOnLeft !== false;
+    this.width = config.width;
+    this.handleSide = hingeOnLeft ? 1 : -1;
+    this.handleTravel = Math.abs(this.openAngle) * config.width * 0.9;
 
     // Pivot node at the hinge edge position.
     const pivot = CreateBox(
@@ -95,6 +101,20 @@ export class HingedDoorMotion implements DoorMotion {
 
   applyFraction(fraction: number): void {
     this.pivot.rotation.y = this.closedYaw + fraction * this.openAngle;
+  }
+
+  openingDirection(fraction: number, result: Vector3): void {
+    const yaw = this.closedYaw + fraction * this.openAngle;
+    const turn = Math.sign(this.openAngle) * this.handleSide;
+    result.set(-Math.sin(yaw) * turn, 0, -Math.cos(yaw) * turn);
+  }
+
+  handlePoint(result: Vector3): void {
+    const yaw = this.pivot.rotation.y;
+    const out = this.handleSide * this.width * 0.9;
+    result.copyFrom(this.pivot.position);
+    result.x += Math.cos(yaw) * out;
+    result.z -= Math.sin(yaw) * out;
   }
 
   setColor(color: Color3): void {

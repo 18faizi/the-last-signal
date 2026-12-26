@@ -13,8 +13,10 @@ import {
   keyLabelForAction,
 } from '../../core/input/InputAction';
 import type { InputManager } from '../../core/input/InputManager';
+import type { InputSnapshot } from '../../core/input/InputSnapshot';
 import type { FirstPersonController } from '../player/FirstPersonController';
 import type { InteractionPromptView } from '../../ui/interaction/InteractionPromptView';
+import { dragToTravel } from './Grab';
 import { NO_FOCUS, updateFocus, type FocusState } from './FocusStability';
 import { IDLE_HOLD, updateHold, type HoldState } from './HoldInteraction';
 import type { InteractionConfig } from './InteractionConfig';
@@ -36,6 +38,9 @@ import {
 import type { InspectionController } from './inspection/InspectionController';
 import type { DocumentController } from './documents/DocumentController';
 import type { InteractionDebugView } from './InteractionDebugView';
+
+/** Metres from the eye to the thing held before it is let go. */
+const MAX_GRAB_DISTANCE = 3;
 
 export interface InventoryViewControls {
   open(onClose?: () => void): void;
@@ -110,6 +115,8 @@ export interface InteractionDebugSnapshot {
   readonly inspecting: boolean;
   readonly reading: boolean;
   readonly busyTargetId: string | null;
+  /** What the player is moving by hand. */
+  readonly grabbedId: string | null;
 }
 
 /**
@@ -130,6 +137,9 @@ export class InteractionSystem implements Disposable {
   private focus: FocusState = NO_FOCUS;
   private hold: HoldState = IDLE_HOLD;
   private interactQueued = false;
+  private grabbed: InteractionTarget | null = null;
+  private grabbedBy: 'mouse' | 'finger' | null = null;
+  private mouseWasDown = false;
   private busyTargetId: string | null = null;
   private lastCandidateKind: FocusCandidateKind = 'none';
   private lastDistance = Number.POSITIVE_INFINITY;
@@ -199,6 +209,7 @@ export class InteractionSystem implements Disposable {
       inspecting: this.deps.inspection.isOpen,
       reading: this.deps.documents.isOpen,
       busyTargetId: this.busyTargetId,
+      grabbedId: this.grabbedId,
     };
   }
 
@@ -241,6 +252,75 @@ export class InteractionSystem implements Disposable {
     }
     this.activate(target);
     return true;
+  }
+
+  // ----- moving things by hand -------------------------------------------
+
+  /** What the player is holding, if anything. */
+  get grabbedId(): string | null {
+    return this.grabbed?.id ?? null;
+  }
+
+  /** A finger touched the view, along this ray: takes hold of what is there. */
+  grabAlong(origin: Vector3, direction: Vector3): boolean {
+    if (this.mode !== 'gameplay' || this.grabbed !== null) return false;
+    const { kind, target, hitPoint } = this.raycaster.cast(origin, direction);
+    if (kind !== 'target' || target === null) return false;
+    if (target.grab?.isHandle?.(hitPoint) === false) return false;
+    return this.takeHold(target, 'finger');
+  }
+
+  /** A finger tapped the view, along this ray: uses what is there. */
+  tapAlong(origin: Vector3, direction: Vector3): void {
+    if (this.mode !== 'gameplay') return;
+    const { kind, target } = this.raycaster.cast(origin, direction);
+    if (kind !== 'target' || target === null || target.kind === 'hold') return;
+    if (this.safeAvailability(target).status === 'available') this.activate(target);
+  }
+
+  /** Moves what is held by a drag across the screen, in mouse units. */
+  dragGrabbed(deltaX: number, deltaY: number): void {
+    const grab = this.grabbed?.grab;
+    if (grab === undefined) return;
+    this.deps.player.getViewRay(this.rayOrigin, this.rayDirection);
+    grab.pull(dragToTravel(grab.direction, this.rayDirection, deltaX, deltaY));
+  }
+
+  /** Lets go. A quick tap uses the thing instead, as the use key would. */
+  releaseGrabbed(tapped = false): void {
+    const target = this.grabbed;
+    if (target === null) return;
+    this.grabbed = null;
+    this.grabbedBy = null;
+    this.deps.player.lookSuspended = false;
+    target.grab?.release();
+    if (tapped && this.mode === 'gameplay') this.activate(target);
+  }
+
+  private takeHold(target: InteractionTarget, by: 'mouse' | 'finger'): boolean {
+    if (target.grab === undefined || this.safeAvailability(target).status !== 'available') {
+      return false;
+    }
+    this.grabbed = target;
+    this.grabbedBy = by;
+    // One finger can pull while another looks around; a mouse cannot.
+    this.deps.player.lookSuspended = by === 'mouse';
+    return true;
+  }
+
+  private updateMouseGrab(snapshot: InputSnapshot | null, focused: InteractionTarget | null): void {
+    const down = snapshot?.pointer.buttons.has(0) ?? false;
+    const pressed = down && !this.mouseWasDown;
+    this.mouseWasDown = down;
+    if (this.grabbedBy === 'mouse') {
+      if (down && snapshot !== null) {
+        this.dragGrabbed(snapshot.pointer.deltaX, snapshot.pointer.deltaY);
+      } else {
+        this.releaseGrabbed();
+      }
+    } else if (pressed && focused !== null && this.grabbed === null) {
+      this.takeHold(focused, 'mouse');
+    }
   }
 
   /**
@@ -303,6 +383,7 @@ export class InteractionSystem implements Disposable {
   }
 
   dispose(): void {
+    this.releaseGrabbed();
     this.clearFocus();
     this.highlight.dispose();
     this.cleanup.dispose();
@@ -403,6 +484,7 @@ export class InteractionSystem implements Disposable {
       // Pointer lock lost, window blurred or input suspended: cancel any
       // hold, clear focus and hide UI. This also covers Escape-cancelling a
       // hold (Escape exits pointer lock).
+      this.releaseGrabbed();
       this.cancelHoldIfActive();
       this.clearFocus();
       this.deps.promptView.hide();
@@ -446,6 +528,15 @@ export class InteractionSystem implements Disposable {
     }
     if (focusUpdate.entered !== null) {
       this.safeFocusCallback(() => focusUpdate.entered?.onFocusEnter?.(this.context));
+    }
+
+    this.updateMouseGrab(snapshot, eligible);
+    if (this.grabbed !== null) {
+      // Out of arm's reach: it slips from the hand.
+      const handle = this.grabbed.meshes[0]?.getAbsolutePosition();
+      if (handle !== undefined && Vector3.Distance(handle, this.rayOrigin) > MAX_GRAB_DISTANCE) {
+        this.releaseGrabbed();
+      }
     }
 
     const focused = this.focus.focused;
@@ -651,6 +742,7 @@ export class InteractionSystem implements Disposable {
       | 'final-decision'
       | 'ending',
   ): void {
+    this.releaseGrabbed();
     this.transition(mode);
     this.cancelHoldIfActive();
     this.clearFocus();

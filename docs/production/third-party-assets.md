@@ -52,8 +52,43 @@ is original work, modelled by the scripts in `art/station`.
 | `prop_microwave`       | [vintage_microwave](https://polyhaven.com/a/vintage_microwave)                         |
 | `prop_trolley_console` | [ClassicConsole_01](https://polyhaven.com/a/ClassicConsole_01)                         |
 
+### Gate booth
+
+`rooms/booth` is one model built by `art/rooms/booth.py` from original pieces, the
+scans above and these Poly Haven scans, also CC0 1.0:
+
+- [metal_office_desk](https://polyhaven.com/a/metal_office_desk)
+- [plastic_thermos](https://polyhaven.com/a/plastic_thermos)
+- [cigarette_pack](https://polyhaven.com/a/cigarette_pack)
+- [office_notepads](https://polyhaven.com/a/office_notepads)
+- [stationery_supplies](https://polyhaven.com/a/stationery_supplies)
+- [medical_box](https://polyhaven.com/a/medical_box)
+- [metal_stool_02](https://polyhaven.com/a/metal_stool_02)
+- [old_gas_mask](https://polyhaven.com/a/old_gas_mask)
+- [boombox](https://polyhaven.com/a/boombox)
+- [garden_gloves_01](https://polyhaven.com/a/garden_gloves_01)
+- [small_oil_can_01](https://polyhaven.com/a/small_oil_can_01)
+- [trashbag](https://polyhaven.com/a/trashbag)
+- [vintage_stapler](https://polyhaven.com/a/vintage_stapler)
+- [wicker_basket_01](https://polyhaven.com/a/wicker_basket_01)
+- [power_box_01](https://polyhaven.com/a/power_box_01)
+- [fishermans_hat](https://polyhaven.com/a/fishermans_hat)
+- [wooden_broom](https://polyhaven.com/a/wooden_broom)
+- [long_life_food](https://polyhaven.com/a/long_life_food)
+- [pot_enamel_01](https://polyhaven.com/a/pot_enamel_01)
+- [vintage_flashlight](https://polyhaven.com/a/vintage_flashlight)
+
 Surface sources are listed in `art/surfaces.py`. `sky/night.webp` and the two
 `sky/*.env` reflection maps are derived from Poly Haven HDRIs.
+
+## Sounds
+
+The recordings in `public/audio` are published under CC0 1.0. They were taken
+from the npm package
+[`game-sound-effects`](https://www.npmjs.com/package/game-sound-effects) 0.2.6,
+which gathers CC0 sounds by Kenney, OpenGameArt authors and Freesound
+contributors, and were cut, layered and levelled by `art/sound.py`. Sounds with
+no recording are generated in the browser by `AudioSynth`.
 
 ## Code
 

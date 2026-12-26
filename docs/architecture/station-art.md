@@ -13,6 +13,7 @@ solid and pickable) and draws the station over them.
 | `zones` + `StationLights`               | One set of lamps per room, dimmed until its circuit is powered                                    |
 | `Terrain`, `Fences`, `Windows`, `Signs` | Generated outdoors and wall details                                                               |
 | `Sky`, `Snowfall`, `PostProcessing`     | Atmosphere and camera look                                                                        |
+| `FinishedRoom` + `BakedLight`           | Rooms modelled whole in Blender, with their light baked in                                        |
 | `placements`                            | Which prop stands where                                                                           |
 | `liveControls`                          | Levers, wheels, gauges, lamps and buttons                                                         |
 
@@ -38,3 +39,25 @@ node art/lite.mjs public/art                              # light copy for phone
 
 `art/fetch.py`, `art/library.py` and `art/surfaces.py` download and trim the
 CC0 scans listed in `docs/production/third-party-assets.md`.
+
+## Finished rooms
+
+Rooms listed in `FINISHED_ROOMS` (so far the gate booth) are not dressed from
+separate props. `art/rooms/booth.py` builds the shell and furniture in Blender,
+packs every prop into one texture and bakes two light maps: `battery` (lamps
+that are always on, and moonlight) and `mains` (the ceiling tubes). The game
+adds the second as the room's circuit comes up, so nothing is lit twice and the
+only real light in the room is the flashlight.
+
+```sh
+python3 art/rooms/booth.py MODELS OUT look    # quick renders to judge the room
+python3 art/rooms/booth.py MODELS OUT final   # bake, about 40 minutes on 4 cores
+node art/rooms/pack.mjs OUT public/art booth  # compress, with a light copy
+```
+
+- The boxes in `builders/*` still decide where the player can walk, so the
+  model must match them.
+- Drawers are separate pieces, baked pulled out so their insides are lit.
+  `FinishedRoom.drawers()` makes them things the player can slide.
+- Keep the scene's quantization grid shared in `pack.mjs`; a grid per piece
+  opens hairline gaps between walls and trim.

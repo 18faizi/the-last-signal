@@ -107,6 +107,7 @@ export class InspectionOverlay implements Disposable {
       fontWeight: '600',
       letterSpacing: '0.5px',
     });
+    this.highlightButton.hidden = true;
     this.highlightButton.addEventListener('click', () => {
       this.highlightCallback?.();
     });
@@ -117,7 +118,7 @@ export class InspectionOverlay implements Disposable {
     this.hints.className = 'inspection-hints';
     this.hints.textContent = usesTouch()
       ? 'Drag to rotate · Pinch to zoom'
-      : 'Move mouse to rotate · Wheel to zoom · F to flip · H to highlight · R to reset · Esc to close';
+      : 'Move mouse to rotate · Wheel to zoom · F to flip · R to reset · Esc to close';
 
     this.root.append(
       this.title,
@@ -143,6 +144,7 @@ export class InspectionOverlay implements Disposable {
 
   setHighlightCallback(callback: (() => void) | null): void {
     this.highlightCallback = callback;
+    this.highlightButton.hidden = callback === null;
   }
 
   showClueBanner(title: string): void {

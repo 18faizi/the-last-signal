@@ -27,6 +27,7 @@ export class SlidingDoorMotion implements DoorMotion {
   private readonly aggregate: PhysicsAggregate;
   private readonly closedPosition: Vector3;
   private readonly openOffset: Vector3;
+  readonly handleTravel: number;
 
   constructor(
     id: string,
@@ -36,6 +37,7 @@ export class SlidingDoorMotion implements DoorMotion {
     color: Color3 = DOOR_COLOR,
   ) {
     const thickness = config.thickness ?? 0.08;
+    this.handleTravel = config.slideDistance ?? config.width;
     const slideAxis = config.slideAxis ?? 'x';
     const slideDistance = config.slideDistance ?? config.width;
 
@@ -78,6 +80,14 @@ export class SlidingDoorMotion implements DoorMotion {
       this.closedPosition.y + this.openOffset.y * fraction,
       this.closedPosition.z + this.openOffset.z * fraction,
     );
+  }
+
+  openingDirection(_fraction: number, result: Vector3): void {
+    result.copyFrom(this.openOffset).normalize();
+  }
+
+  handlePoint(result: Vector3): void {
+    result.copyFrom(this.leaf.getAbsolutePosition());
   }
 
   setColor(color: Color3): void {
