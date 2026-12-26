@@ -272,6 +272,8 @@ class Room:
         tris = tris or USUAL.get(name)
         if name.startswith("wooden_bookshelf"):  # as tall as the player, and seen up close
             weight *= 1.6
+        if re.match("vintage_suitcase|.*trunk|.*chest", name):  # lettering and labels
+            weight *= 1.8
         path = next(p for d in self.models for p in (f"{d}/{name}.glb", f"{d}/{name}/model.gltf") if os.path.exists(p))
         old = set(self.scene.objects)
         bpy.ops.import_scene.gltf(filepath=path)
@@ -306,7 +308,7 @@ class Room:
             share = tris / max(1, sum(count.values()))
         for o in used:
             o.data = o.data.copy()
-            if "clock" in name:  # everything here is opaque, so a dial goes without its glass
+            if re.search("clock|equipment_rack|switch|gen_", name):  # all is opaque here: a dial goes without its glass
                 self._unglaze(o)
             self._tidy(o.data)
             o.data.transform(turn @ o.matrix_world)
@@ -356,7 +358,7 @@ class Room:
         bm.to_mesh(ob.data)
         bm.free()
 
-    def clock(self, at, yaw=0.0, scale=1.0):
+    def clock(self, at, yaw=0.0, scale=1.0, face="clock"):
         """A wall clock with a sharp printed face."""
         self.model("prop_wall_clock", at, yaw, scale)
         c, s, n = math.cos(yaw), math.sin(yaw), 28
@@ -366,7 +368,7 @@ class Room:
             u, v = math.cos(i * 2 * math.pi / n), math.sin(i * 2 * math.pi / n)
             k = 0.137 * scale
             ring.append(((x - u * k * c, y + v * k, z + u * k * s), (0.5 + u / 2, 0.5 + v / 2)))
-        ob = self.mesh("clock_face", [ring], "clock", 1.0)
+        ob = self.mesh("clock_face", [ring], face, 1.0)
         if ob.data.polygons[0].normal.dot(P(s, 0, c)) < 0:
             ob.data.flip_normals()
         return ob
@@ -503,8 +505,14 @@ class Room:
         me = self.ob.data
         bm = bmesh.new()
         bm.from_mesh(me)
-        shell = [f for f in bm.faces if self.is_shell[f.index]]
-        points = np.array(sorted({tuple(round(c, 5) for c in v.co) for f in shell for v in f.verts}))
+        # Walls, and whatever else is built from flat pieces; not library models.
+        kind = bm.faces.layers.int["kind"]
+        shell = [f for f in bm.faces if self.is_shell[f.index] or f[kind] < 0]
+        known = {tuple(round(c, 5) for c in v.co): v.co.copy() for f in shell for v in f.verts}
+        for f in shell:  # corners that all but touch become one
+            for v in f.verts:
+                v.co = known[tuple(round(c, 5) for c in v.co)]
+        points, exact = np.array(list(known)), list(known.values())
         added = 0
         for e in list({e for f in shell for e in f.edges}):
             a, b = np.array(e.verts[0].co), np.array(e.verts[1].co)
@@ -515,10 +523,12 @@ class Room:
             q = points - a
             t = q @ along / length**2
             off = np.linalg.norm(q - t[:, None] * along, axis=1)
-            cuts = sorted(t[(off < 0.0006) & (t > 0.0006) & (t < 0.9994)])
+            hits = np.flatnonzero((off < 0.0006) & (t > 0.0006) & (t < 0.9994))
+            cuts = sorted((t[k], k) for k in hits)
             v, done = e.verts[0], 0.0
-            for c in cuts:
+            for c, k_ in cuts:
                 e, v = bmesh.utils.edge_split(e, v, (c - done) / (1 - done))[0:2]
+                v.co = exact[k_]  # to the last bit, or rounding opens the seam again
                 e = next(k for k in v.link_edges if np.dot(np.array(k.other_vert(v).co) - np.array(v.co), along) > 0 and k.other_vert(v) is not None and abs(np.linalg.norm(np.cross(np.array(k.other_vert(v).co) - a, along)) / length) < 0.001)
                 done = c
                 added += 1
@@ -1021,11 +1031,11 @@ class Room:
 
 # Enough triangles for each of the usual things at arm's length.
 USUAL = {
-    "battery_bank": 3200, "bunk": 3000, "equipment_rack": 3600, "locker_single": 1300, "metal_office_desk": 4600,
+    "battery_bank": 3200, "bunk": 3000, "equipment_rack": 5200, "locker_single": 1300, "metal_office_desk": 4600,
     "prop_ammo_crate": 1100, "prop_barrel": 1000, "prop_basket": 900, "prop_bean_can": 240, "prop_binder_closed": 200,
     "prop_binder_open": 900, "prop_boots": 1300, "prop_cardboard_box": 200, "prop_chair": 1900, "prop_compressor": 4500,
     "prop_desk_lamp": 2600, "prop_extinguisher": 1600, "prop_flashlight": 1500, "prop_food_cans": 480, "prop_gas_mask": 2200,
-    "prop_instrument": 1900, "prop_jerrycan": 900, "prop_kettle": 1300, "prop_ladder": 1800, "prop_metal_rack": 1500,
+    "prop_instrument": 1900, "prop_jerrycan": 900, "prop_kettle": 3200, "prop_ladder": 1800, "prop_metal_rack": 1500,
     "prop_pot": 600, "prop_shelves": 520, "prop_stool": 1100, "prop_tool_chest": 2600, "prop_toolbox": 1800,
     "prop_trash_can": 1100, "prop_wall_clock": 1000, "prop_wooden_crate": 480, "telephone": 3500,
 }

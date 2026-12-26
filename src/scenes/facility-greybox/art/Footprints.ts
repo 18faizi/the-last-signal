@@ -1,11 +1,10 @@
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
+import { pressedSnow } from './pressedSnow';
+import { nth } from './nth';
 import { SHADOWLESS, type LightZone } from './StationLights';
 import { snowNoise, type SnowHeight } from './Terrain';
 
@@ -39,12 +38,32 @@ function sole(u: number, v: number): number {
   return wall + tread + rim;
 }
 
+/** Evenly spaced places along a line through points. */
+export function* walkAlong(
+  points: ReadonlyArray<readonly [number, number]>,
+  step: number,
+): Generator<{ x: number; z: number; yaw: number; along: number }> {
+  let along = 0;
+  let next = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = nth(points, i - 1);
+    const [bx, bz] = nth(points, i);
+    const length = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(bx - ax, bz - az);
+    for (; next < along + length; next += step) {
+      const t = (next - along) / length;
+      yield { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw, along: next };
+    }
+    along += length;
+  }
+}
+
 /** Boot prints pressed into the snow; the oldest are the first to fill in. */
 export class Footprints {
   private readonly mesh: Mesh;
   private readonly positions: Float32Array;
   private readonly colors: Float32Array;
-  private readonly textures: DynamicTexture[] = [];
+  private readonly textures: BaseTexture[] = [];
   /** Prints pressed so far; tells tests that somebody has walked. */
   count = 0;
   private next = 0;
@@ -57,15 +76,16 @@ export class Footprints {
     zone: LightZone,
     physical: boolean,
     private readonly snow: SnowHeight,
+    private readonly capacity = COUNT,
   ) {
     const row = CELLS + 1;
     const corners = row * row;
-    this.positions = new Float32Array(COUNT * corners * 3);
-    this.colors = new Float32Array(COUNT * corners * 4);
-    const normals = new Float32Array(COUNT * corners * 3);
-    const uvs = new Float32Array(COUNT * corners * 2);
+    this.positions = new Float32Array(this.capacity * corners * 3);
+    this.colors = new Float32Array(this.capacity * corners * 4);
+    const normals = new Float32Array(this.capacity * corners * 3);
+    const uvs = new Float32Array(this.capacity * corners * 2);
     const indices: number[] = [];
-    for (let n = 0; n < COUNT; n++) {
+    for (let n = 0; n < this.capacity; n++) {
       for (let k = 0; k < corners; k++) {
         const i = n * corners + k;
         normals[i * 3 + 1] = 1;
@@ -95,7 +115,16 @@ export class Footprints {
     mesh.freezeWorldMatrix();
     mesh.alphaIndex = 10; // over every layer of the snow
     SHADOWLESS.add(mesh);
-    mesh.material = physical ? this.shaped(zone) : this.painted();
+    mesh.material = pressedSnow(
+      scene,
+      zone,
+      physical,
+      'footprint',
+      sole,
+      [96, 192],
+      [LENGTH, WIDTH],
+      this.textures,
+    );
     if (mesh.material !== null) mesh.material.backFaceCulling = false; // a left print is a mirrored right one
     zone.add(mesh);
     this.mesh = mesh;
@@ -139,14 +168,24 @@ export class Footprints {
       this.colors.set([1, 1, 1, depth], i * 4);
     }
     // The older half fades, so that prints never vanish at once.
-    for (let n = 0; n < COUNT / 2; n++) {
-      const old = ((this.next + 1 + n) % COUNT) * row * row;
-      const alpha = Math.min(this.colors[old * 4 + 3] ?? 0, (n / (COUNT / 2)) * 0.85);
+    for (let n = 0; n < this.capacity / 2; n++) {
+      const old = ((this.next + 1 + n) % this.capacity) * row * row;
+      const alpha = Math.min(this.colors[old * 4 + 3] ?? 0, (n / (this.capacity / 2)) * 0.85);
       for (let k = 0; k < row * row; k++) this.colors[(old + k) * 4 + 3] = alpha;
     }
-    this.next = (this.next + 1) % COUNT;
+    this.next = (this.next + 1) % this.capacity;
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions);
     this.mesh.updateVerticesData(VertexBuffer.ColorKind, this.colors);
+  }
+
+  /** Tracks that were here before: along a line, filled in here and there. */
+  trail(points: ReadonlyArray<readonly [number, number]>, depth: number): void {
+    for (const { x, z, yaw, along } of walkAlong(points, STRIDE)) {
+      const wander = 0.16 * Math.sin(along * 0.41) + 0.09 * Math.sin(along * 1.3 + 2);
+      const drifted = snowNoise(along * 0.13, points.length * 7.7);
+      const left = depth * Math.min(1, Math.max(0, (drifted - 0.2) * 3.2));
+      this.press(x + Math.cos(yaw) * wander, z - Math.sin(yaw) * wander, yaw, left);
+    }
   }
 
   clear(): void {
@@ -158,75 +197,5 @@ export class Footprints {
   dispose(): void {
     this.mesh.dispose(false, true);
     for (const texture of this.textures) texture.dispose();
-  }
-
-  /** Real relief, lit by moon and lamps like the snow around it. */
-  private shaped(zone: LightZone): PBRMaterial {
-    const material = new PBRMaterial('footprints', this.scene);
-    material.albedoColor = new Color3(0.72, 0.75, 0.8);
-    // Less of the sky reaches the bottom of a hollow.
-    material.albedoTexture = this.paint('footprint-shade', (u, v, height) => {
-      const open = Math.min(1, 0.7 + 0.3 * height(u, v));
-      return [open, open, Math.min(1, open * 1.03), 1];
-    });
-    material.metallic = 0;
-    material.roughness = 0.9;
-    material.environmentIntensity = zone.environmentIntensity * 0.75;
-    if (zone.environment !== null) material.reflectionTexture = zone.environment;
-    material.bumpTexture = this.paint('footprint-relief', (u, v, height) => {
-      const step = 1 / 96;
-      const slopeU = (height(u + step, v) - height(u - step, v)) * 11;
-      const slopeV = (height(u, v + step) - height(u, v - step)) * 6.3;
-      const length = Math.hypot(slopeU, slopeV, 1);
-      return [0.5 - slopeU / length / 2, 0.5 - slopeV / length / 2, 0.5 + 0.5 / length, 1];
-    });
-    material.opacityTexture = this.paint('footprint-mask', (u, v, height) => {
-      const edge = Math.min(u, 1 - u, v, 1 - v) * 14;
-      const dent = Math.min(1, edge, Math.abs(height(u, v) - 1) * 5);
-      return [1, 1, 1, dent];
-    });
-    material.zOffset = -4;
-    material.maxSimultaneousLights = 4;
-    return material;
-  }
-
-  private painted(): StandardMaterial {
-    const material = new StandardMaterial('footprints', this.scene);
-    material.diffuseColor = new Color3(0.3, 0.38, 0.52);
-    material.specularColor = Color3.Black();
-    material.opacityTexture = this.paint('footprint-mask', (u, v, height) => [
-      1,
-      1,
-      1,
-      Math.min(0.75, Math.max(0, 1 - height(u, v))),
-    ]);
-    material.zOffset = -4;
-    material.maxSimultaneousLights = 2;
-    return material;
-  }
-
-  private paint(
-    name: string,
-    colour: (
-      u: number,
-      v: number,
-      height: typeof sole,
-    ) => readonly [number, number, number, number],
-  ): DynamicTexture {
-    const [w, h] = [96, 192];
-    const texture = new DynamicTexture(name, { width: w, height: h }, this.scene, true);
-    const ctx = texture.getContext() as CanvasRenderingContext2D;
-    const image = ctx.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const c = colour((x + 0.5) / w, 1 - (y + 0.5) / h, sole);
-        for (let k = 0; k < 4; k++) image.data[(y * w + x) * 4 + k] = (c[k] ?? 0) * 255;
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-    texture.hasAlpha = name === 'footprint-mask';
-    texture.update(true);
-    this.textures.push(texture);
-    return texture;
   }
 }

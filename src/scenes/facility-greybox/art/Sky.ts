@@ -8,6 +8,7 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
+import { buildStars } from './Stars';
 
 const RADIUS = 420;
 
@@ -25,14 +26,18 @@ export class Sky {
     private readonly scene: Scene,
     artRoot: string,
     moonDirection: Vector3,
+    /** Fewer, larger stars, where the picture has fewer dots to show them. */
+    coarse = false,
   ) {
     const photo = new Texture(`${artRoot}sky/night.webp`, scene);
     photo.wrapV = Texture.CLAMP_ADDRESSMODE;
+    photo.level = Math.pow(1 / 6, 1 / 2.2); // stored brighter, for finer steps
     const night = this.glow('sky-dome', photo);
     night.backFaceCulling = false;
     const dome = this.band('sky-dome', 0, 90, RADIUS);
     dome.material = night;
     this.keep(dome, photo);
+    this.keep(buildStars(scene, RADIUS - 5, coarse ? 1500 : 2600, coarse ? 1.7 : 1));
 
     const moon = CreatePlane('sky-moon', { size: 26 }, scene);
     moon.position.copyFrom(moonDirection.scale(-(RADIUS - 30)));
@@ -46,8 +51,14 @@ export class Sky {
     range.wrapV = Texture.CLAMP_ADDRESSMODE;
     range.hasAlpha = true;
     const hills = this.glow('sky-mountains', range);
-    hills.opacityTexture = range;
-    range.level = 0.62;
+    // Its outline comes from a copy: dimming one picture for both would let
+    // the aurora shine through the rock.
+    const outline = range.clone();
+    outline.wrapV = Texture.CLAMP_ADDRESSMODE;
+    outline.hasAlpha = true;
+    this.textures.push(outline);
+    hills.opacityTexture = outline;
+    range.level = 0.8;
     hills.backFaceCulling = false;
     const strip = this.band('sky-mountains', -4, 26, RADIUS - 60);
     strip.material = hills;

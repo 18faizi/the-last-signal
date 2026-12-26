@@ -1,6 +1,6 @@
-"""figure.py: the one who stands out there. A tall person in the station's own
-hooded parka, arms a little too long, nothing in the hood. The coat is cloth
-that has been left to hang and then frozen. Used by outdoor.py (snow_figure).
+"""figure.py: the one who stands out there. A tall person in a sentry's long
+sheepskin coat, hood up, sleeves hanging past where the hands should end, and
+nothing in the hood. Used by outdoor.py (snow_figure).
 """
 import math
 
@@ -31,30 +31,6 @@ def join(*ds, k=0.05):
         h = np.clip(0.5 + 0.5 * (d - out) / k, 0, 1)
         out = d * (1 - h) + out * h - k * h * (1 - h)
     return out
-
-
-def torso(p):
-    return join(
-        capsule(p, (0, 0.01, 0.92), (0, 0, 1.36), 0.150, 0.172, 0.74),
-        capsule(p, (0, 0.012, 1.535), (0.175, 0.012, 1.475), 0.085, 0.068),
-        capsule(p, (0, 0.012, 1.535), (-0.175, 0.012, 1.475), 0.085, 0.068),
-        capsule(p, (0, 0.01, 1.5), (0, -0.01, 1.63), 0.085, 0.07), k=0.09)
-
-
-def arm(p, s, grow=0.0):
-    e, w = (s * 0.298, 0.05, 1.12), (s * 0.318, -0.03, 0.72)
-    return join(capsule(p, (s * 0.198, 0.012, 1.462), e, 0.068 + grow, 0.054 + grow),
-                capsule(p, e, w, 0.058 + grow, 0.05 + grow), k=0.02)
-
-
-def mitt(p, s):
-    return join(capsule(p, (s * 0.318, -0.03, 0.73), (s * 0.314, -0.05, 0.575), 0.040, 0.043, 1.25),
-                capsule(p, (s * 0.308, -0.055, 0.67), (s * 0.286, -0.095, 0.605), 0.020, 0.018), k=0.025)
-
-
-def leg(p, s):
-    return join(capsule(p, (s * 0.095, 0.0, 0.95), (s * 0.112, 0.004, 0.30), 0.105, 0.078),
-                capsule(p, (s * 0.112, 0.004, 0.33), (s * 0.115, 0.006, 0.20), 0.084, 0.088), k=0.03)
 
 
 def boot(p, s):
@@ -111,10 +87,6 @@ def tufts(material, count=420):
     ob = bpy.data.objects.new("tufts", me)
     bpy.context.collection.objects.link(ob)
     return ob
-
-
-def collar(p):
-    return np.maximum(capsule(p, (0, 0.0, 1.50), (0, -0.018, 1.66), 0.125, 0.105, 0.95), 1.49 - p[..., 2])
 
 
 # ---- Distance field to mesh (surface nets) -----------------------------------
@@ -204,105 +176,147 @@ def stuff(name, dark, light, rough, bump, scale):
     return m
 
 
-def coat(material, body):
-    """Cloth a size too big, hung on the body and left to fall."""
-    def field(p):
-        z = p[..., 2]
-        skirt = capsule(p, (0, 0.012, 0.40), (0, 0.01, 1.0), 0.232, 0.182, 0.80)
-        return join(torso(p) - 0.022, skirt, arm(p, 1, 0.022), arm(p, -1, 0.022), k=0.035)
-    ob = add("coat", field, (-0.45, -0.32, 0.1), (0.45, 0.32, 1.66), 0.0125, material)
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    gone = [f for f in bm.faces if (lambda c: (abs(c.x) < 0.248 and c.z < 0.455) or (abs(c.x) >= 0.248 and c.z < 0.735) or c.z > 1.595)(f.calc_center_median())]
-    bmesh.ops.delete(bm, geom=gone, context="FACES")
-    # Open down the front as far as the thigh, where the zip ends.
-    split = [e for e in bm.edges if len(e.link_faces) == 2 and all(abs(v.co.x) < 0.0126 and v.co.y < 0 and v.co.z < 0.74 for v in e.verts) and abs((e.verts[0].co - e.verts[1].co).z) > 0.006 and e.verts[0].co.x >= -0.003 and e.verts[1].co.x >= -0.003]
-    bmesh.ops.split_edges(bm, edges=split)
-    bm.to_mesh(ob.data)
-    bm.free()
-    hold = ob.vertex_groups.new(name="hold")
-    for v in ob.data.vertices:
-        z = v.co.z
-        w = min(1, max(0, (z - 1.49) / 0.06))
-        if w > 0:
-            hold.add([v.index], w, "REPLACE")
-    body.modifiers.new("hit", "COLLISION")
-    body.collision.thickness_outer, body.collision.cloth_friction = 0.006, 8
-    c = ob.modifiers.new("cloth", "CLOTH")
-    s = c.settings
-    s.quality, s.mass = 8, 0.35
-    s.tension_stiffness = s.compression_stiffness = 30
-    s.shear_stiffness, s.bending_stiffness, s.air_damping = 14, 7, 2
-    s.shrink_min = -0.035
-    s.vertex_group_mass = "hold"
-    s.pin_stiffness = 1
-    c.collision_settings.distance_min, c.collision_settings.collision_quality = 0.006, 3
-    c.collision_settings.use_self_collision, c.collision_settings.self_distance_min = True, 0.006
-    c.point_cache.frame_end = 60
-    # A little wind from the side while it freezes.
-    wind = bpy.data.objects.new("wind", None)
-    bpy.context.collection.objects.link(wind)
-    bpy.context.view_layer.objects.active = wind
-    wind.rotation_euler = (math.radians(80), 0, math.radians(60))
-    bpy.ops.object.select_all(action="DESELECT")
-    wind.select_set(True)
-    bpy.ops.object.forcefield_toggle()
-    wind.field.type, wind.field.strength, wind.field.noise = "WIND", 22, 1
-    for f in range(1, 61):
-        bpy.context.scene.frame_set(f)
-    bpy.context.view_layer.update()
-    settle = ob.modifiers.new("settle", "SMOOTH")
-    settle.factor, settle.iterations = 0.5, 3
-    apply(ob)
-    bpy.data.objects.remove(wind)
-    body.modifiers.clear()
-    # Pockets, the flap over the zip, cuffs and hem stand out a little.
+def drape(p):
+    """The coat: heavy hide that falls straight from the shoulders and breaks
+    into deep folds lower down, hanging a little to one side in the wind."""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    low = np.clip((1.25 - z) / 1.1, 0, 1)
+    q = p.copy()
+    q[..., 0] = x - 0.030 * low ** 2
+    q[..., 1] = y - 0.035 * low ** 2
+    turn = np.arctan2(q[..., 1] / 0.8, q[..., 0])
+    fold = np.sin(7 * turn + 0.9 * np.sin(2.1 * z + 0.4) + 1.3) * 0.6 + np.sin(12 * turn - 1.7 * z + 2.0) * 0.28
+    fold += 0.5 * np.sin(4 * turn + 2.2 * z)
+    skirt = capsule(q, (0, 0.012, 0.02), (0, 0.004, 1.16), 0.300, 0.196, 0.80) - 0.052 * low ** 1.1 * fold
+    chest = join(capsule(p, (0, 0.01, 1.05), (0, 0, 1.36), 0.196, 0.190, 0.80),
+                 capsule(p, (0, 0.012, 1.55), (0.205, 0.014, 1.455), 0.105, 0.088),
+                 capsule(p, (0, 0.012, 1.55), (-0.205, 0.014, 1.440), 0.105, 0.088), k=0.10)
+    # Cloth pulled down from the shoulders: long shallow creases.
+    chest = chest - 0.006 * np.sin(31 * x + 5 * z) * np.clip((1.42 - z) / 0.25, 0, 1)
+    return join(chest, skirt, k=0.08)
+
+
+def sleeve(p, s):
+    """Long enough to cover the hand, crushed into rings where it bends."""
+    a, e, w = (s * 0.222, 0.012, 1.445), (s * 0.312, 0.045, 1.07), (s * 0.322, -0.035, 0.60)
+    d = join(capsule(p, a, e, 0.094, 0.078), capsule(p, e, w, 0.078, 0.090), k=0.04)
+    z = p[..., 2] + 0.25 * s * p[..., 0] + 0.3 * p[..., 1]
+    bend = np.exp(-(((p[..., 2] - 1.06) / 0.15) ** 2)) + 0.8 * np.exp(-(((p[..., 2] - 0.72) / 0.10) ** 2))
+    return d - 0.0085 * bend * np.sin(74 * z + 1.7 * np.sin(9 * p[..., 0]) + s) - 0.004 * np.sin(23 * z)
+
+
+def front(z):
+    """Where one side of the coat laps over the other."""
+    return 0.040 + 0.012 * np.sin(3.1 * z) - 0.030 * np.clip((1.25 - z) / 1.1, 0, 1) ** 2
+
+
+def shell(p):
+    d = join(drape(p), sleeve(p, 1), sleeve(p, -1), k=0.026)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    # The lap: a step down one side of the opening.
+    step = np.clip((front(z) - x) / 0.012, 0, 1) * np.clip((x + 0.30) / 0.2, 0, 1) * (y < 0)
+    d = d - 0.010 * step
+    # Turned-out wool at the hem and the cuffs.
+    hem = 0.105 + 0.022 * np.sin(5 * x + 2) + 0.02 * y
+    wool = np.exp(-(((z - hem - 0.035) / 0.030) ** 2)) * (np.abs(x) < 0.40)
+    for s in (1, -1):
+        wool = wool + np.exp(-(((z - 0.560) / 0.030) ** 2)) * (s * x > 0.215)
+    d = d - 0.016 * np.clip(wool, 0, 1) * (1 + 0.5 * np.sin(61 * x + 40 * y) * np.sin(57 * z))
+    return np.maximum(d, np.where(np.abs(x) > 0.225, np.where(z < 0.62, 0.528 - z, d), hem - z))
+
+
+def coat(hide):
+    return add("coat", shell, (-0.50, -0.40, 0.02), (0.50, 0.42, 1.70), 0.0105, hide, 1)
+
+
+def show_wool(ob):
+    """Marks where the wool shows, for the material to fade towards."""
     me = ob.data
-    n = len(me.vertices)
-    co, no = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32)
-    me.vertices.foreach_get("co", co)
-    me.vertices.foreach_get("normal", no)
-    co, no = co.reshape(-1, 3), no.reshape(-1, 3)
-    def patch(x, z, w, h, edge=0.010):
-        d = np.maximum(np.abs(np.abs(co[:, 0]) - x) - w, np.abs(co[:, 2] - z) - h)
-        return np.clip(0.5 - d / edge, 0, 1) * (no[:, 1] < -0.3)
-    lift = 0.012 * patch(0.115, 0.98, 0.062, 0.085) + 0.006 * patch(0.115, 1.055, 0.068, 0.022)
-    lift += 0.009 * patch(0.105, 1.33, 0.048, 0.055) + 0.005 * patch(0.105, 1.38, 0.054, 0.018)
-    lift += 0.008 * np.clip(0.5 - (np.abs(co[:, 0] - 0.008) - 0.026) / 0.008, 0, 1) * (no[:, 1] < -0.3)
-    lift += 0.006 * ((np.abs(co[:, 0]) > 0.248) & (co[:, 2] < 0.78))
-    co += no * lift[:, None]
-    me.vertices.foreach_set("co", co.ravel())
-    m = ob.modifiers.new("thick", "SOLIDIFY")
-    m.thickness, m.offset = 0.007, -1
-    apply(ob)
-    ob.data.shade_smooth()
-    return ob
+    at = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", at)
+    p = at.reshape(-1, 3).astype(float)
+    x, y, z = p.T
+    arm = np.minimum(sleeve(p, 1), sleeve(p, -1)) < drape(p)
+    ragged = 0.010 * np.sin(47 * x + 31 * y) + 0.006 * np.sin(113 * x - 67 * y)
+    hem = 0.105 + 0.022 * np.sin(5 * x + 2) + 0.02 * y + 0.062 + ragged
+    k = np.where(arm, np.clip((0.592 + ragged - z) / 0.02, 0, 1), np.clip((hem - z) / 0.022, 0, 1))
+    me.attributes.new("wool", "FLOAT", "POINT").data.foreach_set("value", k.astype(np.float32))
+
+
+def fade(m, colour, dark):
+    """Towards wool where the coat is marked for it."""
+    t = m.node_tree
+    b = t.nodes["Principled BSDF"]
+    mark, mix, wool = (t.nodes.new(k) for k in ("ShaderNodeAttribute", "ShaderNodeMix", "ShaderNodeMix"))
+    curls = t.nodes.new("ShaderNodeTexNoise")
+    geo = next(n for n in t.nodes if n.type == "NEW_GEOMETRY")
+    curls.inputs["Scale"].default_value, curls.inputs["Detail"].default_value = 85, 4
+    t.links.new(geo.outputs["Position"], curls.inputs[0])
+    wool.data_type = mix.data_type = "RGBA"
+    wool.inputs[6].default_value, wool.inputs[7].default_value = (*dark, 1), (*colour, 1)
+    t.links.new(curls.outputs[0], wool.inputs[0])
+    mark.attribute_name = "wool"
+    t.links.new(mark.outputs["Fac"], mix.inputs[0])
+    t.links.new(b.inputs["Base Color"].links[0].from_socket, mix.inputs[6])
+    t.links.new(wool.outputs[2], mix.inputs[7])
+    t.links.new(mix.outputs[2], b.inputs["Base Color"])
+
+
+def toggles(material):
+    """Wooden pegs that hold the coat shut."""
+    out = []
+    for z in (1.40, 1.22, 1.04, 0.86):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.009, depth=0.062, rotation=(0, math.radians(84), 0))
+        ob = bpy.context.object
+        x = float(front(z)) - 0.012
+        # Out from the middle until the coat's surface is met.
+        y = next(-0.5 + 0.002 * k for k in range(250) if shell(np.array([[x, -0.5 + 0.002 * k, z]]))[0] < 0)
+        ob.location = (x, y - 0.006, z)
+        bpy.context.view_layer.update()
+        ob.data.transform(ob.matrix_world)
+        ob.matrix_world.identity()
+        ob.data.materials.append(material)
+        out.append(ob)
+    return out
 
 
 def build():
-    cloth = stuff("coat", (0.020, 0.022, 0.020), (0.046, 0.048, 0.040), 0.92, 0.5, 320)
-    trousers = stuff("trousers", (0.012, 0.013, 0.016), (0.026, 0.027, 0.030), 0.9, 0.5, 260)
-    leather = stuff("leather", (0.014, 0.011, 0.009), (0.036, 0.028, 0.021), 0.62, 0.4, 90)
-    fur = stuff("fur", (0.030, 0.026, 0.021), (0.105, 0.092, 0.075), 0.95, 1.0, 140)
+    hide = stuff("hide", (0.022, 0.017, 0.012), (0.060, 0.047, 0.034), 0.78, 0.6, 210)
+    fade(hide, (0.17, 0.15, 0.118), (0.035, 0.030, 0.023))
+    wool = stuff("wool", (0.045, 0.039, 0.030), (0.125, 0.110, 0.088), 0.97, 1.0, 150)
+    cloth = stuff("cloth", (0.012, 0.013, 0.012), (0.030, 0.031, 0.027), 0.92, 0.5, 320)
+    leather = stuff("leather", (0.005, 0.0045, 0.004), (0.014, 0.012, 0.010), 0.55, 0.4, 90)
+    peg = stuff("peg", (0.05, 0.034, 0.02), (0.10, 0.07, 0.042), 0.6, 0.2, 60)
     void = stuff("void", (0.0008, 0.0008, 0.001), (0.0012, 0.0012, 0.0015), 1.0, 0, 20)
-    inner = add("inner", lambda p: join(torso(p), arm(p, 1), arm(p, -1), leg(p, 1), leg(p, -1), k=0.03),
-                (-0.45, -0.3, 0.12), (0.45, 0.3, 1.75), 0.016, trousers)
-    skin = coat(cloth, inner)
-    parts = [inner, skin]
+    skin = coat(hide)
+    parts = [skin]
     for s in (1, -1):
         parts.append(add("boot", lambda p, s=s: boot(p, s), (s * 0.12 - 0.12, -0.28, -0.02), (s * 0.12 + 0.12, 0.14, 0.36), 0.009, leather))
-        parts.append(add("mitt", lambda p, s=s: mitt(p, s), (s * 0.31 - 0.1, -0.18, 0.49), (s * 0.31 + 0.1, 0.06, 0.84), 0.008, leather))
-    parts.append(add("collar", collar, (-0.2, -0.2, 1.44), (0.2, 0.2, 1.82), 0.011, cloth))
+    # A tall collar of the same wool, turned up round the hood.
+    turned = lambda p: np.maximum(np.maximum(
+        capsule(p, (0, 0.02, 1.48), (0, 0.022, 1.72), 0.165, 0.146, 0.98),
+        -capsule(p, (0, -0.012, 1.40), (0, -0.02, 1.86), 0.112, 0.122, 1.05)),
+        np.maximum(1.50 - p[..., 2], p[..., 2] - 1.655 - 0.30 * p[..., 1] - 0.012 * np.sin(17 * p[..., 0] + 1))) - 0.008
+    parts.append(add("collar", turned, (-0.22, -0.22, 1.42), (0.22, 0.22, 1.82), 0.010, wool))
     parts.append(add("hood", lambda p: hood(p)[0], (-0.2, -0.3, 1.5), (0.2, 0.24, 1.98), 0.0095, cloth))
-    parts.append(add("ruff", ruff, (-0.2, -0.32, 1.5), (0.2, 0.06, 1.98), 0.0068, fur, 1))
+    parts.append(add("ruff", ruff, (-0.2, -0.32, 1.5), (0.2, 0.06, 1.98), 0.0068, wool, 1))
     # Spend the triangles where they show: the coat's folds and the outline.
-    for o, most in zip(parts, (900, 6200, 420, 300, 420, 300, 300, 1100, 700)):
+    for o, most in zip(parts, (8600, 260, 260, 900, 1000, 600)):
         m = o.modifiers.new("d", "DECIMATE")
         m.ratio = min(1, most / sum(len(f.vertices) - 2 for f in o.data.polygons))
         apply(o)
-    parts.append(tufts(fur))
-    dark = add("void", lambda p: blob(p, (0, -0.045, 1.725), (0.083, 0.108, 0.112)), (-0.14, -0.2, 1.58), (0.14, 0.12, 1.88), 0.012, void)
-    parts.append(dark)
+    show_wool(skin)
+    parts += toggles(peg)
+    parts.append(tufts(wool, 520))
+    # Nobody in there: the far wall of a hollow, not a face.
+    hollow = add("void", lambda p: blob(p, (0, -0.040, 1.722), (0.092, 0.122, 0.120)), (-0.14, -0.2, 1.56), (0.14, 0.14, 1.90), 0.012, void)
+    bm = bmesh.new()
+    bm.from_mesh(hollow.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < -0.075], context="FACES")
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(hollow.data)
+    bm.free()
+    parts.append(hollow)
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:
         o.select_set(True)
@@ -311,7 +325,7 @@ def build():
         o.data.uv_layers.new(name="UVMap")
     bpy.context.view_layer.objects.active = skin
     bpy.ops.object.join()
-    # He leans, very slightly, as nobody standing at ease does.
+    # It leans, very slightly, as nobody standing at ease does.
     skin.data.transform(Matrix.Rotation(math.radians(1.6), 4, "Y"))
     skin.data.transform(Matrix.Scale(1.03, 4))
     return skin

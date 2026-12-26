@@ -35,7 +35,7 @@ export const SURFACES = {
   wallPeel: { texture: 'paint_peel', tile: 3.4, tint: '#d0cdba', bump: 1.2 },
   dadoPeel: { texture: 'paint_peel', tile: 2.9, tint: '#5d7862', roughness: 0.8, bump: 1.2 },
   floorWorn: { texture: 'tiles_worn', tile: 1.9, tint: '#c9c6b8', roughness: 0.8 },
-  concrete: { texture: 'concrete', tile: 3, tint: '#cfd0cb' },
+  concrete: { texture: 'concrete', tile: 3, tint: '#bcc6d2' },
   concreteStained: { texture: 'concrete_stained', tile: 2.6, tint: '#d8d4cc' },
   concreteBlock: { texture: 'concrete_block', tile: 2.4, tint: '#c4c9cc' },
   concreteSlab: { texture: 'concrete_slab', tile: 3, tint: '#c9cdd0' },

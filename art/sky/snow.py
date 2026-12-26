@@ -1,5 +1,5 @@
 """snow.py OUT: a seamless 6 m patch of wind-packed snow, and one of snow
-trodden by boots and sledges. Both come from height fields, so colour, bumps
+trodden long ago. Both come from height fields, so colour, bumps
 and roughness agree with each other."""
 import sys
 import numpy as np
@@ -66,40 +66,18 @@ packed = 0.012 * base + 0.0075 * sheet + 0.0003 * crust
 packed = blur(packed, 1.4)
 save("snow", packed, np.zeros((N, N)), 0.82 + 0.05 * np.tanh(crust) * 0.5)
 
-# The same snow after boots: overlapping prints, scuffs and thrown crumbs.
+# The same snow after many boots and much wind: soft hollows, no single print.
+# Prints that can be read are laid by the game, where somebody walked.
 prints = 0.5 * packed + 0.007 * spectrum(2.4, 0.8, 0.05, 1, 0, 8)
 y, x = np.mgrid[0:N, 0:N].astype(np.float32)
 px = N / SIDE
-
-
-def boot(cx, cy, angle, deep, left):
-    """One 30 cm print with a heel, a waist and a barred sole."""
+steps = np.zeros((N, N))
+for k in range(150):
+    cx, cy, a = rng.random() * N, rng.random() * N, rng.normal(0, 0.5)
     dx, dy = (x - cx + N / 2) % N - N / 2, (y - cy + N / 2) % N - N / 2
-    box = (np.abs(dx) < 0.28 * px) & (np.abs(dy) < 0.28 * px)
-    dx, dy = dx[box] / px, dy[box] / px
-    c, s = np.cos(angle), np.sin(angle)
-    along, side = dx * c + dy * s, (-dx * s + dy * c) * (1 if left else -1)
-    half = 0.047 - 0.012 * np.exp(-(((along + 0.03) / 0.035) ** 2)) + 0.006 * np.clip(along / 0.1, -1, 1)
-    side = side - 0.012 * np.clip(along / 0.12, 0, 1)
-    end = np.sqrt(np.clip(1 - (along / 0.155) ** 4, 0, 1))
-    edge = np.abs(side) - half * end
-    edge = np.where(np.abs(along) > 0.155, np.maximum(edge, (np.abs(along) - 0.155)), edge)
-    inside = 1 / (1 + np.exp(edge / 0.0032))
-    bars = 0.0032 * np.tanh(3 * np.sin(along * 2 * np.pi / 0.026)) * (np.abs(along + 0.045) > 0.016)
-    rim = np.exp(-(((edge - 0.012) / 0.011) ** 2)) * 0.006
-    prints[box] = prints[box] * (1 - 0.75 * inside) + (-deep + bars) * inside + rim * (0.5 + 0.5 * np.sin(along * 40 + cx))
-
-
-for walk in range(13):
-    ang = (0 if walk % 2 else np.pi) + rng.normal(0, 0.16)
-    cx, cy = rng.random(2) * N
-    for i in range(9):
-        left = i % 2
-        c, s = np.cos(ang), np.sin(ang)
-        lx, ly = cx + (-s if left else s) * 0.1 * px, cy + (c if left else -c) * 0.1 * px
-        boot(lx % N, ly % N, ang + rng.normal(0, 0.09), 0.012 + 0.016 * rng.random(), left)
-        ang += rng.normal(0, 0.05)
-        cx, cy = cx + c * 0.72 * px, cy + s * 0.72 * px
+    along, side = (dx * np.cos(a) + dy * np.sin(a)) / px, (-dx * np.sin(a) + dy * np.cos(a)) / px
+    steps -= (0.006 + 0.012 * rng.random()) * np.exp(-((along / 0.17) ** 2) - (side / 0.085) ** 2)
+prints += wrap_at(steps, 22 * np.clip(ridges, -2, 2), 22 * np.clip(base, -2, 2))
 crumbs = np.clip(spectrum(0.8, 0.06, 0.01, 1, 0, 12) - 1.9, 0, 2) * 0.004 * np.clip(spectrum(2.2, 1.5, 0.1, 1, 0, 15), 0, 1.5)
 trod = blur(prints + crumbs, 0.9) + 0.0003 * spectrum(1.2, 0.05, 0.004, 1, 0, 13)
 dirt = np.clip(spectrum(2.2, 1.5, 0.06, 1, 0, 14) * 0.16 + 0.12 - trod * 6, 0, 0.6)

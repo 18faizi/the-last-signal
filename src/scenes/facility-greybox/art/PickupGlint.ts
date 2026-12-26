@@ -51,7 +51,7 @@ export class PickupGlint {
 
   /** Attached to the pickup, so it goes out when the item is collected. */
   add(pickup: AbstractMesh): void {
-    const glint = CreatePlane(`${pickup.name}-glint`, { size: 0.5 }, this.scene);
+    const glint = CreatePlane(`${pickup.name}-glint`, { size: 0.3 }, this.scene);
     glint.material = this.material;
     glint.parent = pickup;
     glint.billboardMode = AbstractMesh.BILLBOARDMODE_ALL;
@@ -62,13 +62,15 @@ export class PickupGlint {
 
   update(deltaSeconds: number): void {
     this.seconds += deltaSeconds;
-    const pulse = 0.72 + 0.28 * Math.sin(this.seconds * 3.2);
+    // A glint now and then, as if something caught the light: not a lamp.
+    const beat = (this.seconds % 3.4) / 3.4;
+    const pulse = 0.14 + 0.86 * Math.exp(-(((beat - 0.5) / 0.09) ** 2));
     for (const glint of this.glints) {
       if (glint.parent?.isEnabled() !== true) continue;
       const distance = Vector3.Distance(this.camera.globalPosition, glint.getAbsolutePosition());
       glint.isVisible = distance < RANGE;
       // Dimmer up close, so it never hides what it points out.
-      glint.visibility = pulse * Math.min(1, 0.35 + distance / 4);
+      glint.visibility = pulse * Math.min(0.85, 0.15 + distance / 7);
       glint.scaling.setAll(0.8 + distance / 12);
     }
   }

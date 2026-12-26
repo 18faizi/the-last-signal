@@ -31,7 +31,9 @@ import { Exhaust } from './Exhaust';
 import { Weather } from './Weather';
 import { Footprints } from './Footprints';
 import { buildFacades, STACKS } from './Facades';
+import { buildDrifts } from './Drifts';
 import { buildFences } from './Fences';
+import { layOldTracks } from './OldTracks';
 import { HandControl } from '../../../game/interaction/HandControl';
 import {
   FINISHED_ROOM_IDS,
@@ -53,7 +55,7 @@ import { SHADOWLESS, StationLights, type LightZone } from './StationLights';
 import { applyOutdoorLight } from './OutdoorLight';
 import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
-import { buildTerrain, groundHeight, type SnowHeight } from './Terrain';
+import { buildTerrain, groundHeight, type Rect, type SnowHeight } from './Terrain';
 import { buildWindows, WINDOW_OPENINGS } from './Windows';
 import type { TelephoneModel } from '../presence/DutyPhone';
 import {
@@ -195,6 +197,15 @@ export class FacilityArt {
     const structure = named(STRUCTURE).filter((m) => !SUPERSEDED.test(m.name));
     skinStructure(scene, structure, this.surfaces, lights, FINISHED_ZONES, WINDOW_OPENINGS);
     const snowHeight = buildTerrain(scene, this.surfaces, outside, this.tier.detail);
+    const piers = named(/pillar|fac-lamp-|fac-barrier-|stanchion|booth-step|doorstep/).map(
+      (mesh): Rect => {
+        mesh.computeWorldMatrix(true);
+        const { minimumWorld: a, maximumWorld: b } = mesh.getBoundingInfo().boundingBox;
+        return [a.x, a.z, b.x, b.z];
+      },
+    );
+    buildDrifts(scene, this.surfaces, outside, snowHeight, piers, this.tier.detail);
+    this.cleanups.push(layOldTracks(scene, outside, this.tier.pbr, snowHeight));
     buildFences(scene, named(/^fac-fence-/), this.surfaces, outside);
     buildFacades(scene, this.surfaces, lights.zone('outside'));
     this.updateWindows = buildWindows(
@@ -227,7 +238,7 @@ export class FacilityArt {
       () => camera.globalPosition,
     );
 
-    const sky = new Sky(scene, artRootFor(this.tier), lights.moon.direction);
+    const sky = new Sky(scene, artRootFor(this.tier), lights.moon.direction, !this.tier.pbr);
     this.sky = sky;
     this.cleanups.push(() => sky.dispose());
     this.ticks.push((seconds, now) => sky.update(seconds, now, signalStrength()));

@@ -105,12 +105,12 @@ def gate(name, w, h):
     for y in (-lh / 2 + r, -0.12, lh / 2 - r):
         a.cyl(r * 0.92, lw - 2 * r, (0, y, 0), "galvanised", "x", sides=18)
     # Welded mesh.
-    n = 17
+    n = 13
     for i in range(1, n):
-        a.cyl(0.0028, lh - 0.06, (-lw / 2 + lw * i / n, 0, 0.003), "galvanised", sides=6, bevel=0)
-    m = 30
+        a.cyl(0.0042, lh - 0.06, (-lw / 2 + lw * i / n, 0, 0.003), "galvanised", sides=6, bevel=0)
+    m = 23
     for i in range(1, m):
-        a.cyl(0.0028, lw - 0.06, (0, -lh / 2 + lh * i / m, -0.003), "galvanised", "x", sides=6, bevel=0)
+        a.cyl(0.0042, lw - 0.06, (0, -lh / 2 + lh * i / m, -0.003), "galvanised", "x", sides=6, bevel=0)
     a.box((0.20, 0.30, 0.055), (-(lw / 2 - 0.13), -0.08, 0), "steel_dark", bevel=0.006)
     lever(a, -(w / 2 - 0.12), -0.05, 0.055)
     for s in (-1, 1):

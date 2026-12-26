@@ -101,7 +101,7 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   geo.wall('booth-wall-w-lintel', { cx: -20, cy: 2.6, cz: 4.8, w: 0.3, h: 0.8, d: 1 });
 
   // Doorstep, with a slope hidden under the snow up to it.
-  geo.floor('booth-step', { cx: -20.45, cy: 0, cz: 4.8, w: 0.6, d: 1.3 });
+  geo.floor('booth-step', { cx: -20.45, cy: -0.15, cz: 4.8, w: 0.6, d: 1.3, h: 0.6 });
   const slope = geo.course.box('fac-ramp-booth-step', {
     width: 1.3,
     height: 0.1,

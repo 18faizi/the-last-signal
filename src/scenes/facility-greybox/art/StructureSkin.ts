@@ -223,6 +223,7 @@ function finishFor(zone: ZoneId, side: Side, name: string, y: number): SurfaceId
   if (/^fac-step-/.test(name) && side === 'floor' && zone !== 'outside') return 'treadPlate';
   const finish = FINISHES[zone];
   if (zone === 'outside') {
+    if (/doorstep|booth-step/.test(name)) return 'concrete'; // swept, and trodden bare
     if (side !== 'wall') return finish[side];
     return EXTERIOR.find(([pattern]) => pattern.test(name))?.[1] ?? finish.wall;
   }

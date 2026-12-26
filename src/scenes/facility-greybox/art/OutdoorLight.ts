@@ -11,6 +11,14 @@ const EVEN_FADE = '!max\\(0\\.,1\\.0-length\\(direction\\)\\/range\\);';
 const SQUARE_FADE = '(0.3183/max(0.04,dot(direction,direction)));';
 
 /**
+ * Its lamp heads stop at a hard line; real ones fade out towards the side.
+ * (The new text must not match the old: matches are replaced one by one.)
+ */
+const HARD_CONE = '!if \\(cosAngle>=lightDirection\\.w\\)';
+const SOFT_CONE =
+  'attenuation*=smoothstep(lightDirection.w,lightDirection.w+0.45,cosAngle);if (lightDirection.w<=cosAngle)';
+
+/**
  * Lets the simple materials of phones add up light as light. Left alone they
  * add display colours and cut off at white, so that moonlit snow under a
  * lamp comes out cyan and pink. With this they follow the full materials,
@@ -40,6 +48,7 @@ export class OutdoorLightPlugin extends MaterialPluginBase {
       pow(max(emissiveColor, ${v}(0.0)), ${v}(2.2)), ${v}(1.0 / 2.2))`;
     return {
       [EVEN_FADE]: SQUARE_FADE,
+      [HARD_CONE]: SOFT_CONE,
       CUSTOM_FRAGMENT_BEFORE_FOG:
         language === ShaderLanguage.WGSL
           ? `color = vec4f(${light}, color.a);`

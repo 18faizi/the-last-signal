@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "wallPeel", "dadoPeel", "dadoGreen", "dadoBrown", "stripe", "ceiling", "steel", "galvanised", "floorCheck", "floorWorn", "treadPlate")
-for name in ("sectors", "chalk", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork", "roster", "letter", "travel", "dials", "clock"):
+for name in ("sectors", "chalk", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork", "roster", "letter", "travel", "dials", "clock", "clock_gmt", "clock_msk"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 # ================================================================ the shell
@@ -193,7 +193,7 @@ r.sheet("sectors", (-2.325, 1.925, 16.184), (1.66, 1.06), "sectors", wall=0, wei
 r.sheet("rota", (-6.25, 1.72, 16.158), (0.21, 0.297), "rota", wall=0, curl=0.01, weight=1.8, tilt=0.03)
 r.sheet("order", (-6.55, 1.68, 16.158), (0.21, 0.297), "order", wall=0, curl=0.016, weight=1.8, tilt=-0.02)
 for i, x in enumerate((-8.35, -7.85, -7.35)):  # three zones, three clocks
-    r.clock((x, 2.2, 16.16), 0, 1.15)
+    r.clock((x, 2.2, 16.16), 0, 1.15, ("clock_gmt", "clock", "clock_msk")[i])
     r.box("zone", (x - 0.13, 1.93, 16.15), (x + 0.13, 1.99, 16.158), "black", 0.002)
 # West wall: cabinets between the distribution board and the receiver.
 for i in range(3):

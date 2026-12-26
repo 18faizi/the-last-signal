@@ -94,6 +94,8 @@ export const ZONE_SPECS: readonly ZoneSpec[] = [
     lights: [
       // Entrance of the generator building.
       { position: new Vector3(43.5, 3.1, -7.2), color: BULB, intensity: 13, range: 16 },
+      // Over the door of the control building.
+      { position: new Vector3(0.56, 2.75, 11.1), color: BULB, intensity: 9, range: 13 },
       ...FLOOD_MASTS.map(({ x, z, yaw }) => ({
         position: new Vector3(x, 5.05, z),
         color: FLOOD,

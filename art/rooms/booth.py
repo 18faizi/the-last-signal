@@ -176,7 +176,7 @@ for i, (x, z, a, k) in enumerate(((-15.9, 7.1, 0.5, "sheet"), (-16.7, 8.6, 2.2, 
 r.sky_layer = "battery"
 bg = r.scene.world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.02, 0.035, 0.07, 1)
-r.light("battery", "SPOT", (-13.93, 1.42, 7.98), 46, (1, 0.6, 0.27), 0.03, aim=(-14.2, 0.9, 7.86), cone=2.1)
+r.light("battery", "SPOT", (-13.93, 1.42, 7.98), 17, (1, 0.6, 0.27), 0.03, aim=(-14.2, 0.9, 7.86), cone=2.1)
 r.light("battery", "POINT", (-13.93, 1.40, 7.98), 1.2, (1, 0.6, 0.27), 0.03)
 # Floodlight and moon through the windows and the open door.
 r.light("battery", "SPOT", (-26, 5.2, 3.0), 2600, (0.5, 0.68, 1), 0.25, aim=(-17, 0.6, 7.6), cone=1.0)

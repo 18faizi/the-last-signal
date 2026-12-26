@@ -45,8 +45,8 @@ for x in (41.6, 44.9, 48.2, 51.5):
         a, b = Z0 + (Z1 - Z0) * i / n, Z0 + (Z1 - Z0) * (i + 1) / n
         up = i % 2 == 0
         r.tube("web", [(x, C - (0.42 if up else 0.06), a), (x, C - (0.06 if up else 0.42), b)], 0.014, "darkiron", 0.3, 6, smooth_path=False)
-r.box("hoist-beam", (X0, 3.2, 1.9), (X1, 3.34, 2.0), "yellow", 0.006, 0.6)
-r.box("hoist-flange", (X0, 3.18, 1.86), (X1, 3.2, 2.04), "yellow", 0.003, 0.5)
+r.box("hoist-beam", (X0, 3.2, 1.9), (X1, 3.34, 2.0), "crane", 0.006, 0.9)
+r.box("hoist-flange", (X0, 3.18, 1.86), (X1, 3.2, 2.04), "crane", 0.003, 0.7)
 r.box("hoist", (45.8, 2.86, 1.83), (46.12, 3.16, 2.07), "red", 0.03, 1)
 r.tube("chain", [(45.96, 2.88, 1.95), (45.96, 2.2, 1.95)], 0.012, "iron", 0.5)
 r.tube("hook", [(45.96, 2.2, 1.95), (45.99, 2.1, 1.95), (45.93, 2.05, 1.95), (45.9, 2.12, 1.95)], 0.014, "iron", 0.6)
@@ -58,7 +58,7 @@ for i, (z, rad, m) in enumerate(((5.68, 0.045, "red"), (5.55, 0.03, "cream"), (5
     run(r, [(X0, 2.92, z), (X1 - 0.1 - i * 0.12, 2.92, z), (X1 - 0.1 - i * 0.12, 2.92, -1.6), (X1 - 0.1 - i * 0.12, F, -1.6)], rad, m)
 hangers(r, [(x, 2.96, 5.5) for x in (41, 43.4, 46, 48.4, 51, 53)], C)
 for x in (44.0, 48.0):  # fuel to each set, exhaust to the roof
-    run(r, [(x + 1.2, 2.92, 5.44), (x + 1.2, 2.92, 4.5), (x + 1.2, 0.6, 4.5), (x + 1.2, 0.6, 4.2)], 0.018, "pipegreen")
+    run(r, [(x + 1.2, 2.92, 5.44), (x + 1.2, 2.92, 4.5), (x + 1.2, 0.6, 4.5), (x + 1.2, 0.6, 3.5)], 0.018, "pipegreen")
     r.box("plinth", (x - 1.75, F, 2.25), (x + 1.75, F + 0.09, 4.35), "floorConcrete", 0.012)
     r.box("edge", (x - 1.75, F + 0.085, 2.25), (x + 1.75, F + 0.093, 2.3), "yellow", 0)
     r.ghost("generator", (x, 1.15, 3.3), 0)
@@ -93,7 +93,14 @@ r.model("prop_extinguisher", (42.35, F, 5.55), N)
 r.model("prop_fire_alarm", (42.3, 1.6, 5.79), N)
 r.clock((51.6, 2.55, 5.78), N, 1.2)
 r.model("prop_trash_can", (40.6, F, 5.35), E, 0.8)
-r.box("mat", (43.2, F, 4.75), (50.4, F + 0.014, 5.62), "black", 0.004, 0.6)
+# Ribbed rubber to stand on while switching, laid in three lengths.
+for i, (a, b, off) in enumerate(((43.2, 45.55, 0.0), (45.62, 48.0, 0.035), (48.06, 50.4, -0.02))):
+    r.box("mat", (a, F, 4.76 + off), (b, F + 0.008, 5.6 + off), "rubber", 0.003, 1.2)
+    for k in range(26):
+        z = 4.785 + off + k * 0.0315
+        r.box("rib", (a + 0.03, F + 0.007, z), (b - 0.03, F + 0.0125, z + 0.014), "rubber", 0, 0.3)
+    for z in (4.77 + off, 5.57 + off):
+        r.box("edging", (a + 0.004, F + 0.007, z), (b - 0.004, F + 0.0105, z + 0.02), "mustard", 0, 0.4)
 
 # --------------------------------------------------- workbench, east side
 r.box("bench-top", (53.05, 1.0, -0.9), (53.8, 1.06, 2.9), "wood", 0.008, 1.1)

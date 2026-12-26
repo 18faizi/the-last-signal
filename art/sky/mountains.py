@@ -38,10 +38,18 @@ def grow():
     r, az = np.hypot(x, y), np.arctan2(x, y)
     warp = value_noise((N, N), 260, 3) - 0.5
     # Flat valley round the station; it opens to a fjord behind the road.
-    reach = 1050 + 700 * warp + 2600 * np.exp(-(((np.angle(np.exp(1j * (az + 1.75)))) / 0.42) ** 2))
+    reach = 1350 + 1500 * warp + 2600 * np.exp(-(((np.angle(np.exp(1j * (az + 1.75)))) / 0.42) ** 2))
     reach += 1500 * np.exp(-(((np.angle(np.exp(1j * (az - 2.75)))) / 0.2) ** 2))
     lift = np.clip((r - reach) / 1500, 0, 1)
-    lift = 11 * lift * lift * (3 - 2 * lift) * (0.45 + 0.85 * value_noise((N, N), 330, 8, 3))
+    # One great peak beyond the station, a lesser one across the road from it,
+    # low passes between: no range is the same height all the way round.
+    turn = lambda a: np.angle(np.exp(1j * (az - a)))
+    bell = lambda a, w: np.exp(-((turn(a) / w) ** 2))
+    tall = 0.42 + 0.55 * value_noise((N, N), 420, 8, 3)
+    tall += 0.95 * bell(1.22, 0.17) * np.exp(-(((r - 3600) / 1300) ** 2))
+    tall += 0.55 * bell(2.32, 0.2) + 0.5 * bell(-0.5, 0.25) + 0.4 * bell(-2.6, 0.3)
+    tall *= 1 - 0.62 * bell(1.83, 0.13) - 0.6 * bell(0.35, 0.16) - 0.5 * bell(-1.2, 0.2)
+    lift = 11 * lift * lift * (3 - 2 * lift) * tall
     h = lift * 5 + value_noise((N, N), 90, 5) * 14 * (0.1 + lift / 11)
     base = lift <= 0.04
     base[0], base[-1], base[:, 0], base[:, -1] = True, True, True, True
@@ -223,7 +231,13 @@ def render(h):
     L(bump.outputs[0], b.inputs["Normal"])
     far, mix, air = new("ShaderNodeCameraData"), new("ShaderNodeMixShader"), new("ShaderNodeEmission")
     air.inputs[0].default_value, air.inputs[1].default_value = (0.055, 0.09, 0.15, 1), 0.9
-    haze = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", far.outputs["View Distance"], -1 / 7500), 0))
+    split = new("ShaderNodeSeparateXYZ")
+    L(geo.outputs["Position"], split.inputs[0])
+    # Cold air lies in the valley: the foot of a slope is paler than its top.
+    low = calc("EXPONENT", calc("MULTIPLY", split.outputs[2], -1 / 170), 0)
+    thick = calc("MULTIPLY_ADD", low, 1.7, 0.75)
+    way = calc("MULTIPLY", calc("MULTIPLY", far.outputs["View Distance"], -1 / 6200), thick)
+    haze = calc("SUBTRACT", 1.0, calc("EXPONENT", way, 0))
     out_ = t.nodes["Material Output"]
     L(haze, mix.inputs[0])
     L(b.outputs[0], mix.inputs[1])

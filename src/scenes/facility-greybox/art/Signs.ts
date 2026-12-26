@@ -77,7 +77,7 @@ export const SIGNS: readonly SignSpec[] = [
   {
     zone: 'generator',
     lines: ['GENERATOR CONTROLS', 'START PROCEDURE ON PANEL'],
-    at: [47, 3.2, 5.78],
+    at: [47, 3.2, 5.7],
     yaw: N,
     width: 1.9,
   },

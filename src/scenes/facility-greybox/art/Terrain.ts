@@ -6,10 +6,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import { SHADOWLESS, type LightZone } from './StationLights';
 import { SURFACES, type SurfaceMaterials } from './Surfaces';
 
-type Rect = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
+export type Rect = readonly [minX: number, minZ: number, maxX: number, maxZ: number];
 
 /** Buildings: the ground passes below their floors. */
-const FOOTPRINTS: readonly Rect[] = [
+export const FOOTPRINTS: readonly Rect[] = [
   [-10.2, 11.8, 10.2, 27.2],
   [39.8, -6.2, 54.2, 6.2],
   [37.8, -24.2, 58.2, -9.8],
@@ -21,7 +21,7 @@ const FOOTPRINTS: readonly Rect[] = [
 const PATHS: readonly Rect[] = [
   [-65, -4.6, -19, 4.6],
   [-19.5, -1.6, 61, 1.6],
-  [-3.6, 1, -0.4, 12],
+  [-0.9, 1, 2, 12],
   [41.4, -10, 44.6, 1],
   [-14, 1, -10.5, 3.9],
   [22, -26, 25, -22],
@@ -51,6 +51,10 @@ const X0 = -230;
 const X1 = 250;
 const Z0 = -215;
 const Z1 = 215;
+
+/** Metres outside every trodden way; 0 on one. */
+export const awayFromPaths = (x: number, z: number): number =>
+  Math.min(...PATHS.map((r) => distance(r, x, z)));
 
 function distance([minX, minZ, maxX, maxZ]: Rect, x: number, z: number): number {
   const dx = Math.max(minX - x, 0, x - maxX);
@@ -185,10 +189,9 @@ export function buildTerrain(
       if (at(i, j) < -0.3) return 0;
       const core = Math.max(...ROADS.map((r) => inset(r, x, z)));
       if (core <= 0) return 0;
-      // Wheels keep two strips barer than the rest.
-      const rut = Math.exp(-(((Math.abs(z) - 0.95) / 0.42) ** 2));
-      const patchy = fbm(x * 0.45 + 40, z * 0.8);
-      return smooth(0, 1.4, core) * smooth(0.5, 0.95, patchy * 0.75 + rut * 0.42);
+      // Blown bare here and there.
+      const patchy = fbm(x * 0.23 + 40, z * 0.45);
+      return 0.55 * smooth(0, 1.4, core) * smooth(0.66, 0.9, patchy);
     },
   };
   const layers: readonly Cover[] =

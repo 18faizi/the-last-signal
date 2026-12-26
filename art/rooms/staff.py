@@ -264,24 +264,53 @@ for x0, x1 in ((46.2, 46.55), (47.45, 47.8), (49.6, 49.95), (50.85, 51.2)):  # c
         ob.data.flip_normals()
 r.tube("rod", [(46.1, 2.37, Z0 + 0.09), (47.9, 2.37, Z0 + 0.09)], 0.012, "brass", 0.5, smooth_path=False)
 r.tube("rod", [(49.5, 2.37, Z0 + 0.09), (51.3, 2.37, Z0 + 0.09)], 0.012, "brass", 0.5, smooth_path=False)
-# A line of washing strung across the room, stiff with cold.
-r.tube("line", [(43.2, 2.3, -19.7), (47.5, 2.16, -19.75), (51.8, 2.3, -19.8)], 0.004, "linen", 0.3, 4)
-rnd = random.Random(31)
-for i, (x, w, h, m) in enumerate(((44.6, 0.5, 0.62, "linen"), (45.5, 0.36, 0.5, "rag"), (46.3, 0.42, 0.74, "coat"), (48.5, 0.7, 0.9, "linen"), (49.5, 0.3, 0.42, "blanket"))):
-    faces, nx, ny = [], 10, 8
-    p = rnd.uniform(0, 6)
-    pt = lambda i, j: (x - w / 2 + w * i / nx, 2.2 + 0.018 * abs(x - 47.5) - h * j / ny, -19.75 + 0.07 * (j / ny) * math.sin(i * 1.1 + p) + 0.02 * math.sin(i * 0.6 + j * 0.5 + p))
-    for a in range(nx):
-        for b in range(ny):
-            faces.append([(pt(a, b), None), (pt(a + 1, b), None), (pt(a + 1, b + 1), None), (pt(a, b + 1), None)])
+# A line of washing, forgotten: it sags between its hooks and each piece
+# hangs over it in folds that open towards the hem.
+SAG = lambda x: 2.34 - 0.26 * math.sin(math.pi * (x - 43.2) / 8.6)
+LINE = lambda x: -19.7 - 0.1 * (x - 43.2) / 8.6
+r.tube("line", [(43.2 + 8.6 * k / 14, SAG(43.2 + 8.6 * k / 14), LINE(43.2 + 8.6 * k / 14)) for k in range(15)], 0.0055, "linen", 0.3, 5)
+for x in (43.2, 51.8):
+    r.tube("hook", [(x, SAG(x), LINE(x)), (x, SAG(x) + 0.09, LINE(x)), (x, C, LINE(x))], 0.007, "iron", 0.3, 6, smooth_path=False)
+
+
+def washing(x, wide, long, mat, seed, legs=False):
+    """A towel, sheet or pair of long johns pegged along its top."""
+    rnd = random.Random(seed)
+    nx, ny = max(12, round(wide / 0.035)), 14
+    p, q, folds = rnd.uniform(0, 6), rnd.uniform(0, 6), rnd.uniform(2.2, 3.4)
+    pegs = [x - wide / 2 + 0.02, x + wide / 2 - 0.02] + ([x] if wide > 0.55 else [])
+
+    def pt(i, j):
+        u, v = i / nx, j / ny
+        a = x - wide / 2 + wide * u
+        # Cloth droops a little between its pegs and gathers towards them.
+        near = min(abs(a - k) for k in pegs)
+        top = SAG(a) - 0.004 - 0.05 * min(1, near / 0.2) ** 1.5
+        swing = (0.008 + 0.05 * v**0.8) * math.sin(2 * math.pi * folds * u + p + 0.5 * v)
+        swing += 0.018 * v * math.sin(4.1 * folds * u + q)
+        narrow = 1 - 0.07 * v - (0.10 * v if legs else 0)
+        hem = 0.025 * math.sin(3 * u + q) * v
+        return (x + (a - x) * narrow, top - long * v * (1 - 0.02 * math.sin(6 * u + p)) + hem, LINE(a) + swing)
+
+    keep = lambda i, j: not (legs and j > ny * 0.36 and abs((i + 0.5) / nx - 0.5) < 0.09)
+    faces = [
+        [(pt(i, j), None), (pt(i + 1, j), None), (pt(i + 1, j + 1), None), (pt(i, j + 1), None)]
+        for i in range(nx) for j in range(ny) if keep(i, j)
+    ]
     for side in (-1, 1):
-        ob = r.mesh("washing", faces, m, 0.7, smooth=True)
+        ob = r.mesh("washing", faces, mat, 1.0, smooth=True)
         r._tidy(ob.data)
         # Each face looks away from the cloth's other side.
-        if ob.data.polygons[0].normal.dot(P(0, 0, side)) < 0:
+        if sum(f.normal.dot(P(0, 0, side)) for f in ob.data.polygons) < 0:
             ob.data.flip_normals()
         r._unwrap(ob)
         ob.data.transform(Matrix.Translation(P(0, 0, 0.004 * side)))
+    for k in pegs:
+        r.box("peg", (k - 0.006, SAG(k) - 0.045, LINE(k) - 0.012), (k + 0.006, SAG(k) + 0.03, LINE(k) + 0.012), "pale", 0.002, 0.4)
+
+
+for k, (x, wide, long, mat, legs) in enumerate(((44.5, 0.42, 1.0, "linen", True), (45.25, 0.36, 0.5, "rag", False), (46.35, 0.95, 0.72, "blanket", False), (47.35, 0.12, 0.34, "coat", False), (47.55, 0.12, 0.36, "coat", False), (48.7, 0.78, 0.95, "linen", False), (49.75, 0.34, 0.46, "rag", False))):
+    washing(x, wide, long, mat, 40 + k, legs)
 papers(r, F, ((46.8, -17.0), (42.4, -16.4), (54.6, -16.6), (48.2, -20.8)), ("letter", "sheet", "form"), 15)
 r.model("prop_boots", (46.5, F, -22.2), 0.5)
 

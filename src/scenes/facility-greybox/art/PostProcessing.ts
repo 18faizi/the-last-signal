@@ -31,6 +31,9 @@ export class PostProcessing {
     image.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
     image.exposure = tier.pbr ? 1.7 : 1.15;
     image.contrast = 1.12;
+    // Half a step of noise breaks up the bands in long, dark gradients.
+    image.ditheringEnabled = true;
+    image.ditheringIntensity = 1 / 255;
     if (!tier.bloom) return;
 
     if (tier.ambientOcclusion && SSAO2RenderingPipeline.IsSupported) {
@@ -53,8 +56,8 @@ export class PostProcessing {
     pipeline.samples = tier.preset === 'high' ? 4 : 1;
     pipeline.fxaaEnabled = true;
     pipeline.bloomEnabled = true;
-    pipeline.bloomThreshold = 0.82;
-    pipeline.bloomWeight = 0.38;
+    pipeline.bloomThreshold = 1.05;
+    pipeline.bloomWeight = 0.32;
     pipeline.bloomKernel = 72;
     pipeline.bloomScale = 0.5;
     pipeline.grainEnabled = true;

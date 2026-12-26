@@ -298,20 +298,22 @@ def more(out, typed):
     d.text((310, 700), "IN THE GENERATOR HALL", font=SANS(34), fill=(40, 36, 32), anchor="mm")
     im.save(f"{out}/ears.png")
 
-    # A wall clock's face. They all stopped together.
-    im, d = aged(512, 512, (214, 210, 196), 29)
-    for k in range(60):
-        a, long = k * math.pi / 30, k % 5 == 0
-        d.line([256 + 236 * math.sin(a), 256 - 236 * math.cos(a), 256 + (212 if long else 224) * math.sin(a), 256 - (212 if long else 224) * math.cos(a)], fill=(30, 30, 30), width=8 if long else 3)
-    for k in range(1, 13):
-        a = k * math.pi / 6
-        d.text((256 + 176 * math.sin(a), 256 - 176 * math.cos(a)), str(k), font=SANS(50), fill=(30, 30, 30), anchor="mm")
-    d.text((286, 340), "STATION TIME", font=SANS(15), fill=(60, 60, 58), anchor="mm")
-    for turn, long, wide in ((3 + 33 / 60, 118, 15), (33 / 5, 188, 10)):
-        a = turn * math.pi / 6
-        d.line([256 - 34 * math.sin(a), 256 + 34 * math.cos(a), 256 + long * math.sin(a), 256 - long * math.cos(a)], fill=(24, 24, 24), width=wide)
-    d.ellipse([244, 244, 268, 268], fill=(24, 24, 24))
-    im.save(f"{out}/clock.png")
+    # A wall clock's face. They all stopped together: the control room's other
+    # two were set to London and Moscow, so only their hours differ.
+    for name, hours, words in (("clock", 0, "STATION TIME"), ("clock_gmt", -1, "G.M.T."), ("clock_msk", 2, "MOSCOW")):
+        im, d = aged(512, 512, (214, 210, 196), 29)
+        for k in range(60):
+            a, long = k * math.pi / 30, k % 5 == 0
+            d.line([256 + 236 * math.sin(a), 256 - 236 * math.cos(a), 256 + (212 if long else 224) * math.sin(a), 256 - (212 if long else 224) * math.cos(a)], fill=(30, 30, 30), width=8 if long else 3)
+        for k in range(1, 13):
+            a = k * math.pi / 6
+            d.text((256 + 176 * math.sin(a), 256 - 176 * math.cos(a)), str(k), font=SANS(50), fill=(30, 30, 30), anchor="mm")
+        d.text((256, 350), words, font=SANS(24), fill=(60, 60, 58), anchor="mm")
+        for turn, long, wide in ((3 + hours + 33 / 60, 118, 15), (33 / 5, 188, 10)):
+            a = turn * math.pi / 6
+            d.line([256 - 34 * math.sin(a), 256 + 34 * math.cos(a), 256 + long * math.sin(a), 256 - long * math.cos(a)], fill=(24, 24, 24), width=wide)
+        d.ellipse([244, 244, 268, 268], fill=(24, 24, 24))
+        im.save(f"{out}/{name}.png")
 
     # Tape labels and radio dials for equipment faces.
     im = Image.new("RGB", (512, 512), (52, 58, 54))

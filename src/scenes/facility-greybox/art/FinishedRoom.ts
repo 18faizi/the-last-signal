@@ -66,6 +66,7 @@ export class FinishedRoom {
   readonly meshes: readonly AbstractMesh[];
   private readonly textures: Texture[] = [];
   private readonly art: PlacedArt;
+  private readonly cladding: AbstractMesh[] = [];
   private visible = true;
   private held = true;
 
@@ -93,6 +94,8 @@ export class FinishedRoom {
       if (surface === OUTSIDE_FINISH) {
         mesh.material = surfaces.get(surface, outside);
         outside.add(mesh);
+        mesh.setParent(null); // seen from anywhere, whether or not the room is
+        this.cladding.push(mesh);
         continue;
       }
       if (mesh.material?.name === 'prints') {

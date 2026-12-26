@@ -240,6 +240,9 @@ export class ArtLibrary {
       simple.ambientColor.setAll(0.13);
       simple.specularColor.setAll(0.04);
       simple.alpha = material.alpha;
+      // Thin sheet parts, such as wheel discs, are drawn from behind too.
+      simple.backFaceCulling = material.backFaceCulling;
+      simple.twoSidedLighting = material.twoSidedLighting;
       simple.maxSimultaneousLights = this.tier.maxLightsPerSurface;
       return simple;
     }

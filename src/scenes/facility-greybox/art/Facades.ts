@@ -461,11 +461,11 @@ export function buildFacades(scene: Scene, surfaces: SurfaceMaterials, outside: 
   const hanging = finish(raw('facade-ice', ice), 'facade-ice');
   if (hanging) {
     const material = new StandardMaterial('facade-ice', scene);
-    material.diffuseColor = new Color3(0.42, 0.52, 0.62);
-    material.emissiveColor = new Color3(0.03, 0.045, 0.06);
+    material.diffuseColor = new Color3(0.5, 0.54, 0.58);
+    material.emissiveColor = new Color3(0.012, 0.015, 0.018);
     material.specularColor = new Color3(0.9, 0.95, 1);
     material.specularPower = 220;
-    material.alpha = 0.72;
+    material.alpha = 0.55;
     material.backFaceCulling = false;
     material.maxSimultaneousLights = 2;
     hanging.material = material;

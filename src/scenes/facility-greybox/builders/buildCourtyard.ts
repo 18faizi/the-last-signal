@@ -22,7 +22,7 @@ export function buildCourtyard(ctx: FacilitySceneContext): void {
   geo.floor('path-ew', { cx: 21, cy: 0.02, cz: 0, w: 80, d: 3, h: 0.05 });
 
   // Service path (north-south from gate to control building)
-  geo.floor('path-ns-ctrl', { cx: -2, cy: 0.02, cz: 6, w: 3, d: 12, h: 0.05 });
+  geo.floor('path-ns-ctrl', { cx: 0.56, cy: 0.02, cz: 6, w: 3, d: 12, h: 0.05 });
 
   // Path to generator
   geo.floor('path-gen', { cx: 40, cy: 0.02, cz: 0, w: 20, d: 3, h: 0.05 });
@@ -54,16 +54,8 @@ export function buildCourtyard(ctx: FacilitySceneContext): void {
     geo.course.pillar(`fac-lamp-${i}`, new Vector3(x, 2.5, 3.5), 0.15, 5);
   }
 
-  // Exterior stairs block toward control building
-  geo.stairs('exterior-ctrl', {
-    x0: -2,
-    y0: 0,
-    z0: 11.2,
-    stepW: 3,
-    stepH: 0.2,
-    stepD: 0.4,
-    count: 2,
-  });
+  // Doorstep of the control building: low enough to walk over
+  geo.floor('doorstep-ctrl', { cx: 0.56, cy: -0.2, cz: 11.25, w: 1.9, d: 1.1, h: 0.55 });
 
   // Low concrete barriers along south edge of compound
   for (let i = 0; i < 5; i++) {

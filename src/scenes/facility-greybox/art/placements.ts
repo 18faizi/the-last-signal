@@ -22,6 +22,7 @@ const W = -Math.PI / 2; // faces -X
 export const PLACEMENTS: Readonly<Partial<Record<ZoneId, readonly Placement[]>>> = {
   outside: [
     ['bulkhead_lamp', 43.5, 3.2, -6.21, N],
+    ['bulkhead_lamp', 0.56, 2.72, 11.79, N],
     ['snow_truck', -53, -0.2, 7.5, 0],
     ['tunnel_hatch', 10, 0.02, 0, 0.2],
     ['barrier_arm', -38, 0, -4.8, E],
