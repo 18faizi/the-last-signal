@@ -1,3 +1,4 @@
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { nth } from './nth';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -54,7 +55,12 @@ import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
 import { buildTerrain, groundHeight, type SnowHeight } from './Terrain';
 import { buildWindows, WINDOW_OPENINGS } from './Windows';
-import { FACILITY_THREAT_FIXTURES, PHONE_DUTY_DESK } from '../threat/facilityThreatDefinitions';
+import type { TelephoneModel } from '../presence/DutyPhone';
+import {
+  FACILITY_THREAT_FIXTURES,
+  LIGHT_ROOFTOP_WARNING,
+  PHONE_DUTY_DESK,
+} from '../threat/facilityThreatDefinitions';
 import { ROOM_PLANS, type RoomPlan } from '../rooms/roomPlans';
 import { FLOOD_MASTS, zoneAt, type ZoneId } from './zones';
 
@@ -398,6 +404,9 @@ export class FacilityArt {
       }
     }
   }
+
+  /** The telephone on the duty desk, once it is in place. */
+  telephone: TelephoneModel | null = null;
 
   private readonly generators: PlacedArt[] = [];
 
@@ -870,7 +879,18 @@ export class FacilityArt {
     const phone = FACILITY_THREAT_FIXTURES.find(({ id }) => id === PHONE_DUTY_DESK);
     if (phone !== undefined) {
       const at = new Vector3(phone.position.x, 0.925, phone.position.z);
-      this.place('telephone', control, at, 0, { drawDistance: 26 });
+      const art = this.place('telephone', control, at, 0, { live: ['handset', 'cord'] });
+      const [handset, cord] = [art.part('handset'), art.part('cord')];
+      if (handset === undefined || cord === undefined) return;
+      const reach = CreateBox(
+        'duty-phone-reach',
+        { width: 0.3, height: 0.24, depth: 0.27 },
+        this.scene,
+      );
+      reach.position.copyFrom(at).addInPlaceFromFloats(0, 0.12, 0);
+      reach.visibility = 0;
+      const socket = at.add(new Vector3(-0.1, 0.018, -0.055));
+      this.telephone = { reach, handset, cord, socket };
     }
   }
 
@@ -937,11 +957,29 @@ export class FacilityArt {
         }
       });
     }
-    // Warning lights keep their own behaviour; only their boxes are redrawn.
+    // Warning lights keep their own behaviour, inside a real lamp. The one on
+    // the duty desk is gone: the telephone rings instead.
     for (const mesh of blockout) {
-      if (!mesh.name.startsWith('fg-threat-light-')) continue;
-      mesh.scaling.setAll(0.42);
-      mesh.visibility = 1;
+      const id = mesh.name.replace('fg-threat-light-', '');
+      if (id === mesh.name) continue;
+      mesh.isVisible = false;
+      const signal = mesh.material;
+      if (id === PHONE_DUTY_DESK || !(signal instanceof StandardMaterial)) continue;
+      const roof = id === LIGHT_ROOFTOP_WARNING;
+      const { x, y, z } = mesh.position;
+      const art = this.place(
+        'bulkhead_lamp',
+        this.lights.zone(roof ? 'outside' : 'control'),
+        roof ? new Vector3(x, 7.9, 16.83) : new Vector3(x, y + 0.13, z),
+        roof ? N : 0,
+        { live: ['tube'], drawDistance: 60 },
+      );
+      if (!roof) art.root.rotation.x = Math.PI / 2; // on the ceiling
+      for (const glass of art.materials('tube')) {
+        if (glass instanceof StandardMaterial || glass instanceof PBRMaterial) {
+          this.ticks.push(() => glass.emissiveColor.copyFrom(signal.emissiveColor));
+        }
+      }
     }
   }
 

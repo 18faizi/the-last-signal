@@ -57,6 +57,12 @@ export class AudioSynth {
         return this.createThreatPursuit(sampleRate);
       case 'threat_distortion':
         return this.createThreatDistortion(sampleRate);
+      case 'phone_ring':
+        return this.createPhoneRing(sampleRate);
+      case 'phone_line':
+        return this.createPhoneLine(sampleRate);
+      case 'phone_breath':
+        return this.createPhoneBreath(sampleRate);
     }
   }
 
@@ -275,6 +281,75 @@ export class AudioSynth {
       const freq = 440 - t * 280;
       const creak = Math.sin(2 * Math.PI * freq * t) * (Math.random() * 0.3 + 0.7);
       buf[i] = creak * env * 0.75;
+    }
+    return this.encodeWav(buf, sr);
+  }
+
+  /** A clapper between two brass gongs, and what they go on humming. */
+  private static createPhoneRing(sr: number): string {
+    const buf = new Float32Array(Math.floor(sr * 2.4));
+    const strikes = 26;
+    for (let k = 0; k < strikes; k++) {
+      const from = Math.floor(k * 0.045 * sr);
+      const base = k % 2 === 0 ? 1130 : 1395;
+      for (const [ratio, level, fade] of [
+        [1, 0.5, 5],
+        [2.74, 0.3, 9],
+        [5.2, 0.14, 18],
+      ] as const) {
+        const turn = (2 * Math.PI * base * ratio) / sr;
+        for (let i = 0; from + i < buf.length; i++) {
+          const loud = level * Math.exp((-fade * i) / sr);
+          if (loud < 0.002) break;
+          buf[from + i] = (buf[from + i] ?? 0) + loud * Math.sin(turn * i);
+        }
+      }
+    }
+    for (let i = 0; i < buf.length; i++) {
+      const end = Math.min(1, (buf.length - i) / (sr * 0.2));
+      buf[i] = Math.tanh((buf[i] ?? 0) * 0.55) * 0.85 * end;
+    }
+    return this.encodeWav(buf, sr);
+  }
+
+  /** An open line: mains hum, a little hiss, the odd crackle. */
+  private static createPhoneLine(sr: number): string {
+    const buf = new Float32Array(Math.floor(sr * 4));
+    let hiss = 0;
+    let crackle = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const t = i / sr;
+      hiss += 0.35 * ((Math.random() * 2 - 1) * 0.5 - hiss);
+      if (Math.random() < 2.2 / sr) crackle = Math.random() * 0.7;
+      crackle *= 0.986;
+      const hum = 0.1 * Math.sin(2 * Math.PI * 100 * t) + 0.05 * Math.sin(2 * Math.PI * 300 * t);
+      buf[i] = hum + hiss * 0.24 + crackle * (Math.random() * 2 - 1);
+    }
+    this.applySeamlessCrossfade(buf, Math.floor(sr * 0.2));
+    return this.encodeWav(buf, sr);
+  }
+
+  /** In, and slowly out again, through a carbon microphone. */
+  private static createPhoneBreath(sr: number): string {
+    const buf = new Float32Array(Math.floor(sr * 3.7));
+    const swell = (t: number, from: number, to: number, peak: number): number => {
+      const x = (t - from) / (to - from);
+      if (x <= 0 || x >= 1) return 0;
+      return x < peak ? Math.sin((Math.PI / 2) * (x / peak)) ** 2 : ((1 - x) / (1 - peak)) ** 1.6;
+    };
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const t = i / sr;
+      const inward = swell(t, 0.1, 1.25, 0.7);
+      const outward = swell(t, 1.65, 3.6, 0.22);
+      const pitch = 1250 * inward + (820 - 60 * t) * outward + 500;
+      const f = 2 * Math.sin((Math.PI * pitch) / sr);
+      const high = (Math.random() * 2 - 1) * (inward * 0.55 + outward) - low - 0.55 * band;
+      band += f * high;
+      low += f * band;
+      const flutter = 1 + 0.18 * Math.sin(2 * Math.PI * 23 * t) * outward;
+      buf[i] = Math.tanh(band * 0.8 * flutter) * 0.75;
     }
     return this.encodeWav(buf, sr);
   }

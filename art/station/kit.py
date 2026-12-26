@@ -338,9 +338,12 @@ class Asset:
         bm = bmesh.new()
         uv = bm.loops.layers.uv.new("src")
         w, h = size[0] / 2, size[1] / 2
-        f = bm.faces.new([bm.verts.new(v) for v in ((-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0))])
-        for loop, c in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            loop[uv].uv = c
+        corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+        if kw.get("round"):
+            corners = [(math.cos(k * math.pi / 24), math.sin(k * math.pi / 24)) for k in range(48)]
+        f = bm.faces.new([bm.verts.new((x * w, y * h, 0)) for x, y in corners])
+        for loop, (x, y) in zip(f.loops, corners):
+            loop[uv].uv = (0.5 + x / 2, 0.5 + y / 2)
         key = os.path.basename(path)
         if bake:
             m = surface(key, (1, 1, 1), image=path, wear=kw.get("wear", 0.25), rust=kw.get("rust", 0.15), rough=kw.get("rough", 0.5), grime=0.5, bump=0.05)

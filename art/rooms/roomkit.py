@@ -31,7 +31,7 @@ METAL = {
     "sofa|throw_pillows|prop_cardboard|prop_trash_bag|prop_gloves|round_wooden|prop_table$|prop_boots": 0.0,
     "prop_thermos|prop_a4|prop_note_pad|vintage_suitcase|prop_boombox|book_|retro_multimeter|prop_pencil": 0.0,
     "prop_gas_mask|prop_medical|electric_stove|prop_stapler|prop_fire_alarm|wheelchair|long_life|prop_bean": 0.2,
-    "desk_supervisor|prop_chair|SchoolChair|prop_shelves|prop_television|filing|drawer_cabinet|industrial_storage": 0.3,
+    "desk_supervisor|metal_office_desk|prop_chair|SchoolChair|prop_shelves|prop_television|filing|drawer_cabinet|industrial_storage": 0.3,
 }
 
 PAPERS = {"form", "sheet", "grid", "letter", "menu", "order", "roster", "rota", "sectors", "start", "calendar", "sticky"}
@@ -311,6 +311,7 @@ class Room:
             pivot = (turn @ o.matrix_world).translation.copy()
             if tris:
                 self._thin(o, max(24, int(count[o.name] * share)))
+            self._level(o)
             o.parent = None
             o.matrix_world = Matrix.Identity(4)
             own = (parts or {}).get(re.sub(r"\.\d+$", "", o.name))
@@ -411,6 +412,14 @@ class Room:
         m.ratio = limit / tris
         with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
             bpy.ops.object.modifier_apply(modifier="thin")
+
+    def _level(self, ob):
+        """Big flat faces keep their own normal and rounded edges take the
+        turn; otherwise a desk top reflects as a fan of triangles."""
+        m = ob.modifiers.new("level", "WEIGHTED_NORMAL")
+        m.weight, m.keep_sharp, m.thresh = 50, True, 0.01
+        with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+            bpy.ops.object.modifier_apply(modifier="level")
 
     def _unwrap(self, ob):
         bpy.ops.object.select_all(action="DESELECT")

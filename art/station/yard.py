@@ -117,25 +117,88 @@ def console_desk(name, w, h, d, drawers=True, skirt=False):
 
 
 def telephone():
+    """Rotary set. `handset` lifts off; `cord` is a straight coil of 0.25 m
+    along +Y, which the game stretches between the two; `wheel` turns."""
     a = Asset("telephone")
     m = "bakelite"
-    bm = bmesh.new()
-    prof = [(-0.105, 0.0, 0.09), (0.105, 0.0, 0.09), (0.095, 0.05, 0.055), (0.075, 0.095, 0.0), (0.07, 0.105, -0.05), (-0.07, 0.105, -0.05), (-0.075, 0.095, 0.0), (-0.095, 0.05, 0.055)]
-    a.box((0.21, 0.03, 0.20), (0, 0.018, 0), m, bevel=0.012, seg=4)
-    a.box((0.17, 0.075, 0.14), (0, 0.06, -0.012), m, rot=(0.35, 0, 0), bevel=0.025, seg=5)
-    bm.free()
-    t = (math.radians(-52), 0, 0)
-    a.cyl(0.055, 0.012, (0, 0.079, 0.052), "chrome", rot=(math.radians(-35), 0, 0), sides=48)
-    for k in range(10):
-        q = k * math.pi / 6 + 0.6
-        a.cyl(0.0085, 0.004, (0.038 * math.cos(q), 0.0795 + 0.004 + 0.038 * math.sin(q) * 0.57, 0.0555 - 0.038 * math.sin(q) * 0.82 + 0.004), "ceramic", rot=(math.radians(-35), 0, 0), sides=16, bevel=0)
-    a.tube([(-0.10, 0.145, -0.035), (-0.05, 0.165, -0.035), (0.05, 0.165, -0.035), (0.10, 0.145, -0.035)], 0.0125, m, sides=16, bend=0.04)
+    # The body: rounded sections stacked from the foot up to the cradle.
+    bm, rows, n = bmesh.new(), [], 56
+    for y, w, d, z in (
+        (0.004, 0.109, 0.101, 0), (0.008, 0.113, 0.105, 0), (0.017, 0.114, 0.106, 0), (0.022, 0.111, 0.103, 0), (0.026, 0.105, 0.097, 0),
+        (0.04, 0.098, 0.087, -0.003), (0.06, 0.087, 0.071, -0.010), (0.08, 0.077, 0.054, -0.017), (0.097, 0.070, 0.040, -0.024),
+        (0.108, 0.066, 0.031, -0.029), (0.114, 0.061, 0.026, -0.031), (0.116, 0.052, 0.020, -0.031),
+    ):
+        row = []
+        for k in range(n):
+            c, q = math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n)
+            fold = (abs(c) ** 4.5 + abs(q) ** 4.5) ** (-1 / 4.5)
+            row.append(bm.verts.new((w * c * fold, y, z + d * q * fold)))
+        rows.append(row)
+    for low, high in zip(rows, rows[1:]):
+        for k in range(n):
+            bm.faces.new((low[k], low[(k + 1) % n], high[(k + 1) % n], high[k]))
+    bm.faces.new(rows[-1])
+    bm.faces.new(rows[0])
+    a.add(bm, m)
+    for x in (-0.085, 0.085):
+        for z in (-0.075, 0.075):
+            a.cyl(0.009, 0.006, (x, 0.003, z), "rubber", sides=14)
+    # The dial lies on the sloping front.
+    lean = math.radians(-46)
+    rot, up, out = (lean, 0, 0), Vector((0, math.cos(lean), math.sin(lean))), Vector((0, -math.sin(lean), math.cos(lean)))
+    on = lambda u, v, w: tuple(Vector((0, 0.0645, 0.0585)) + Vector((u, 0, 0)) + up * v + out * w)
+    a.cyl(0.0535, 0.012, on(0, 0, 0.001), m, rot=rot, sides=56, bevel=0.002)
+    a.cyl(0.0505, 0.004, on(0, 0, 0.008), "chrome", rot=rot, sides=56, bevel=0.001)
+    face = Image.new("RGB", (768, 768), "#0c0b0a")
+    pen = ImageDraw.Draw(face)
+    pen.ellipse((8, 8, 760, 760), fill="#d8d0ba")
+    angles = [math.radians(62 + k * 28.5) for k in range(10)]
+    for k, q in enumerate(angles):
+        at = (384 + 384 * 0.755 * math.cos(q), 384 - 384 * 0.755 * math.sin(q))
+        pen.text(at, str((k + 1) % 10), "#16140f", ImageFont.truetype(FONT, 74), anchor="mm")
+    a.decal(face, (0.094, 0.094), on(0, 0, 0.0104), rot, name="numbers", round=True, wear=0.1, rust=0.1, rough=0.35)
+    # The finger stop reaches in from the rim.
+    q = math.radians(-24)
+    spoke = lambda r, w: on(r * math.cos(q), r * math.sin(q), w)
+    a.tube([spoke(0.052, 0.008), spoke(0.050, 0.0175), spoke(0.032, 0.0165)], 0.0016, "chrome", sides=10, bend=0.004)
+    # Rest for the handset.
     for s in (-1, 1):
-        a.lathe([(0, 0.0), (0.028, 0.0), (0.03, 0.02), (0.014, 0.036), (0, 0.036)], (s * 0.10, 0.112, -0.035), m, 28)
-        a.box((0.018, 0.035, 0.05), (s * 0.058, 0.115, -0.035), m, bevel=0.006)
-    pts = [(-0.10 - 0.012 * math.cos(k * 1.3) - k * 0.0012, 0.105 - k * 0.0016 if k < 60 else 0.009, -0.035 + 0.012 * math.sin(k * 1.3) + k * 0.0006) for k in range(62)]
-    a.tube(pts, 0.0028, "rubber", sides=6, bend=0.004)
-    a.finish(512)
+        for z in (-0.056, -0.006):
+            a.box((0.017, 0.03, 0.009), (s * 0.05, 0.125, z), m, bevel=0.004, seg=3)
+        a.cyl(0.0045, 0.012, (s * 0.024, 0.12, -0.031), "chrome", sides=16)
+    a.at("wheel", on(0, 0, 0.0135))
+    bm = bmesh.new()
+    def ring(x, y, r, k):
+        vs = [bm.verts.new((x + r * math.cos(2 * math.pi * i / k), y + r * math.sin(2 * math.pi * i / k), 0)) for i in range(k)]
+        return [bm.edges.new((vs[i], vs[(i + 1) % k])) for i in range(k)]
+    edges = ring(0, 0, 0.0475, 64)
+    for q in angles:
+        edges += ring(0.0355 * math.cos(q), 0.0355 * math.sin(q), 0.0072, 18)
+    bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+    for f in [f for f in bm.faces if any((f.calc_center_median() - Vector((0.0355 * math.cos(q), 0.0355 * math.sin(q), 0))).length < 0.0066 for q in angles)]:
+        bm.faces.remove(f)
+    got = bmesh.ops.extrude_face_region(bm, geom=bm.faces[:])
+    bmesh.ops.translate(bm, vec=(0, 0, 0.0022), verts=[v for v in got["geom"] if isinstance(v, bmesh.types.BMVert)])
+    a.add(bm, "chrome", on(0, 0, 0.0128), rot)
+    a.cyl(0.0205, 0.003, on(0, 0, 0.0158), "chrome", rot=rot, sides=40, bevel=0.001)
+    card = Image.new("RGB", (256, 256), "#d8d0ba")
+    pen = ImageDraw.Draw(card)
+    pen.text((128, 92), "ECHO", "#16140f", ImageFont.truetype(FONT, 52), anchor="mm")
+    pen.text((128, 158), "3", "#7a1c14", ImageFont.truetype(FONT, 76), anchor="mm")
+    a.decal(card, (0.031, 0.031), on(0, 0, 0.0176), rot, name="card", round=True, wear=0.1, rust=0.1)
+    # The handset, resting along X.
+    a.at("handset", (0, 0.158, -0.031))
+    a.tube([(-0.098, 0.150, -0.031), (-0.064, 0.168, -0.031), (0.064, 0.168, -0.031), (0.098, 0.150, -0.031)], 0.0118, m, sides=20, bend=0.045)
+    for s, deep in ((-1, 0.004), (1, 0)):
+        a.lathe([(0, 0.004), (0.020, 0.003), (0.0225, 0), (0.0285, 0), (0.0305, 0.003), (0.031, 0.012 + deep), (0.029, 0.018 + deep), (0.022, 0.028), (0.013, 0.038), (0, 0.041)], (s * 0.098, 0.117 - deep, -0.031), m, 40)
+        for r, k in ((0, 1), (0.007, 6), (0.014, 12)):
+            for i in range(k):
+                q = 2 * math.pi * i / k
+                a.cyl(0.0016, 0.001, (s * 0.098 + r * math.cos(q), 0.1205 - deep, -0.031 + r * math.sin(q)), "rubber", sides=8, bevel=0)
+    a.at("cord", (0, 0, 0))
+    q = lambda i: i * math.pi / 2
+    a.tube([(0.0078 * math.cos(q(i)), 0.25 * i / 112, 0.0078 * math.sin(q(i))) for i in range(113)], 0.002, "rubber", sides=4, bend=0.0052)
+    a.finish(1024)
 
 
 def light_strip():

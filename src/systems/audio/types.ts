@@ -53,6 +53,9 @@ export type AudioClipId =
   | 'threat_heartbeat'
   | 'threat_pursuit'
   | 'threat_distortion'
+  | 'phone_ring'
+  | 'phone_line'
+  | 'phone_breath'
   | RecordedOnlyClipId;
 
 export interface SpatialAudioOptions {

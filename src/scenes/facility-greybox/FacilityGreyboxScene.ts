@@ -200,6 +200,8 @@ import { InvestigationStore } from '../../systems/investigation/InvestigationSto
 import { STRUCTURED_DOCUMENTS } from '../../systems/investigation/clueDefinitions';
 import { usesTouch } from '../../core/input/touchDevice';
 import { StationPresence } from './presence/StationPresence';
+import { DutyPhone } from './presence/DutyPhone';
+import { CaptionView } from '../../ui/interaction/CaptionView';
 import { Flashlight } from '../../game/player/Flashlight';
 import { TouchControls } from '../../ui/touch/TouchControls';
 import { FieldNotesUI } from '../../systems/investigation/components/FieldNotesUI';
@@ -1236,6 +1238,17 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     // Automated checks need the station to themselves unless they ask for it.
     const asked = new URLSearchParams(window.location.search).get('presence');
     const haunted = asked === 'on' || (asked !== 'off' && !navigator.webdriver);
+    const captions = new CaptionView(context.overlayParent);
+    const phone =
+      art.telephone === null
+        ? null
+        : new DutyPhone({
+            model: art.telephone,
+            camera: controller.viewCamera,
+            audio: audioManager,
+            say: (words, seconds) => captions.say(words, seconds),
+          });
+    if (phone !== null) interactionRegistry.register(phone);
     const presence =
       art.stage === null
         ? null
@@ -1246,6 +1259,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
             stage: art.stage,
             feet: () => motorOf()?.footPosition ?? controller.viewCamera.globalPosition,
             act: storyAct,
+            ring: () => phone?.ring() ?? false,
             inPlay: () =>
               gameStartOverlay === null &&
               interaction.currentMode === 'gameplay' &&
@@ -1460,6 +1474,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         lastCheckedPosition.set(NaN, NaN, NaN);
         threatBindings.resetAll();
         presence?.reset();
+        phone?.reset();
         settleWeather = true;
         startGame();
       },
@@ -1972,12 +1987,14 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
           at: presence?.watcherPlace ?? null,
           prints: art.stage?.footprints.count ?? 0,
         });
+        b['ringPhone'] = () => phone?.ring() ?? false;
         b['restartGame'] = () => restartController.restart();
       }
     }
 
     // ----- AABB polling — zone + trigger per-frame update ------------------
 
+    let called = false;
     const zoneObserver = scene.onBeforeRenderObservable.add(() => {
       const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
       gameFlowState.updatePlaytime(dt);
@@ -1995,6 +2012,11 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         art.walk(walking.footPosition, walking.horizontalSpeed, walking.grounded);
       }
       if (haunted) presence?.update(dt);
+      // The story's own calls ring the same bell.
+      const calling = threatProps.lights.get(PHONE_DUTY_DESK)?.mode === 'blink';
+      if (calling && !called) phone?.ring();
+      called = calling;
+      phone?.update(dt);
 
       // Tick the facility debug overlay (rate-limited internally).
       facilityDebugOverlay?.tick();
@@ -2296,6 +2318,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         safeZoneRegistry.clear();
 
         unsubscribeAntennaAtmosphere();
+        captions.dispose();
         handsAudio.dispose();
         flashlight.dispose();
         art.dispose();

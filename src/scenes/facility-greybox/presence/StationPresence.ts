@@ -47,6 +47,8 @@ interface PresenceSources {
   readonly act: () => 0 | 1 | 2;
   /** False in menus, documents and hiding places. */
   readonly inPlay: () => boolean;
+  /** Makes the duty telephone ring; false when it cannot. */
+  readonly ring?: () => boolean;
   /** 0 when nothing hunts the player, 1 when it has them. */
   readonly danger: () => number;
 }
@@ -102,6 +104,7 @@ export class StationPresence {
       moment('lights-falter', 2, 0.25, 4, (view) => this.lightsFalter(view)),
       moment('watcher', 4, 0.45, 4, (view) => this.watch(view)),
       moment('on-camera', 9, 0.4, 3, () => this.onCamera()),
+      moment('telephone', 5, 0.3, 3, (view) => this.telephone(view)),
       moment('steps-behind', 1.5, 0.45, 2, (view) => this.stepsBehind(view)),
     ]);
   }
@@ -160,6 +163,13 @@ export class StationPresence {
     // Then nothing. Then one more.
     this.step(steps * 0.74 + 3.4, x, 3.6, z + 0.3, 0.6, 0.58);
     return true;
+  }
+
+  /** Heard through the whole building, never right beside the player. */
+  private telephone({ x, y, z }: PresenceView): boolean {
+    if (y > 6 || x < -10 || x > 10 || z < 12 || z > 27) return false;
+    if (y < 2 && Math.hypot(x - 3, z - 17.3) < 3) return false;
+    return this.sources.ring?.() ?? false;
   }
 
   /** The same steps, close, and gone when the player turns round. */
