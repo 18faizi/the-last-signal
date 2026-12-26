@@ -175,7 +175,7 @@ export function createGeneratorInteractionTargets(
       return { status: 'completed' };
     },
     new HandControl({
-      direction: RIGHT,
+      direction: LEFT,
       travel: 0.35,
       read: () => (controller.snapshot.starterBattery === 'Connected' ? 1 : 0),
       write: (at) => (at === 1 ? controller.connectBattery() : controller.disconnectBattery()),
@@ -220,7 +220,7 @@ export function createGeneratorInteractionTargets(
       return { status: 'completed' };
     },
     new HandControl({
-      direction: LEFT,
+      direction: RIGHT,
       travel: 0.36,
       positions: 3,
       read: () => SELECTOR.indexOf(controller.snapshot.selector),

@@ -575,13 +575,13 @@ export class FacilityArt {
     const needles = [0, 1, 2].map((i) => new Gauge(status, `needle_${i}`));
     const lamps = [0, 1, 2, 3, 4].map((i) => new Lamp(status, `lamp_${i}`));
     const wheel = new Hinge(valve.part('wheel'), 'z', 0, 5);
-    const isolator = new Hinge(battery.part('handle'), 'z', -E, 9);
+    const isolator = new Hinge(battery.part('handle'), 'z', E, 9);
     const batteryLamp = new Lamp(battery, 'lamp');
     const stop = new PushButton(estop.part('button'), 0.022);
-    const knob = new Hinge(selector.part('knob'), 'z', 0.85, 12);
+    const knob = new Hinge(selector.part('knob'), 'z', -0.85, 12);
     const start = new PushButton(starter.part('button'), 0.016);
     const charge = [0, 1, 2, 3].map((i) => new Lamp(starter, `lamp_${i}`));
-    const throwLever = new Hinge(breaker.part('lever'), 'x', 0.55, 12);
+    const throwLever = new Hinge(breaker.part('lever'), 'x', -0.55, 12);
     const breakerLamp = new Lamp(breaker, 'lamp');
     // Where each control stands while a hand is on it.
     const hand = (id: string): (() => number) => {
@@ -615,18 +615,18 @@ export class FacilityArt {
 
       wheel.aim(-Math.PI * 3 * valveAt());
       wheel.update(seconds);
-      isolator.aim(-E * (1 - batteryAt()));
+      isolator.aim(E * (1 - batteryAt()));
       isolator.update(seconds);
       batteryLamp.set(g.starterBattery === 'Connected' ? 1 : 0);
       stop.hold(stopAt() < 0.5);
       stop.update(seconds);
-      knob.aim(0.85 - 1.7 * selectorAt());
+      knob.aim(1.7 * selectorAt() - 0.85);
       knob.update(seconds);
       start.hold(cranking);
       start.update(seconds);
       crank = cranking ? Math.min(1, crank + seconds / 2) : Math.max(0, crank - seconds * 2);
       charge.forEach((lamp, i) => lamp.set(running || crank > i / 4 + 0.02 ? 1 : 0));
-      throwLever.aim(0.55 - 1.1 * breakerAt());
+      throwLever.aim(1.1 * breakerAt() - 0.55);
       throwLever.update(seconds);
       breakerLamp.set(g.mainBreaker === 'Closed' && running ? 1 : 0);
 

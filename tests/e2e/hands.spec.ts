@@ -67,17 +67,17 @@ test('the generator is made ready by hand, and its breaker thrown', async ({ gam
   expect((await generator()).fuelValve).toBe('Open');
 
   await face(46);
-  await drag(game, 60, 0); // not far enough: it springs back
+  await drag(game, -60, 0); // not far enough: it springs back
   expect((await generator()).starterBattery).toBe('Disconnected');
   await face(46);
-  await drag(game, 200, 0);
+  await drag(game, -200, 0);
   expect((await generator()).starterBattery).toBe('Connected');
 
   await face(47);
   await drag(game, 0, 110);
   expect((await generator()).emergencyStop).toBe('Released');
   await face(48);
-  await drag(game, -86, 0);
+  await drag(game, 86, 0);
   expect(await generator()).toMatchObject({ selector: 'Manual', state: 'ReadyToStart' });
 
   await game.use('fg-gen-ctrl-starter');
