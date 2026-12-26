@@ -13,7 +13,7 @@ def dial(a, title, unit, lo, hi, r, pos, value, node):
     """Bezelled gauge with its own needle node (rotates about Z)."""
     x, y, z = pos
     a.lathe([(r * 1.16, 0), (r * 1.18, 0.018), (r * 1.08, 0.028), (r * 1.0, 0.024), (r * 1.0, 0.006)], (x, y, z), "bakelite", 40, "z")
-    a.decal(gauge(title, unit, lo, hi), (r * 2, r * 2), (x, y, z + 0.007), bake=False, name=f"dial_{node}")
+    a.decal(gauge(title, unit, lo, hi), (r * 2.02, r * 2.02), (x, y, z + 0.007), bake=False, round=True, name=f"dial_{node}")
     a.cyl(r * 0.99, 0.002, (x, y, z + 0.0225), plain("glass", (0.8, 0.85, 0.85), alpha=0.08, rough=0.03), "z", sides=36, bevel=0)
     prev = a.node
     a.at(node, (x, y, z + 0.012))

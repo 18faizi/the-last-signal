@@ -252,7 +252,8 @@ export class FacilityArt {
         light,
       );
     });
-    this.ticks.push((seconds, now) => lights.update(seconds, now));
+    // First of all, so that lamps and rooms change in the same frame.
+    this.ticks.unshift((seconds, now) => lights.update(seconds, now));
 
     // What the player can see from here has to be there from the start.
     camera.computeWorldMatrix();
@@ -421,7 +422,14 @@ export class FacilityArt {
       if (material instanceof PBRMaterial) material.environmentIntensity *= 0.12;
     }
     this.ticks.push((seconds) => {
-      const target = this.lights.isPowered(zone) ? (tube ? 3.4 : 2.6) : tube ? dead : 1.6;
+      const powered = this.lights.isPowered(zone);
+      if (tube) {
+        // The tube is what lights the room: they start, stutter and dip as one.
+        const now = powered ? Math.max(dead, 3.4 * this.lights.mainsLevel(zone)) : dead;
+        if (now !== level) lamp.set((level = now));
+        return;
+      }
+      const target = powered ? 2.6 : 1.6;
       if (level === target) return;
       level = level < 0 ? target : level + (target - level) * Math.min(1, seconds * 2);
       if (Math.abs(level - target) < 0.02) level = target;

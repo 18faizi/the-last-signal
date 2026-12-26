@@ -270,6 +270,8 @@ class Room:
         """A library model. `parts` maps its node names to moving-part names.
         `anchor` moves the origin of an untrimmed scan: floor, wall or top."""
         tris = tris or USUAL.get(name)
+        if name.startswith("wooden_bookshelf"):  # as tall as the player, and seen up close
+            weight *= 1.6
         path = next(p for d in self.models for p in (f"{d}/{name}.glb", f"{d}/{name}/model.gltf") if os.path.exists(p))
         old = set(self.scene.objects)
         bpy.ops.import_scene.gltf(filepath=path)
@@ -1019,7 +1021,7 @@ class Room:
 
 # Enough triangles for each of the usual things at arm's length.
 USUAL = {
-    "battery_bank": 3200, "bunk": 3000, "equipment_rack": 3600, "locker_single": 1300, "metal_office_desk": 2600,
+    "battery_bank": 3200, "bunk": 3000, "equipment_rack": 3600, "locker_single": 1300, "metal_office_desk": 4600,
     "prop_ammo_crate": 1100, "prop_barrel": 1000, "prop_basket": 900, "prop_bean_can": 240, "prop_binder_closed": 200,
     "prop_binder_open": 900, "prop_boots": 1300, "prop_cardboard_box": 200, "prop_chair": 1900, "prop_compressor": 4500,
     "prop_desk_lamp": 2600, "prop_extinguisher": 1600, "prop_flashlight": 1500, "prop_food_cans": 480, "prop_gas_mask": 2200,

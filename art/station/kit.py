@@ -7,11 +7,14 @@ nodes of an asset share one texture atlas.
 """
 import math, os, sys
 import bpy, bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.environ.get("ART_OUT", "/tmp/art")
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+if os.environ.get("ART_FONTS"):  # the lettering of the station's signs
+    FONT = os.environ["ART_FONTS"] + "/barlow-condensed-600.ttf"
 MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
 CONV = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -216,6 +219,7 @@ class Asset:
         _cache.clear()
         SOCKETS.clear()
         self.name = name
+        self.prints = []
         self.nodes = {}  # node -> list of objects
         self.origins = {}
         self.node = "body"
@@ -332,9 +336,6 @@ class Asset:
 
     def decal(self, img, size, pos, rot=(0, 0, 0), *, bake=True, name=None, **kw):
         """A flat printed panel facing +Z. Baked ones pick up wear and dirt."""
-        path = f"{OUT}/tmp/{self.name}_{name or len(bpy.data.images)}.png"
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        img.save(path)
         bm = bmesh.new()
         uv = bm.loops.layers.uv.new("src")
         w, h = size[0] / 2, size[1] / 2
@@ -344,14 +345,52 @@ class Asset:
         f = bm.faces.new([bm.verts.new((x * w, y * h, 0)) for x, y in corners])
         for loop, (x, y) in zip(f.loops, corners):
             loop[uv].uv = (0.5 + x / 2, 0.5 + y / 2)
-        key = os.path.basename(path)
-        if bake:
-            m = surface(key, (1, 1, 1), image=path, wear=kw.get("wear", 0.25), rust=kw.get("rust", 0.15), rough=kw.get("rough", 0.5), grime=0.5, bump=0.05)
+        if kw.get("emit"):
+            path = f"{OUT}/tmp/{self.name}_{name or len(bpy.data.images)}.png"
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            img.save(path)
+            m = plain(os.path.basename(path), (1, 1, 1), image=path, emit=kw["emit"], rough=kw.get("rough", 0.4))
         else:
-            m = plain(key, (1, 1, 1), image=path, emit=kw.get("emit", 0), rough=kw.get("rough", 0.4))
+            m = plain("print", (1, 1, 1))
         ob = self.add(bm, m, pos, rot, smooth=False)
         ob["decal"] = 1
+        if not kw.get("emit"):
+            self.prints.append((ob, img, size, bake))
         return ob
+
+    def _print_sheet(self, density=2600):
+        """All lettering of a model shares one sheet, sharp and lightly worn."""
+        if not self.prints:
+            return
+        rng, wide, placed, x, y, row = np.random.default_rng(7), 1024, [], 4, 4, 0
+        for k in sorted(range(len(self.prints)), key=lambda k: -self.prints[k][2][1]):
+            ob, img, (w, h), worn = self.prints[k]
+            d = min(density, 500 / max(w, h))
+            px = (max(8, round(w * d)), max(8, round(h * d)))
+            if x + px[0] + 4 > wide:
+                x, y, row = 4, y + row + 8, 0
+            placed.append((ob, img, px, worn, x, y))
+            x, row = x + px[0] + 8, max(row, px[1])
+        tall = -(-(y + row + 4) // 64) * 64
+        sheet = Image.new("RGB", (wide, tall), "#8a867a")
+        for ob, img, px, worn, x, y in placed:
+            im = np.asarray(img.convert("RGB").resize(px, Image.LANCZOS), np.float32)
+            cloud = Image.fromarray(rng.integers(0, 256, (5, 7), np.uint8)).resize(px, Image.BICUBIC)
+            dirt = np.asarray(cloud, np.float32)[..., None] / 255
+            im = im * (0.80 + 0.20 * dirt) if worn else im * (0.92 + 0.08 * dirt)
+            im = Image.fromarray(im.clip(0, 255).astype(np.uint8))
+            for r in (4, 0):  # a border, so that small copies do not bleed
+                sheet.paste(im.resize((px[0] + 2 * r, px[1] + 2 * r)), (x - r, y - r))
+            uv = ob.data.uv_layers["src"].data
+            for loop in uv:
+                u, v = loop.uv
+                loop.uv = ((x + u * px[0]) / wide, 1 - (y + (1 - v) * px[1]) / tall)
+        path = f"{OUT}/tmp/{self.name}_print.png"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        sheet.save(path)
+        m = plain(f"{self.name}_print", (1, 1, 1), image=path, rough=0.5)
+        for ob, *_ in placed:
+            ob.data.materials[0] = m
 
     def louvres(self, w, h, pos, m, count=6, rot=(0, 0, 0)):
         for i in range(count):
@@ -361,6 +400,7 @@ class Asset:
     # -------------------------------------------------------------- output
     def finish(self, size=1024, tex_quality=82):
         os.makedirs(f"{OUT}/glb", exist_ok=True)
+        self._print_sheet()
         joined = []
         for node, obs in self.nodes.items():
             bpy.ops.object.select_all(action="DESELECT")

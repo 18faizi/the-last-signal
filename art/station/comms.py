@@ -91,7 +91,7 @@ def receiver():
     sx, sy = -0.20, 0.15
     for s in (-1, 1):
         a.box((0.64, 0.045, 0.05), (sx, sy + s * 0.245, 0.07), "bakelite", bevel=0.012, seg=3)
-        a.box((0.045, 0.535, 0.05), (sx + s * 0.2975, sy, 0.07), "bakelite", bevel=0.012, seg=3)
+        a.box((0.045, 0.446, 0.048), (sx + s * 0.2975, sy, 0.07), "bakelite", bevel=0.012, seg=3)
     crt(a, 0.57, 0.47, (sx, sy, 0.062))
     # Tuning section: big fluted dial with a crank, vernier and meters.
     a.lathe([(0.115, 0), (0.115, 0.01), (0.10, 0.014), (0.10, 0.004)], (0.32, 0.24, 0.055), "chrome", 48, "z")
