@@ -221,9 +221,12 @@ export class DoorController {
   }
 
   /**
-   * Forces the door lock state to locked, updating LED visuals.
+   * Forces the door lock state to locked, updating LED visuals. A door with
+   * no lock stays open to all: a save from before the door existed does not
+   * name it as unlocked, and must not shut the player in.
    */
   forceLock(): void {
+    if (this.definition.lock === undefined) return;
     this.state.access = 'locked';
     if (this.lockState !== null) {
       this.lockState.value = 'locked';

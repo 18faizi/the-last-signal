@@ -27,7 +27,7 @@ describe('locked door availability', () => {
   let scene: Scene | null = null;
   afterEach(() => scene?.dispose());
 
-  function setup() {
+  function setup(locked = true) {
     scene = new Scene(new NullEngine());
     const registry = new InventoryRegistry();
     for (const item of FACILITY_ITEM_DEFS) registry.register(item);
@@ -37,7 +37,9 @@ describe('locked door availability', () => {
         id: 'door',
         label: 'DOOR',
         motionConfig: { motionType: 'hinged', width: 1, height: 2 },
-        lock: { id: 'lock', requirement: requireItem(KEY), lockedReason: 'REQUIRES KEY' },
+        ...(locked && {
+          lock: { id: 'lock', requirement: requireItem(KEY), lockedReason: 'REQUIRES KEY' },
+        }),
       },
       Vector3.Zero(),
       scene,
@@ -59,6 +61,14 @@ describe('locked door availability', () => {
     expect(target.getAvailability(CONTEXT).status).toBe('available');
     expect(target.interact(CONTEXT)).toEqual({ status: 'completed' });
     expect(door.isLocked).toBe(false);
+  });
+
+  it('never locks a door that has no lock, whatever an old save says', () => {
+    const { door, target } = setup(false);
+    door.forceLock();
+    door.forceClosed();
+    expect(door.isLocked).toBe(false);
+    expect(target.getAvailability(CONTEXT).status).toBe('available');
   });
 
   it('locks again on reset to its initial state', () => {
