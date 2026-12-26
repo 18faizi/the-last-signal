@@ -56,6 +56,9 @@ r.box("rug-field", (25.0, F + 0.0135, -17.6), (29.1, F + 0.0145, -13.9), "carpet
 r.model("desk_supervisor", (27, 0.45 + 0.012, -15), N, weight=1.5)
 r.solid("desk", (25.5, F, -15.75), (28.5, 0.92, -14.25))
 D = 0.912
+# Green linoleum, faded and scuffed; the file's own top is next to black.
+r.surface("lino", "paint", 1.3, "#7c927f", 0.75)
+r.box("lino", (25.53, D - 0.012, -15.72), (28.47, D + 0.0004, -14.28), "lino", 0.002, 1.4)
 r.model("mid_century_lounge_chair", (27.2, F, -13.35), N, 0.86, anchor="floor", tris=3500)
 # A writing surface of green leather, worn at the edge, in a wooden border.
 r.flat("leather", "#30463b", 0.55)
@@ -133,7 +136,7 @@ papers(r, F, ((24.2, -18.4), (25.3, -19.6), (23.4, -16.3), (29.0, -18.4), (26.6,
 
 strip_lights(r, [(27, C, -17.4, 0), (23.0, C, -17.4, 0)], 58, (1, 0.9, 0.72))
 r.scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.035, 0.07, 1)
-r.light("battery", "SPOT", (26.15, D + 0.5, -14.78), 34, (1, 0.6, 0.27), 0.03, aim=(26.45, D, -14.95), cone=2.1)
+r.light("battery", "SPOT", (26.15, D + 0.5, -14.78), 20, (1, 0.6, 0.27), 0.03, aim=(26.45, D, -14.95), cone=2.1)
 r.light("battery", "POINT", (27.2, F + 1.02, -21.38), 5, (1, 0.55, 0.2), 0.03)
 r.light("battery", "POINT", (29.62, F + 0.4, -21.2), 3, (1, 0.35, 0.1), 0.05)
 moon(r, "battery", 20.02, 1.75, -18.5, E, power=9)

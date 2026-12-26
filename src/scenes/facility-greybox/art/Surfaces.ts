@@ -29,6 +29,7 @@ export const SURFACES = {
   dadoGreen: { texture: 'paint', tile: 2.2, tint: '#6f8a72', roughness: 0.62 },
   dadoBrown: { texture: 'paint', tile: 2.2, tint: '#8f7355', roughness: 0.62 },
   dadoBlue: { texture: 'paint', tile: 2.2, tint: '#64809a', roughness: 0.62 },
+  lino: { texture: 'paint', tile: 1.3, tint: '#7c927f', roughness: 0.75 },
   stripe: { texture: 'paint', tile: 2.2, tint: '#2b2d2b', roughness: 0.6 },
   plaster: { texture: 'paint', tile: 2.6, tint: '#e0dfd3', bump: 1.2 },
   wallPeel: { texture: 'paint_peel', tile: 3.4, tint: '#d0cdba', bump: 1.2 },

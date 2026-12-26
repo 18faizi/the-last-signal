@@ -26,6 +26,14 @@ def linear(hexa):
     return [((int(hexa[i : i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)]
 
 
+# Files that call cloth, wood, card, leather or paint metal: what is true of it.
+METAL = {
+    "sofa|throw_pillows|prop_cardboard|prop_trash_bag|prop_gloves|round_wooden|prop_table$|prop_boots": 0.0,
+    "prop_thermos|prop_a4|prop_note_pad|vintage_suitcase|prop_boombox|book_|retro_multimeter|prop_pencil": 0.0,
+    "prop_gas_mask|prop_medical|electric_stove|prop_stapler|prop_fire_alarm|wheelchair|long_life|prop_bean": 0.2,
+    "desk_supervisor|prop_chair|SchoolChair|prop_shelves|prop_television|filing|drawer_cabinet|industrial_storage": 0.3,
+}
+
 PAPERS = {"form", "sheet", "grid", "letter", "menu", "order", "roster", "rota", "sectors", "start", "calendar", "sticky"}
 AGED = 0.76  # multiplies their stored colour, as `_tint` does
 
@@ -280,11 +288,17 @@ class Room:
             lo, hi = (Vector(f(p[i] for p in pts) for i in range(3)) for f in (min, max))
             c = (lo + hi) / 2
             turn = turn @ Matrix.Translation(-Vector({"floor": (c.x, c.y, lo.z), "wall": (c.x, hi.y, c.z), "top": (c.x, c.y, hi.z), "centre": c}[anchor]))
+        if re.match("prop_a4|prop_note_pad", name):
+            tint = tint or "#c4baa0"  # as old as the other papers
         if tint:
             for m in {s.material for o in used for s in o.material_slots if s.material}:
                 self._tint(m, tint)
         for m in {s.material for o in used for s in o.material_slots if s.material}:
             self._unlayer(m)
+        for part_of, share in METAL.items():
+            if re.match(part_of, name):
+                for m in {s.material for o in used for s in o.material_slots if s.material}:
+                    self._less_metal(m, share)
         if tris:  # shared out by size, so that small parts are not flattened
             count = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in used}
             share = tris / max(1, sum(count.values()))
@@ -306,6 +320,18 @@ class Room:
         for o in new:
             if o.type != "MESH" or o not in self.objects:
                 bpy.data.objects.remove(o)
+
+    def _less_metal(self, m, share):
+        t = m.node_tree
+        for n in [n for n in t.nodes if n.type == "BSDF_PRINCIPLED"]:
+            socket = n.inputs["Metallic"]
+            if not socket.links:
+                socket.default_value *= share
+                continue
+            less = t.nodes.new("ShaderNodeMath")
+            less.operation, less.inputs[1].default_value = "MULTIPLY", share
+            t.links.new(socket.links[0].from_socket, less.inputs[0])
+            t.links.new(less.outputs[0], socket)
 
     def _unlayer(self, m):
         """Takes out a colour layer multiplied over the paint: joining the
@@ -536,12 +562,38 @@ class Room:
         # Outer cladding is lit by the game; props need less light detail
         # than walls and floor, where the soft shadows fall.
         outer = np.array([self.ob.material_slots[p.material_index].material.name == "surface:corrugated" for p in me.polygons])
-        self._light_chart("light", ~outer, light_margin, np.where(self.is_shell, 1.0, 0.72))
+        self.lit = (~outer, np.where(self.is_shell, 1.0, 0.72))
+        self._light_chart("light", self.lit[0], light_margin, self.lit[1])
 
-    def _light_chart(self, layer, use, margin, weight):
-        """Lays out the light map. Every object is seen from its six sides in
-        slices, so that it needs a few pieces and not one for every bevel."""
+    def share_detail(self, margin, trial):
+        """Lays the light map out again after a quick trial: more detail where
+        light changes quickly, next to none where it is dark or even."""
+        size = 1024
+        tone = [np.clip(v, 0, None).max(2) ** (1 / 2.2) for v in self.bake_light(size, trial, 1.0).values()]
+        need = []
+        for x, y, w, h, scale in self.charts:
+            x0, x1 = int(x * size), max(int(x * size) + 1, math.ceil((x + w) * size))
+            y1, y0 = size - int(y * size), size - max(int(y * size) + 1, math.ceil((y + h) * size))
+            steep = 0.0
+            for t in tone:
+                part = t[max(0, y0) : y1, x0:x1]
+                steps = [np.abs(np.diff(part, axis=i)).ravel() for i in (0, 1) if part.shape[i] > 1]
+                steps = np.concatenate(steps) if steps else np.zeros(1)
+                # Change per metre, as the eye sees it.
+                steep = max(steep, float(np.percentile(steps, 92)) * scale * size)
+            need.append(steep)
+        need = np.clip((np.array(need) / 0.55) ** 0.5, 0.16, 3.2)
+        self._light_chart("light", self.lit[0], margin, self.lit[1], need)
+        return need
+
+    def _light_chart(self, layer, use, margin, weight, need=None):
+        """Lays out the light map. Every object is seen from its six sides, so
+        that it needs a few pieces and not one for every bevel. `need` gives
+        each piece its share of detail."""
         from collections import defaultdict
+
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
 
         me = self.ob.data
         nv, npoly, nl = len(me.vertices), len(me.polygons), len(me.loops)
@@ -560,37 +612,55 @@ class Room:
         owner = self._face("owner")
         axis = np.abs(normal).argmax(1)
         side = np.take_along_axis(normal, axis[:, None], 1)[:, 0] > 0
-        depth = np.take_along_axis(centre, axis[:, None], 1)[:, 0]
-        slices = np.floor(depth / np.where(self.is_shell, 0.02, 0.16) + 0.5).astype(int)
+        # Faces that hang together and look the same way make one piece. The
+        # inside of a cup faces the same way as its far outside, and must not
+        # land on the same spot of the map.
+        edge = np.zeros(nl, np.int32)
+        me.loops.foreach_get("edge_index", edge)
+        face_of = np.repeat(np.arange(npoly), size)
+        order = np.argsort(edge, kind="stable")
+        e, f = edge[order], face_of[order]
+        look = axis * 2 + side
+        same = (e[1:] == e[:-1]) & (owner[f[1:]] == owner[f[:-1]]) & (look[f[1:]] == look[f[:-1]]) & use[f[1:]] & use[f[:-1]]
+        n = int(same.sum())
+        _, piece = connected_components(coo_matrix((np.ones(n), (f[1:][same], f[:-1][same])), (npoly, npoly)), directed=False)
         groups = defaultdict(list)
-        for f in np.nonzero(use)[0]:
-            groups[(owner[f], axis[f], side[f], slices[f])].append(f)
+        for i in np.nonzero(use)[0]:
+            groups[piece[i]].append(i)
+        sets = defaultdict(list)
+        for faces in groups.values():
+            sets[(owner[faces[0]], axis[faces[0]], side[faces[0]])].append(faces)
         other = [(1, 2), (0, 2), (0, 1)]
         charts = []  # faces, box, weight
-        for (_, ax, _, _), faces in groups.items():
+        for (_, ax, _), pieces in sets.items():
             a, b = other[ax]
             boxes = []
-            for f in faces:
-                p = co[vi[start[f] : start[f] + size[f]]]
-                boxes.append([p[:, a].min(), p[:, b].min(), p[:, a].max(), p[:, b].max(), [f]])
+            for faces in pieces:
+                p = co[vi[np.concatenate([np.arange(start[i], start[i] + size[i]) for i in faces])]]
+                boxes.append([p[:, a].min(), p[:, b].min(), p[:, a].max(), p[:, b].max(), faces, p[:, ax].min(), p[:, ax].max()])
             boxes.sort(key=lambda q: q[0])
             merged = True
-            while merged and len(boxes) > 1:  # pieces that overlap or nearly touch
+            while merged and len(boxes) > 1:  # neighbours that do not cover each other
                 merged, out = False, []
                 for q in boxes:
                     for r in out[-60:]:
                         gap = max(q[0] - r[2], r[0] - q[2], q[1] - r[3], r[1] - q[3])
+                        flush = max(q[6], r[6]) - min(q[5], r[5]) < 0.012
                         u = (min(q[0], r[0]), min(q[1], r[1]), max(q[2], r[2]), max(q[3], r[3]))
                         area = lambda z: (z[2] - z[0] + 0.03) * (z[3] - z[1] + 0.03)
-                        if gap < 1e-4 or area(u) < 1.15 * (area(q) + area(r)):
+                        if (flush and gap < 1e-4) or (gap > -1e-5 or flush) and area(u) < 1.15 * (area(q) + area(r)):
                             r[:4], merged = u, True
-                            r[4] += q[4]
+                            r[4] = r[4] + q[4]
+                            r[5], r[6] = min(q[5], r[5]), max(q[6], r[6])
                             break
                     else:
                         out.append(q)
                 boxes = out
             for q in boxes:
                 charts.append((q[4], a, b, q[0], q[1], (q[2] - q[0]), (q[3] - q[1]), float(weight[q[4][0]])))
+        if need is not None:
+            assert len(need) == len(charts), "the room changed since its trial bake"
+            charts = [(*c[:7], c[7] * float(v)) for c, v in zip(charts, need)]
         w = np.array([c[5] * c[7] for c in charts])
         h = np.array([c[6] * c[7] for c in charts])
         turn = h > w
@@ -650,6 +720,7 @@ class Room:
                 q = np.stack([(p[:, a] - x), (p[:, b] - y)], 1) * wt * k
                 uv[span] = at[i] + (q[:, ::-1] if turn[i] else q)
         me.uv_layers[layer].data.foreach_set("uv", uv.ravel())
+        self.charts = np.column_stack([at, w * k, h * k, np.array([c[7] for c in charts]) * k])
         print(f"light map: {len(charts)} pieces, {k:.4f} widths per metre, filled {(w * h).sum() * k * k:.0%}", flush=True)
 
     def _face(self, name):
@@ -750,8 +821,13 @@ class Room:
         cut = []  # bumps are added by the game; the map only holds light
         for slot in self.ob.material_slots:
             for n in slot.material.node_tree.nodes:
-                if n.type == "BSDF_PRINCIPLED" and n.inputs["Normal"].links:
-                    slot.material.node_tree.links.remove(n.inputs["Normal"].links[0])
+                if n.type != "BSDF_PRINCIPLED":
+                    continue
+                # Metal takes no matt light, and would be recorded as black.
+                for name in ("Normal", "Metallic"):
+                    if n.inputs[name].links:
+                        slot.material.node_tree.links.remove(n.inputs[name].links[0])
+                n.inputs["Metallic"].default_value = 0
         layers = {}
         mask = None
         if slide is not None:
@@ -982,6 +1058,7 @@ def finish(r, out, mode, views=(), slide=None, sizes=(2048, 160, 2048), draft=(1
     r.join()
     r.unwrap(1.5 / size, 0.0015)
     if mode.startswith("export"):  # the same model again, keeping the baked maps
+        r._light_chart("light", r.lit[0], 1.5 / size, r.lit[1], np.load(f"{out}/need.npy"))
         if r.printed:
             print_sheet(os.path.dirname(next(iter(r.printed.values()))), f"{out}/printed.webp")
         r._share()
@@ -994,6 +1071,7 @@ def finish(r, out, mode, views=(), slide=None, sizes=(2048, 160, 2048), draft=(1
     save(f"{out}/props_diff.webp", maps["Base Color"], "srgb", quality=84)
     save(f"{out}/props_nor.webp", maps["Normal"], "raw", quality=84)
     save(f"{out}/props_arm.webp", arm, "raw", 1024, quality=80)
+    np.save(f"{out}/need.npy", r.share_detail(1.5 / size, 10))
     for name, light in r.bake_light(size, samples, 1.0, slide=slide).items():
         np.save(f"{out}/light_{name}.npy", light.astype(np.float16))
         save(f"{out}/light_{name}.webp", light / RANGE, "gamma", quality=92)

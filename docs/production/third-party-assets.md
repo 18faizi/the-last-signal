@@ -149,6 +149,19 @@ pieces, the scans above and these Poly Haven scans, also CC0 1.0:
 Surface sources are listed in `art/surfaces.py`. `sky/night.webp` and the two
 `sky/*.env` reflection maps are derived from Poly Haven HDRIs.
 
+## Lettering
+
+Signs and papers are drawn by `art/rooms/prints.py` into pictures; no font file
+ships with the game. The fonts come from the `@fontsource` npm packages.
+
+| Font                                                                             | Used for                | Licence    |
+| -------------------------------------------------------------------------------- | ----------------------- | ---------- |
+| [Barlow, Barlow Condensed](https://github.com/jpt/barlow)                        | Signs, forms and charts | OFL-1.1    |
+| [Special Elite](https://fonts.google.com/specimen/Special+Elite)                 | Typewritten papers      | Apache-2.0 |
+| [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie)                 | Pen                     | OFL-1.1    |
+| [Covered By Your Grace](https://fonts.google.com/specimen/Covered+By+Your+Grace) | Chalk and thick marker  | OFL-1.1    |
+| [Nothing You Could Do](https://fonts.google.com/specimen/Nothing+You+Could+Do)   | The letter              | OFL-1.1    |
+
 ## Sounds
 
 The recordings in `public/audio` are published under CC0 1.0. They were taken

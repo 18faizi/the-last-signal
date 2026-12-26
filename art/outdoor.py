@@ -25,7 +25,7 @@ THINGS = {
     "snow_tyre": ("old_tyre", None, 1500, 512, 1, 0.6, None),
     "snow_utility": ("utility_box_02", None, 2200, 512, 1, 0.45, None),
     "snow_figure": (None, None, 14000, 1024, 1, 0.42, None),
-    "snow_truck": ("truck", None, 26000, 2048, 1, 0.5, None),
+    "snow_truck": ("truck", None, 26000, 2048, 1, 0.84, None),
 }
 
 
@@ -115,6 +115,7 @@ def tarpaulin(truck):
     # Rope round the load.
     solid = cloth.modifiers.new("thick", "SOLIDIFY")
     solid.thickness = 0.012
+    solid.use_rim = False  # a rim would tie both faces to one patch of texture
     bpy.context.view_layer.objects.active = cloth
     bpy.ops.object.modifier_apply(modifier="thick")
     bpy.ops.object.select_all(action="DESELECT")
@@ -154,16 +155,17 @@ def make(models, out, name):
     lo, hi = (Vector(f(v[i] for v in vs) for i in range(3)) for f in (min, max))
     me.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
 
-    if name == "snow_car":  # weeks of snow: a thick, soft-edged lid
+    if name in ("snow_car", "snow_truck"):  # weeks of snow: a thick, soft-edged lid
         from mathutils import noise as wave
 
         me.update()
         top = max(v.co.z for v in me.vertices)
         lift = []
+        deep = 1 if name == "snow_car" else 0.7
         for v in me.vertices:
             k = max(0.0, min(1.0, (v.normal.z - 0.35) / 0.5))
             k *= k * (3 - 2 * k) * max(0.0, min(1.0, (v.co.z - 0.35 * top) / (0.25 * top)))
-            lift.append(k * (0.10 + 0.05 * wave.noise(v.co * 1.7) + 0.015 * wave.noise(v.co * 7)))
+            lift.append(k * deep * (0.10 + 0.05 * wave.noise(v.co * 1.7) + 0.015 * wave.noise(v.co * 7)))
         for v, k in zip(me.vertices, lift):
             v.co.z += k
         me.update()
@@ -233,7 +235,7 @@ def make(models, out, name):
         L(k, ramp.inputs[0])
         cover = ramp.outputs[0]
         # Rime clings a little to everything else.
-        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], 0.5 if name == "snow_car" else 0.13))
+        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], {"snow_car": 0.5, "snow_truck": 0.26}.get(name, 0.13)))
         base = shader.inputs["Base Color"]
         def mix(factor, a, b):
             m = node("ShaderNodeMix")
