@@ -36,6 +36,8 @@ export interface AudioBridgeOptions {
   settings?: SettingsStore;
   /** True under a roof, whichever gameplay zone this is part of. */
   isIndoors?: () => boolean;
+  /** 0 a still night, 1 a blizzard. */
+  storm?: () => number;
 }
 
 const isYard = (zoneId: string | null): boolean =>
@@ -66,6 +68,7 @@ export class AudioBridge implements Disposable {
       threatController,
       settings,
       isIndoors = () => false,
+      storm = () => 0.5,
     } = options;
 
     this.audio = audio;
@@ -98,6 +101,7 @@ export class AudioBridge implements Disposable {
         isOutdoor,
         isGeneratorRunning: genSnap.state === 'Running' || genSnap.state === 'RunningUnstable',
         isFacilityPowered,
+        storm: storm(),
       };
     });
 

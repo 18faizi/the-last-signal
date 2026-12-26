@@ -26,6 +26,7 @@ import {
 import type { PresenceStage } from '../presence/StationPresence';
 import { Breath } from './Breath';
 import { Exhaust } from './Exhaust';
+import { Weather } from './Weather';
 import { Footprints } from './Footprints';
 import { buildFacades, STACKS } from './Facades';
 import { buildFences } from './Fences';
@@ -45,6 +46,7 @@ import { PostProcessing } from './PostProcessing';
 import { buildSigns } from './Signs';
 import { Sky } from './Sky';
 import { Snowfall } from './Snowfall';
+import { SnowStreams } from './SnowStreams';
 import { SHADOWLESS, StationLights, type LightZone } from './StationLights';
 import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
@@ -114,6 +116,7 @@ export class FacilityArt {
 
   /** What the presence may use to show itself. */
   stage: PresenceStage | null = null;
+  weather: Weather | null = null;
   private puff!: BaseTexture;
   private readonly walker = { speed: 0 };
   /** The player's torch, which also lights their breath. */
@@ -218,6 +221,11 @@ export class FacilityArt {
     this.ticks.push((seconds, now) => sky.update(seconds, now, signalStrength()));
     const snow = new Snowfall(scene, camera, this.tier.snowParticles);
     this.cleanups.push(() => snow.dispose());
+    const streams = new SnowStreams(scene, camera);
+    this.cleanups.push(() => streams.dispose());
+    const weather = new Weather(scene, sky, snow, streams, lights.moon);
+    this.weather = weather;
+    this.ticks.push((seconds, now) => weather.update(seconds, now));
     this.ticks.push(() => snow.update());
     const breath = new Breath(scene, camera, this.puff);
     this.cleanups.push(() => breath.dispose());

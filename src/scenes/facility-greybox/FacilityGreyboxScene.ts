@@ -648,6 +648,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     const audioManager = new AudioManager(true);
     const audioBridge = createAudioBridge({
       audio: audioManager,
+      storm: () => art.weather?.strength ?? 0.5,
       scene,
       controller,
       zoneRegistry,
@@ -1224,6 +1225,14 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
 
     const motorOf = (): PlayerMotorView | undefined =>
       (controller as unknown as { motor?: { motorState: PlayerMotorView } }).motor?.motorState;
+    // A loaded or restarted game begins in its own weather.
+    let settleWeather = true;
+    const storyAct = (): 0 | 1 | 2 =>
+      antennaRuntimeState.isRevealComplete
+        ? 2
+        : generatorController.snapshot.state === 'Running'
+          ? 1
+          : 0;
     // Automated checks need the station to themselves unless they ask for it.
     const asked = new URLSearchParams(window.location.search).get('presence');
     const haunted = asked === 'on' || (asked !== 'off' && !navigator.webdriver);
@@ -1236,12 +1245,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
             doors: doorRegistry,
             stage: art.stage,
             feet: () => motorOf()?.footPosition ?? controller.viewCamera.globalPosition,
-            act: () =>
-              antennaRuntimeState.isRevealComplete
-                ? 2
-                : generatorController.snapshot.state === 'Running'
-                  ? 1
-                  : 0,
+            act: storyAct,
             inPlay: () =>
               gameStartOverlay === null &&
               interaction.currentMode === 'gameplay' &&
@@ -1456,6 +1460,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         lastCheckedPosition.set(NaN, NaN, NaN);
         threatBindings.resetAll();
         presence?.reset();
+        settleWeather = true;
         startGame();
       },
     });
@@ -1952,6 +1957,9 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
         });
         b['skipEndingSequence'] = () => endingSequenceController.skipToCompletion();
         b['presence'] = (id: string) => presence?.force(id) ?? false;
+        b['setStorm'] = (level: number) => {
+          art.weather?.force(level);
+        };
         b['getPresence'] = () => ({
           tension: presence?.director.tension ?? 0,
           watcher: art.stage?.watcher.visible ?? false,
@@ -1971,6 +1979,11 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       touchControls?.update();
       handsAudio.update();
       art.torchOn = flashlight.on;
+      if (art.weather !== null) {
+        art.weather.act = storyAct();
+        if (settleWeather) art.weather.settle();
+        settleWeather = false;
+      }
       const walking = motorOf();
       if (walking !== undefined) {
         art.walk(walking.footPosition, walking.horizontalSpeed, walking.grounded);

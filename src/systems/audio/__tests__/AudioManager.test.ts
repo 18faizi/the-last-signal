@@ -273,6 +273,7 @@ describe('EnvironmentalAudioSystem', () => {
       isOutdoor,
       isGeneratorRunning: false,
       isFacilityPowered: false,
+      storm: 1,
     };
 
     const system = new EnvironmentalAudioSystem(audio, () => ({ ...state, isOutdoor }));
@@ -280,12 +281,12 @@ describe('EnvironmentalAudioSystem', () => {
     // Move indoors
     isOutdoor = false;
     system.update(0.1);
-    expect(fadeSpy).toHaveBeenCalledWith('ambience_wind', expect.any(Number), 0.18, 1.5);
+    expect(fadeSpy).toHaveBeenCalledWith('ambience_wind', expect.any(Number), 0.42, 1.2);
 
-    // Move outdoors
+    // Move outdoors, once the last fade is over
     isOutdoor = true;
-    system.update(0.1);
-    expect(fadeSpy).toHaveBeenCalledWith('ambience_wind', expect.any(Number), 0.85, 1.5);
+    system.update(1.3);
+    expect(fadeSpy).toHaveBeenCalledWith('ambience_wind', expect.any(Number), 1, 1.2);
 
     system.dispose();
   });
@@ -300,6 +301,7 @@ describe('EnvironmentalAudioSystem', () => {
       isOutdoor: false,
       isGeneratorRunning,
       isFacilityPowered: false,
+      storm: 1,
     };
 
     const system = new EnvironmentalAudioSystem(audio, () => ({ ...state, isGeneratorRunning }));

@@ -17,6 +17,9 @@ export class Sky {
   private readonly textures: Texture[] = [];
   private readonly auroras: StandardMaterial[] = [];
   private auroraLevel = 0.3;
+  private readonly veil: StandardMaterial;
+  /** 0 a clear night, 1 nothing but blowing snow. */
+  haze = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -60,6 +63,14 @@ export class Sky {
       this.keep(curtain, picture);
     }
     this.keep(strip, range); // last, so that it hides what is behind it
+
+    const fog = this.paintVeil();
+    this.veil = this.glow('sky-veil', fog);
+    this.veil.opacityTexture = fog;
+    this.veil.backFaceCulling = false;
+    const veil = this.band('sky-veil', -6, 90, RADIUS - 100);
+    veil.material = this.veil;
+    this.keep(veil, fog);
   }
 
   /** Part of a sphere between two elevations; the picture starts at +Z. */
@@ -96,6 +107,7 @@ export class Sky {
 
   /** `strength` 0 is a faint shimmer, 1 the full signal display. */
   update(seconds: number, now: number, strength: number): void {
+    this.veil.alpha = Math.max(0.001, this.haze);
     const target = 0.3 + strength * 0.7;
     this.auroraLevel += (target - this.auroraLevel) * Math.min(1, seconds * 0.6);
     for (const [index, material] of this.auroras.entries()) {
@@ -120,6 +132,7 @@ export class Sky {
     mesh.infiniteDistance = true;
     mesh.applyFog = false;
     mesh.renderingGroupId = 0;
+    mesh.alphaIndex = this.meshes.length - 100; // one behind the other, before all else
     mesh.alwaysSelectAsActiveMesh = true;
     this.meshes.push(mesh);
     if (texture) this.textures.push(texture);
@@ -138,6 +151,25 @@ export class Sky {
       material.alpha = 0.999;
     }
     return material;
+  }
+
+  /** Blown snow: thick at the horizon, thinner overhead. */
+  private paintVeil(): DynamicTexture {
+    const size = { width: 4, height: 128 };
+    const texture = new DynamicTexture('sky-veil', size, this.scene, false);
+    const ctx = texture.getContext() as CanvasRenderingContext2D;
+    const shade = ctx.createLinearGradient(0, 0, 0, size.height);
+    shade.addColorStop(0, 'rgba(22,28,38,0.82)');
+    shade.addColorStop(0.55, 'rgba(32,41,55,0.94)');
+    shade.addColorStop(0.85, 'rgba(46,58,76,1)');
+    shade.addColorStop(1, 'rgba(50,62,80,1)');
+    ctx.clearRect(0, 0, size.width, size.height);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, size.width, size.height);
+    texture.hasAlpha = true;
+    texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    texture.update();
+    return texture;
   }
 
   private paintMoon(): DynamicTexture {

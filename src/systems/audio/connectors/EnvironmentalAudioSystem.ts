@@ -14,13 +14,20 @@ export interface EnvironmentalState {
   isOutdoor: boolean;
   isGeneratorRunning: boolean;
   isFacilityPowered: boolean;
+  /** 0 a still night, 1 a blizzard. */
+  storm: number;
 }
+
+/** How loud the wind is, out in it or through the walls. */
+const windVolume = ({ isOutdoor, storm }: EnvironmentalState): number =>
+  isOutdoor ? 0.5 + 0.5 * storm : 0.12 + 0.3 * storm;
 
 export class EnvironmentalAudioSystem implements IAudioConnector {
   private windSoundId: number | null = null;
   private humSoundId: number | null = null;
   private generatorSoundId: number | null = null;
-  private lastWasOutdoor = false;
+  private wind = 0;
+  private windWait = 0;
   private lastGeneratorRunning = false;
   private humAudible = false;
 
@@ -32,7 +39,6 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
     private readonly getEnvState: () => EnvironmentalState,
   ) {
     const initial = this.getEnvState();
-    this.lastWasOutdoor = initial.isOutdoor;
     this.lastGeneratorRunning = initial.isGeneratorRunning;
     this.humAudible = initial.isFacilityPowered && !initial.isOutdoor;
     this.startAmbientLoops(initial);
@@ -40,9 +46,10 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
 
   private startAmbientLoops(initial: EnvironmentalState): void {
     // Start wind loop
+    this.wind = windVolume(initial);
     this.windSoundId = this.audio.play('ambience_wind', 'ambience', {
       loop: true,
-      volume: initial.isOutdoor ? 0.85 : 0.18,
+      volume: this.wind,
     });
 
     // Start facility hum loop
@@ -52,14 +59,16 @@ export class EnvironmentalAudioSystem implements IAudioConnector {
     });
   }
 
-  update(_deltaSeconds: number): void {
+  update(deltaSeconds: number): void {
     const state = this.getEnvState();
 
-    // 1. Wind attenuation (outdoor vs indoor)
-    if (state.isOutdoor !== this.lastWasOutdoor) {
-      this.lastWasOutdoor = state.isOutdoor;
-      const targetWindVol = state.isOutdoor ? 0.85 : 0.18;
-      this.audio.fade('ambience_wind', state.isOutdoor ? 0.18 : 0.85, targetWindVol, 1.5);
+    // 1. The wind follows walls and gusts, one fade at a time.
+    this.windWait -= deltaSeconds;
+    const wind = windVolume(state);
+    if (this.windWait <= 0 && Math.abs(wind - this.wind) > 0.04) {
+      this.audio.fade('ambience_wind', this.wind, wind, 1.2);
+      this.wind = wind;
+      this.windWait = 1.25;
     }
 
     // 2. Facility electrical hum (powered indoors vs unpowered)

@@ -12,6 +12,8 @@ export class Snowfall {
   private readonly system: ParticleSystem;
   private readonly emitter = new Vector3();
   private readonly fullRate: number;
+  /** 0 a few flakes, 1 a blizzard. */
+  storm = 0;
 
   constructor(
     scene: Scene,
@@ -45,8 +47,6 @@ export class Snowfall {
     system.emitRate = this.fullRate;
     system.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     system.gravity = new Vector3(-0.5, -0.7, 0.3);
-    system.direction1 = new Vector3(-3.2, -1.6, 0.4);
-    system.direction2 = new Vector3(-1.2, -0.5, 1.6);
     system.minAngularSpeed = -2;
     system.maxAngularSpeed = 2;
     // Start with the air already full of snow.
@@ -61,7 +61,18 @@ export class Snowfall {
     const eye = this.camera.globalPosition;
     this.emitter.copyFrom(eye);
     const indoors = zoneAt(eye.x, eye.y, eye.z) !== undefined;
-    this.system.emitRate = indoors ? 0 : this.fullRate;
+    const { storm, system } = this;
+    system.emitRate = indoors ? 0 : this.fullRate * (0.4 + 1.1 * storm);
+    // Slow flakes in still air, long flat streams in the storm.
+    const speed = 1 + 4.2 * storm;
+    system.direction1.set(-2.6 * speed, -1.1 - 0.9 * storm, 0.3 * speed);
+    system.direction2.set(-1 * speed, -0.45, 1.5 * speed);
+    system.minLifeTime = 1.6 - 0.7 * storm;
+    system.maxLifeTime = 3.6 - 1.6 * storm;
+    system.maxSize = 0.045 + 0.03 * storm;
+    // The stream passes the player from where the wind comes.
+    this.emitter.x += 5 * storm;
+    this.emitter.z -= 2.5 * storm;
   }
 
   dispose(): void {
