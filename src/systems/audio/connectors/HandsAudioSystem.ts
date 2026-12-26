@@ -2,6 +2,8 @@ import type { DoorController, DoorEvent } from '../../../game/doors/DoorControll
 import type { DoorRegistry } from '../../../game/doors/DoorRegistry';
 import type { InventoryService } from '../../../game/inventory/InventoryService';
 import type { InteractionMode } from '../../../game/interaction/InteractionMode';
+import type { GeneratorController } from '../../../game/generator/GeneratorController';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AudioManager } from '../AudioManager';
 import type { AudioClipId, IAudioConnector } from '../types';
 
@@ -25,7 +27,19 @@ export interface HandsAudioSources {
   readonly doors: DoorRegistry;
   readonly inventory: InventoryService;
   readonly mode: () => InteractionMode;
+  readonly generator: GeneratorController;
+  /** Where a generator control is, for its sound. */
+  readonly controlAt: (control: string) => Vector3 | null;
 }
+
+/** Generator controls: which recording, how loud and how deep. */
+const CONTROLS: Readonly<Record<string, readonly [AudioClipId, number, number]>> = {
+  fuelValve: ['door_unlock', 0.6, 0.8],
+  starterBattery: ['gate_shut', 0.7, 1.35],
+  emergencyStop: ['torch_click', 1, 0.7],
+  selector: ['torch_click', 1, 0.9],
+  breaker: ['gate_shut', 1, 0.75],
+};
 
 /** What the player's own hands do: doors, keys, paper. */
 export class HandsAudioSystem implements IAudioConnector {
@@ -45,6 +59,14 @@ export class HandsAudioSystem implements IAudioConnector {
     this.cleanups.push(
       sources.inventory.subscribe((event) => {
         if (event.kind === 'item-added') audio.play('key_pickup', 'sfx', { volume: 0.7 });
+      }),
+    );
+    this.cleanups.push(
+      sources.generator.subscribe((event) => {
+        if (event.kind === 'ControlChanged') this.onControl(event.control ?? '');
+        if (event.kind === 'MainBreakerClosed' || event.kind === 'MainBreakerOpened') {
+          this.onControl('breaker');
+        }
       }),
     );
   }
@@ -75,6 +97,14 @@ export class HandsAudioSystem implements IAudioConnector {
     if (kind === 'door-unlocked') this.at(door, 'door_unlock', 0.9);
     if (kind === 'door-opening') this.at(door, isGate(door) ? 'gate_open' : 'door_open', 0.9);
     if (kind === 'door-closed') this.at(door, isGate(door) ? 'gate_shut' : 'door_shut', 0.9);
+  }
+
+  private onControl(control: string): void {
+    const place = this.sources.controlAt(control);
+    const sound = CONTROLS[control];
+    if (place === null || sound === undefined) return;
+    const [clip, volume, rate] = sound;
+    this.audio.playSpatial(clip, 'sfx', place, { volume, rate, refDistance: 1.6, maxDistance: 40 });
   }
 
   private at(door: DoorController, clip: AudioClipId, volume: number, rate = 1): void {

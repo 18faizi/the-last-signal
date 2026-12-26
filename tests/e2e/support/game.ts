@@ -177,11 +177,11 @@ export class Game {
   pointer = { x: 0, y: 0 };
 
   /** Turns and tilts the view to a point, with real mouse movement. */
-  async lookAt(x: number, y: number, z: number): Promise<void> {
+  async lookAt(x: number, y: number, z: number, mouseY = 40): Promise<void> {
     const at = await this.position();
     const view = this.page.viewportSize() ?? { width: 800, height: 450 };
-    // High up, so there is room to look down and then drag further.
-    let [mx, my] = [view.width / 2, 40];
+    // By default high up, so there is room to look down and then drag further.
+    let [mx, my] = [view.width / 2, mouseY];
     await this.page.mouse.move(mx, my);
     for (let i = 0; i < 12; i++) {
       const { yaw, pitch, eyeHeight } = await this.call<{

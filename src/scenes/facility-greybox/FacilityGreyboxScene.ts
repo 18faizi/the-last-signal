@@ -212,6 +212,15 @@ const SPAWN_YAW = 0; // facing east (+X)
  */
 const POSITION_CHANGE_THRESHOLD = 0.1;
 
+/** The panel's targets, by the name the generator gives each control. */
+const GENERATOR_CONTROLS: Readonly<Record<string, string>> = {
+  fuelValve: 'fuel-valve',
+  starterBattery: 'battery',
+  emergencyStop: 'estop',
+  selector: 'selector',
+  breaker: 'breaker',
+};
+
 export const facilityGreyboxSceneDefinition: SceneDefinition = {
   id: 'facility-greybox',
 
@@ -1170,6 +1179,12 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       doors: doorRegistry,
       inventory,
       mode: () => interaction.currentMode,
+      generator: generatorController,
+      controlAt: (control) => {
+        const id = GENERATOR_CONTROLS[control];
+        const mesh = id && interactionRegistry.get(`fg-gen-ctrl-${id}`)?.meshes[0];
+        return mesh ? mesh.getAbsolutePosition() : null;
+      },
     });
     for (const target of interactionRegistry.all()) {
       if (!(target instanceof DrawerTarget)) continue;

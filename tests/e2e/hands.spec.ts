@@ -42,3 +42,48 @@ test('a desk drawer slides by hand and with the use key', async ({ game }) => {
   await game.page.keyboard.press('KeyE');
   await expect(prompt).toHaveText(/OPEN DRAWER/);
 });
+
+test('the generator is made ready by hand, and its breaker thrown', async ({ game }) => {
+  interface Generator {
+    state: string;
+    fuelValve: string;
+    starterBattery: string;
+    emergencyStop: string;
+    selector: string;
+    mainBreaker: string;
+  }
+  const generator = () => game.call<Generator>('getGeneratorSnapshot');
+  const face = async (x: number) => {
+    await game.teleport(x, 0.2, 4.4, 0);
+    await game.lookAt(x, 1.6, 5.75);
+  };
+  await game.use('fg-gen-ctrl-status-panel');
+
+  await face(45);
+  await drag(game, -300, 0);
+  expect((await generator()).fuelValve).toBe('Closed');
+  await face(45); // the wheel stays part-turned; a second pull opens it
+  await drag(game, -330, 0);
+  expect((await generator()).fuelValve).toBe('Open');
+
+  await face(46);
+  await drag(game, 60, 0); // not far enough: it springs back
+  expect((await generator()).starterBattery).toBe('Disconnected');
+  await face(46);
+  await drag(game, 200, 0);
+  expect((await generator()).starterBattery).toBe('Connected');
+
+  await face(47);
+  await drag(game, 0, 110);
+  expect((await generator()).emergencyStop).toBe('Released');
+  await face(48);
+  await drag(game, -86, 0);
+  expect(await generator()).toMatchObject({ selector: 'Manual', state: 'ReadyToStart' });
+
+  await game.use('fg-gen-ctrl-starter');
+  await expect.poll(async () => (await generator()).state, { timeout: 60_000 }).toBe('Running');
+  await game.teleport(50, 0.2, 4.4, 0);
+  await game.lookAt(50, 1.6, 5.75, 380);
+  await drag(game, 0, -280);
+  expect((await generator()).mainBreaker).toBe('Closed');
+});

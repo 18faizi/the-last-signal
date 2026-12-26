@@ -13,6 +13,7 @@
  * observer, so the timer mechanism is fully scoped and leak-free.
  */
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -23,6 +24,7 @@ import {
   type InteractionResult,
   type InteractionTarget,
 } from '../interaction/InteractionTarget';
+import { HandControl } from '../interaction/HandControl';
 import type { GeneratorController } from './GeneratorController';
 
 export interface GeneratorControlMeshes {
@@ -37,6 +39,13 @@ export interface GeneratorControlMeshes {
 
 const STARTER_HOLD_SECONDS = 2;
 
+// The panel hangs on the north wall, so the player works it facing +Z.
+const RIGHT = new Vector3(1, 0, 0);
+const LEFT = new Vector3(-1, 0, 0);
+const UP = new Vector3(0, 1, 0);
+const TOWARD = new Vector3(0, 0, -1);
+const SELECTOR = ['Off', 'Manual', 'Automatic'] as const;
+
 class SimpleImmediateTarget implements InteractionTarget {
   readonly kind = 'immediate' as const;
   readonly id: string;
@@ -49,6 +58,7 @@ class SimpleImmediateTarget implements InteractionTarget {
     private readonly promptFn: () => InteractionPromptSpec,
     private readonly availabilityFn: () => InteractionAvailability,
     private readonly onInteract: () => InteractionResult,
+    readonly grab: HandControl,
   ) {
     this.id = id;
     this.meshes = [mesh];
@@ -133,6 +143,14 @@ export function createGeneratorInteractionTargets(
       }
       return { status: 'completed' };
     },
+    // Several turns of the wheel, so it stays where the hand leaves it.
+    new HandControl({
+      direction: LEFT,
+      travel: 1.2,
+      stays: true,
+      read: () => (controller.snapshot.fuelValve === 'Open' ? 1 : 0),
+      write: (at) => (at === 1 ? controller.openFuelValve() : controller.closeFuelValve()),
+    }),
   );
 
   const batteryTarget = new SimpleImmediateTarget(
@@ -156,6 +174,12 @@ export function createGeneratorInteractionTargets(
       }
       return { status: 'completed' };
     },
+    new HandControl({
+      direction: RIGHT,
+      travel: 0.35,
+      read: () => (controller.snapshot.starterBattery === 'Connected' ? 1 : 0),
+      write: (at) => (at === 1 ? controller.connectBattery() : controller.disconnectBattery()),
+    }),
   );
 
   const estopTarget = new SimpleImmediateTarget(
@@ -174,6 +198,13 @@ export function createGeneratorInteractionTargets(
       }
       return { status: 'completed' };
     },
+    new HandControl({
+      direction: TOWARD,
+      travel: 0.16,
+      read: () => (controller.snapshot.emergencyStop === 'Released' ? 1 : 0),
+      write: (at) =>
+        at === 1 ? controller.releaseEmergencyStop() : controller.engageEmergencyStop(),
+    }),
   );
 
   const selectorTarget = new SimpleImmediateTarget(
@@ -188,6 +219,17 @@ export function createGeneratorInteractionTargets(
       else controller.setSelectorOff();
       return { status: 'completed' };
     },
+    new HandControl({
+      direction: LEFT,
+      travel: 0.36,
+      positions: 3,
+      read: () => SELECTOR.indexOf(controller.snapshot.selector),
+      write: (at) => {
+        if (at === 0) controller.setSelectorOff();
+        else if (at === 1) controller.setSelectorManual();
+        else controller.setSelectorAutomatic();
+      },
+    }),
   );
 
   const starterTarget = new StarterHoldTarget(`${idPrefix}-starter`, meshes.starter, controller);
@@ -217,6 +259,13 @@ export function createGeneratorInteractionTargets(
       }
       return { status: 'completed' };
     },
+    // Heavy: thrown upwards to put the station on the generator.
+    new HandControl({
+      direction: UP,
+      travel: 0.5,
+      read: () => (controller.snapshot.mainBreaker === 'Closed' ? 1 : 0),
+      write: (at) => (at === 1 ? controller.closeMainBreaker() : controller.openMainBreaker()),
+    }),
   );
 
   const statusPanelTargetId = `${idPrefix}-status-panel`;

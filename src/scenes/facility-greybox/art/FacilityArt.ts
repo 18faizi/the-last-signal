@@ -24,6 +24,7 @@ import {
   type PlacementOptions,
 } from './ArtLibrary';
 import { buildFences } from './Fences';
+import { HandControl } from '../../../game/interaction/HandControl';
 import { FINISHED_ROOMS, FinishedRoom } from './FinishedRoom';
 import { Gauge, Hinge, Lamp, PushButton, type Tick } from './liveControls';
 import { PickupGlint } from './PickupGlint';
@@ -573,7 +574,7 @@ export class FacilityArt {
 
     const needles = [0, 1, 2].map((i) => new Gauge(status, `needle_${i}`));
     const lamps = [0, 1, 2, 3, 4].map((i) => new Lamp(status, `lamp_${i}`));
-    const wheel = new Hinge(valve.part('wheel'), 'z', 0, 2.2);
+    const wheel = new Hinge(valve.part('wheel'), 'z', 0, 5);
     const isolator = new Hinge(battery.part('handle'), 'z', -E, 9);
     const batteryLamp = new Lamp(battery, 'lamp');
     const stop = new PushButton(estop.part('button'), 0.022);
@@ -582,6 +583,16 @@ export class FacilityArt {
     const charge = [0, 1, 2, 3].map((i) => new Lamp(starter, `lamp_${i}`));
     const throwLever = new Hinge(breaker.part('lever'), 'x', 0.55, 12);
     const breakerLamp = new Lamp(breaker, 'lamp');
+    // Where each control stands while a hand is on it.
+    const hand = (id: string): (() => number) => {
+      const grab = ctx.interactionRegistry.get(`fg-gen-ctrl-${id}`)?.grab;
+      return () => (grab instanceof HandControl ? grab.fraction : 0);
+    };
+    const valveAt = hand('fuel-valve');
+    const batteryAt = hand('battery');
+    const stopAt = hand('estop');
+    const selectorAt = hand('selector');
+    const breakerAt = hand('breaker');
     let spin = 0;
     let crank = 0;
 
@@ -602,20 +613,20 @@ export class FacilityArt {
       nth(lamps, 3).set(g.emergencyStop === 'Engaged' ? 1 : 0);
       nth(lamps, 4).set(g.starterBattery === 'Depleted' ? blink : 0);
 
-      wheel.aim(g.fuelValve === 'Open' ? -Math.PI * 3 : 0);
+      wheel.aim(-Math.PI * 3 * valveAt());
       wheel.update(seconds);
-      isolator.aim(g.starterBattery === 'Disconnected' ? -E : 0);
+      isolator.aim(-E * (1 - batteryAt()));
       isolator.update(seconds);
       batteryLamp.set(g.starterBattery === 'Connected' ? 1 : 0);
-      stop.hold(g.emergencyStop === 'Engaged');
+      stop.hold(stopAt() < 0.5);
       stop.update(seconds);
-      knob.aim(g.selector === 'Off' ? 0.85 : g.selector === 'Automatic' ? -0.85 : 0);
+      knob.aim(0.85 - 1.7 * selectorAt());
       knob.update(seconds);
       start.hold(cranking);
       start.update(seconds);
       crank = cranking ? Math.min(1, crank + seconds / 2) : Math.max(0, crank - seconds * 2);
       charge.forEach((lamp, i) => lamp.set(running || crank > i / 4 + 0.02 ? 1 : 0));
-      throwLever.aim(g.mainBreaker === 'Closed' ? -0.55 : 0.55);
+      throwLever.aim(0.55 - 1.1 * breakerAt());
       throwLever.update(seconds);
       breakerLamp.set(g.mainBreaker === 'Closed' && running ? 1 : 0);
 
