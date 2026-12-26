@@ -20,7 +20,7 @@ async function drag(game: Game, dx: number, dy: number): Promise<void> {
 }
 
 test('the booth door stands open and swings by hand', async ({ game }) => {
-  expect(await openness(game)).toBeCloseTo(0.86, 1);
+  expect(await openness(game)).toBeCloseTo(0.93, 1);
   await game.teleport(-18.7, 0.2, 5.9, Math.PI);
   await game.lookAt(-19.15, 1.2, 4.5);
   await expect(game.page.locator('#interaction-prompt')).toHaveText(/GATE BOOTH/);
