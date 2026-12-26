@@ -735,17 +735,15 @@ export class FacilityArt {
       const lamp = new Lamp(art, 'lamp');
       const needles = [new Gauge(art, 'needle_0'), new Gauge(art, 'needle_1')];
       const tuning = new Hinge(art.part('tuning'), 'z', 0, 3);
-      let angle = 0;
       this.ticks.push((seconds, now) => {
-        const powered = isReceiverPowered(ctx.receiverController.receiverMode);
+        const { mode, metrics, controls } = ctx.receiverController.getSnapshot();
+        const powered = isReceiverPowered(mode);
+        const strength = mode === 'Decoded' ? 1 : (metrics?.overallQuality ?? 0);
         lamp.set(powered ? 1 : 0);
-        nth(needles, 0).show(
-          powered ? 0.55 + 0.1 * Math.sin(now * 2.1) + 0.05 * Math.sin(now * 7.7) : 0,
-        );
-        nth(needles, 1).show(powered ? 0.3 + 0.06 * Math.sin(now * 5.3) : 0);
+        nth(needles, 0).show(powered ? 0.08 + 0.8 * strength + 0.03 * Math.sin(now * 7.7) : 0);
+        nth(needles, 1).show(powered ? 0.15 + 0.5 * controls.gain + 0.05 * Math.sin(now * 5.3) : 0);
         for (const needle of needles) needle.update(seconds);
-        if (powered && Math.sin(now * 0.7) > 0.96) angle += seconds * 0.8;
-        tuning.aim(angle);
+        tuning.aim((-controls.frequencyMHz * 60 * Math.PI) / 180);
         tuning.update(seconds);
       });
     }
@@ -854,11 +852,8 @@ export class FacilityArt {
     if (!(source instanceof StandardMaterial)) return;
     const screen = new StandardMaterial(`${source.name}-tube`, this.scene);
     screen.emissiveTexture = source.diffuseTexture;
-    screen.diffuseColor = new Color3(0.01, 0.015, 0.012);
-    screen.specularColor = new Color3(0.004, 0.004, 0.004);
-    screen.specularPower = 90;
+    screen.disableLighting = true; // it glows; room lamps are far too strong for it
     screen.backFaceCulling = false; // the tube is a single open sheet
-    screen.twoSidedLighting = true;
     for (const mesh of art.part('screen')?.getChildMeshes(true) ?? []) {
       mesh.material = screen;
       const points = mesh.getVerticesData(VertexBuffer.PositionKind);

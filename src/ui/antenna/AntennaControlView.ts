@@ -3,6 +3,7 @@
  * Mirrors src/ui/signal/ReceiverControlView.ts's row-based construction and
  * render(snapshot, selectedRow) contract exactly.
  */
+import { createDial, type Dial } from '../dial';
 import { createStepButton } from '../stepButton';
 import type { AntennaArrayDefinition } from '../../game/antenna/AntennaArrayDefinition';
 import type { AntennaArrayId } from '../../game/antenna/AntennaArrayId';
@@ -21,10 +22,14 @@ interface RowElements {
   readonly root: HTMLElement;
   readonly label: HTMLElement;
   readonly value: HTMLElement;
+  readonly dial: Dial | null;
 }
+
+const deg = (value: number): string => `${value.toFixed(1)}°`;
 
 export class AntennaControlView {
   private readonly root: HTMLElement;
+  private selected: AntennaArrayDefinition | undefined;
   private readonly rows: Record<AntennaControlRow, RowElements>;
 
   constructor(
@@ -65,23 +70,38 @@ export class AntennaControlView {
         ? `${def.displayName.toUpperCase()} (${entry?.controlState ?? 'Offline'})`
         : 'NONE SELECTED';
 
+    this.selected = def;
     if (def === undefined || entry === undefined) {
-      this.rows.azimuth.value.textContent = '—';
-      this.rows.elevation.value.textContent = '—';
-      this.rows.polarization.value.textContent = '—';
+      for (const row of ['azimuth', 'elevation', 'polarization'] as const) {
+        this.rows[row].value.textContent = '—';
+        this.rows[row].dial?.mark(null);
+      }
       return;
     }
 
+    // The wheel follows the hand at once, the dish and its number follow slowly.
     const mech = entry.mechanical;
-    this.rows.azimuth.value.textContent = `${mech.currentAzimuthDeg.toFixed(1)}° ${
-      mech.targetAzimuthDeg !== null ? `→ ${mech.targetAzimuthDeg.toFixed(1)}°` : ''
-    } (target ${def.targetAzimuthDeg.toFixed(1)}°)`;
-    this.rows.elevation.value.textContent = `${mech.currentElevationDeg.toFixed(1)}° ${
-      mech.targetElevationDeg !== null ? `→ ${mech.targetElevationDeg.toFixed(1)}°` : ''
-    } (target ${def.targetElevationDeg.toFixed(1)}°)`;
-    this.rows.polarization.value.textContent = `${mech.currentPolarizationDeg.toFixed(1)}° ${
-      mech.targetPolarizationDeg !== null ? `→ ${mech.targetPolarizationDeg.toFixed(1)}°` : ''
-    } (target ${def.targetPolarizationDeg.toFixed(1)}°)`;
+    const show = (
+      row: 'azimuth' | 'elevation' | 'polarization',
+      current: number,
+      ordered: number | null,
+      wanted: number,
+    ): void => {
+      const { value, dial } = this.rows[row];
+      const moving = ordered !== null && Math.abs(ordered - current) > 0.05;
+      const text = moving ? `${deg(current)} → ${deg(ordered)}` : deg(current);
+      value.textContent = text;
+      dial?.aim(ordered ?? current, text);
+      dial?.mark(wanted);
+    };
+    show('azimuth', mech.currentAzimuthDeg, mech.targetAzimuthDeg, def.targetAzimuthDeg);
+    show('elevation', mech.currentElevationDeg, mech.targetElevationDeg, def.targetElevationDeg);
+    show(
+      'polarization',
+      mech.currentPolarizationDeg,
+      mech.targetPolarizationDeg,
+      def.targetPolarizationDeg,
+    );
   }
 
   dispose(): void {
@@ -112,7 +132,20 @@ export class AntennaControlView {
       down.push(step('‹', 'Nudge down', -1, true));
       up.unshift(step('›', 'Nudge up', 1, true));
     }
-    root.append(label, ...down, value, ...up);
-    return { root, label, value };
+    const dial =
+      kind === 'array'
+        ? null
+        : createDial({
+            label: labelText,
+            className: `dial-${kind}`,
+            scale: kind === 'elevation' ? [0, 90, 18] : [0, 350, 35],
+            notch: () => this.selected?.[`${kind}StepFineDeg`] ?? 1,
+            onTurn: (direction) => this.onAdjust(kind, direction, true),
+          });
+    const steps = document.createElement('div');
+    steps.className = 'control-steps';
+    steps.append(...down, value, ...up);
+    root.append(label, ...(dial === null ? [] : [dial.element]), steps);
+    return { root, label, value, dial };
   }
 }

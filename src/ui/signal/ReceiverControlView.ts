@@ -9,6 +9,7 @@
  * operable, not keyboard-only.
  */
 import { controlLabel } from '../../core/input/touchDevice';
+import { createDial, type Dial } from '../dial';
 import { createStepButton } from '../stepButton';
 import type { ReceiverControllerSnapshot } from '../../game/receiver/ReceiverController';
 import type { LimitingFactor } from '../../game/signal/ReceiverMetrics';
@@ -38,6 +39,23 @@ const ROW_LABELS: Record<ControlRow, string> = {
   phase: 'PHASE',
 };
 
+/** How each knob sits on the front panel: scale, notches and pointer. */
+const KNOBS: Record<
+  ControlRow,
+  {
+    readonly scale: readonly [number, number, number];
+    readonly notch: number;
+    readonly aim: (controls: ReceiverControllerSnapshot['controls']) => number;
+  }
+> = {
+  channel: { scale: [-75, 75, 5], notch: 24, aim: (c) => (c.channel - 3.5) * 30 },
+  // Geared: many turns from one end of the band to the other.
+  frequency: { scale: [0, 354, 59], notch: 6, aim: (c) => (c.frequencyMHz * 60) % 360 },
+  gain: { scale: [-135, 135, 20], notch: 2.7, aim: (c) => (c.gain - 0.5) * 270 },
+  filter: { scale: [-135, 135, 20], notch: 2.7, aim: (c) => (c.filter - 0.5) * 270 },
+  phase: { scale: [-180, 170, 35], notch: 3, aim: (c) => c.phaseDeg },
+};
+
 const LIMITING_LABEL: Record<LimitingFactor, string> = {
   channel: 'WRONG CHANNEL',
   frequency: 'FREQUENCY OFF-TARGET',
@@ -49,7 +67,10 @@ const LIMITING_LABEL: Record<LimitingFactor, string> = {
 
 export class ReceiverControlView {
   private readonly root: HTMLElement;
-  private readonly rowElements = new Map<ControlRow, { row: HTMLElement; value: HTMLElement }>();
+  private readonly rowElements = new Map<
+    ControlRow,
+    { row: HTMLElement; value: HTMLElement; dial: Dial }
+  >();
   private readonly limitingBanner: HTMLElement;
   private readonly actions: HTMLElement;
   private readonly scanButton: HTMLButtonElement;
@@ -93,9 +114,22 @@ export class ReceiverControlView {
       const value = document.createElement('span');
       value.className = 'receiver-control-value';
 
-      rowEl.append(label, ...down, value, ...up);
+      const dial = createDial({
+        label: name,
+        className: `dial-${row}`,
+        scale: KNOBS[row].scale,
+        notch: () => KNOBS[row].notch,
+        onTurn: (direction) => {
+          handlers.onSelectRow(row);
+          (row === 'channel' ? onCoarseAdjust : onFineAdjust)(row, direction);
+        },
+      });
+      const steps = document.createElement('div');
+      steps.className = 'control-steps';
+      steps.append(...down, value, ...up);
+      rowEl.append(label, dial.element, steps);
       this.root.append(rowEl);
-      this.rowElements.set(row, { row: rowEl, value });
+      this.rowElements.set(row, { row: rowEl, value, dial });
     }
 
     this.limitingBanner = document.createElement('div');
@@ -122,7 +156,9 @@ export class ReceiverControlView {
     for (const [row, els] of this.rowElements) {
       els.row.classList.toggle('selected', row === selectedRow);
       els.row.setAttribute('aria-selected', row === selectedRow ? 'true' : 'false');
-      els.value.textContent = this.formatValue(row, snapshot);
+      const text = this.formatValue(row, snapshot);
+      els.value.textContent = text;
+      els.dial.aim(KNOBS[row].aim(snapshot.controls), text);
     }
     const limiting = snapshot.metrics?.limitingFactor ?? 'none';
     this.limitingBanner.textContent = LIMITING_LABEL[limiting];

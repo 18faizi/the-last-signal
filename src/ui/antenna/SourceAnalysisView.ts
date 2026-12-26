@@ -5,6 +5,7 @@
  * it only establishes the local-loop/anomalous classification (spec §14/§28).
  */
 import { controlLabel } from '../../core/input/touchDevice';
+import type { AntennaArrayId } from '../../game/antenna/AntennaArrayId';
 import type { SourceAnalysisSnapshot } from '../../game/source-analysis/SourceAnalysisController';
 
 export class SourceAnalysisView {
@@ -14,7 +15,11 @@ export class SourceAnalysisView {
   private readonly compareButton: HTMLButtonElement;
   private readonly revealEl: HTMLElement;
 
-  constructor(parent: HTMLElement, onRunComparison: () => void) {
+  constructor(
+    parent: HTMLElement,
+    onRunComparison: () => void,
+    private readonly arrayName: (id: AntennaArrayId) => string,
+  ) {
     this.root = document.createElement('div');
     this.root.className = 'antenna-source-analysis';
     this.root.setAttribute('role', 'status');
@@ -49,7 +54,7 @@ export class SourceAnalysisView {
     this.samplesEl.replaceChildren(
       ...snapshot.samples.map((sample) => {
         const li = document.createElement('li');
-        li.textContent = `${sample.arrayId} — ${sample.bearing.category.toUpperCase()} (confidence ${Math.round(
+        li.textContent = `${this.arrayName(sample.arrayId)} — ${sample.bearing.category.toUpperCase()} (confidence ${Math.round(
           sample.confidence * 100,
         )}%)`;
         return li;

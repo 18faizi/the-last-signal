@@ -132,7 +132,11 @@ export class AntennaPanelView implements Disposable {
     const analysisColumn = document.createElement('div');
     analysisColumn.className = 'antenna-panel-analysis-column';
     this.bearingDisplay = new BearingDisplayView(analysisColumn);
-    this.sourceAnalysisView = new SourceAnalysisView(analysisColumn, () => this.runComparison());
+    this.sourceAnalysisView = new SourceAnalysisView(
+      analysisColumn,
+      () => this.runComparison(),
+      (id) => this.getArrayDefinition(id)?.displayName ?? id,
+    );
 
     body.append(controlsColumn, analysisColumn);
 

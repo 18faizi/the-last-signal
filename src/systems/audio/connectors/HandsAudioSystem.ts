@@ -1,3 +1,4 @@
+import { DIAL_NOTCH } from '../../../ui/dial';
 import type { DoorController, DoorEvent } from '../../../game/doors/DoorController';
 import type { DoorRegistry } from '../../../game/doors/DoorRegistry';
 import type { InventoryService } from '../../../game/inventory/InventoryService';
@@ -56,6 +57,8 @@ export class HandsAudioSystem implements IAudioConnector {
       this.swung.set(door, { fraction: door.doorState.openFraction, travelled: 0 });
       this.cleanups.push(door.onEvent((event) => this.onDoor(door, event)));
     }
+    document.addEventListener(DIAL_NOTCH, this.onNotch);
+    this.cleanups.push(() => document.removeEventListener(DIAL_NOTCH, this.onNotch));
     this.cleanups.push(
       sources.inventory.subscribe((event) => {
         if (event.kind === 'item-added') audio.play('key_pickup', 'sfx', { volume: 0.7 });
@@ -70,6 +73,15 @@ export class HandsAudioSystem implements IAudioConnector {
       }),
     );
   }
+
+  /** Knobs click from notch to notch, however fast they are turned. */
+  private readonly onNotch = (): void => {
+    const now = performance.now();
+    if (now - this.lastNotch < 38) return;
+    this.lastNotch = now;
+    this.audio.play('torch_click', 'sfx', { volume: 0.16, rate: 1.5 + Math.random() * 0.15 });
+  };
+  private lastNotch = 0;
 
   update(): void {
     const mode = this.sources.mode();
