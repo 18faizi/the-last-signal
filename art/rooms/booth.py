@@ -28,7 +28,7 @@ for name, colour, rough, metal in (
     ("coat", "#2c3b33", 0.95, 0), ("red", "#7d1c14", 0.45, 0), ("rag", "#7a7263", 0.95, 0),
 ):
     r.flat(name, colour, rough, metal)
-for name in ("plan", "roster", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork"):
+for name in ("plan", "roster", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork", "clock"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 # ---------------------------------------------------------------- the shell
@@ -150,7 +150,7 @@ r.sheet("gridnote", (-18.0, 1.57, Z1 - 0.038), (0.21, 0.297), "grid", wall=N, cu
 r.sheet("calendar", (-17.58, 1.82, Z1 - 0.04), (0.33, 0.406), "calendar", wall=N, curl=0.012, weight=2.0)
 r.sheet("plan", (-15.85, 1.78, Z1 - 0.012), (1.25, 0.855), "plan", wall=N, weight=1.9)
 r.sheet("poster", (X1 - 0.012, 1.85, 6.55), (0.62, 0.868), "poster", wall=W, weight=1.7, tilt=0.015)
-r.model("prop_wall_clock", (-14.6, 2.3, Z1 - 0.01), N)
+r.clock((-14.6, 2.3, Z1 - 0.01), N)
 r.model("prop_fire_alarm", (X1 - 0.01, 1.6, 7.45), W)
 r.model("prop_extinguisher", (-12.42, F, 5.05), W)
 

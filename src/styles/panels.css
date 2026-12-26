@@ -388,6 +388,11 @@
     Menlo,
     monospace;
   text-align: center;
+  white-space: nowrap;
+}
+
+.receiver-control-row[data-row='frequency'] .receiver-control-value {
+  flex: 0 0 82px;
 }
 
 .antenna-control-value {
@@ -403,7 +408,8 @@
 }
 
 .receiver-limiting-banner {
-  margin: 6px;
+  order: 9; /* last, so nothing moves when it goes */
+  margin: 2px 6px;
   color: #ff9a76;
   font-size: 12px;
   font-weight: 600;
@@ -415,6 +421,10 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px 6px;
+}
+
+.receiver-panel-visuals .receiver-control-actions {
+  margin: 0 6px;
 }
 
 .receiver-panel .receiver-transcript-open-btn,
@@ -574,6 +584,10 @@ html.touch :is(.power-panel-header, .receiver-panel-header, .antenna-panel-heade
   padding: 6px 12px;
 }
 
+html.touch :is(.receiver-panel-header, .antenna-panel-header) {
+  padding-inline: 32px;
+}
+
 html.touch .dial {
   width: 74px;
 }
@@ -598,5 +612,9 @@ html.touch :is(.receiver-control-value, .antenna-control-value) {
 
 html.touch .signal-spectrum-canvas,
 html.touch .signal-waveform-canvas {
-  height: 84px;
+  height: 68px;
+}
+
+html.touch .receiver-panel-visuals {
+  gap: 5px;
 }

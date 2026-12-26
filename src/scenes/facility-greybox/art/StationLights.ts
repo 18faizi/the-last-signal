@@ -20,6 +20,9 @@ import { ZONE_SPECS, type ZoneId, type ZoneSpec } from './zones';
 /** How much of a room's light stays on from the emergency battery. */
 const EMERGENCY_LEVEL = 0.6;
 
+/** Makes up for the lower exposure phones are shown at (see PostProcessing). */
+const SIMPLE_GAIN = 1.25;
+
 /** Moving or glowing parts that are left out of the still shadow maps. */
 export const SHADOWLESS = new WeakSet<AbstractMesh>();
 
@@ -111,15 +114,15 @@ export class StationLights {
     this.moon.position = new Vector3(-60, 80, -50);
     this.moon.diffuse = new Color3(0.62, 0.76, 1);
     this.moon.specular = new Color3(0.62, 0.76, 1);
-    this.moon.intensity = tier.pbr ? 2.8 : 0.75;
+    this.moon.intensity = tier.pbr ? 2.8 : (2.8 / Math.PI) * SIMPLE_GAIN;
     this.zone('outside').addLight(this.moon);
 
     for (const zone of this.zones.values()) {
       if (!tier.pbr) {
         const fill = new HemisphericLight(`fill-${zone.id}`, new Vector3(0, 1, 0), scene);
-        fill.intensity = zone.indoor ? 1.5 : 0.95;
-        fill.diffuse = zone.indoor ? new Color3(1, 0.96, 0.88) : new Color3(0.55, 0.68, 0.92);
-        fill.groundColor = new Color3(0.25, 0.27, 0.3);
+        fill.intensity = zone.indoor ? 1.5 : 0.14;
+        fill.diffuse = zone.indoor ? new Color3(1, 0.96, 0.88) : new Color3(0.5, 0.72, 1);
+        fill.groundColor = zone.indoor ? new Color3(0.25, 0.27, 0.3) : new Color3(0.3, 0.42, 0.6);
         zone.addLight(fill);
       }
       for (const [index, lamp] of zone.spec.lights.entries()) {
@@ -136,12 +139,12 @@ export class StationLights {
               );
         light.diffuse = lamp.color.clone();
         light.specular = lamp.color.scale(0.6);
-        // Phones fade light evenly over its range instead of by distance
+        // Indoors, phones fade light evenly over its range instead of by distance
         // squared, so a small lamp close to what it lights needs more.
         const close = (lamp.range ?? 18) <= 5;
-        light.intensity = tier.pbr
-          ? lamp.intensity
-          : Math.min(1.3, lamp.intensity / (close ? 4 : 30));
+        if (tier.pbr) light.intensity = lamp.intensity;
+        else if (!zone.indoor) light.intensity = lamp.intensity * SIMPLE_GAIN;
+        else light.intensity = Math.min(1.3, lamp.intensity / (close ? 4 : 30));
         light.range = lamp.range ?? 18;
         zone.addLight(light, lamp.battery);
       }
@@ -253,7 +256,10 @@ export class StationLights {
     this.moon.autoCalcShadowZBounds = false;
     this.moon.shadowMinZ = 1;
     this.moon.shadowMaxZ = 260;
-    this.addShadow(this.moon, outside, this.tier.shadowMapSize * 2, 0.0005, 0.025);
+    // Coarser maps need more room, or a slope shades itself in stripes.
+    const coarse = 1024 / this.tier.shadowMapSize;
+    const [bias, slope] = coarse > 1 ? [0.0016, 0.1] : [0.0005, 0.025];
+    this.addShadow(this.moon, outside, this.tier.shadowMapSize * 2, bias, slope);
     if (this.tier.preset !== 'high') return;
     for (const zone of this.zones.values()) {
       if (!zone.indoor) continue;

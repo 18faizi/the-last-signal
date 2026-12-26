@@ -47,7 +47,7 @@ export const GRAPHICS_TIERS: Readonly<Record<GraphicsQualityPreset, GraphicsTier
     pbr: false,
     ambientOcclusion: false,
     bloom: false,
-    shadowMapSize: 0,
+    shadowMapSize: 512,
     snowParticles: 300,
     maxLightsPerSurface: 3,
     detail: 0.5,

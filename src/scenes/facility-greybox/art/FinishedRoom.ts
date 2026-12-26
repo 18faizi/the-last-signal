@@ -83,6 +83,7 @@ export class FinishedRoom {
     this.art = library.placeRoom(id);
     const props = this.propsMaterial(scene, folder, zone);
     new BakedLightPlugin(props, this.maps);
+    let prints: Material | undefined;
     const shells = new Map<string, Material>();
     const inside: AbstractMesh[] = [];
     for (const mesh of this.art.meshes) {
@@ -92,6 +93,12 @@ export class FinishedRoom {
       if (surface === OUTSIDE_FINISH) {
         mesh.material = surfaces.get(surface, outside);
         outside.add(mesh);
+        continue;
+      }
+      if (mesh.material?.name === 'prints') {
+        prints ??= this.printsMaterial(scene, zone);
+        mesh.material = prints;
+        inside.push(mesh);
         continue;
       }
       if (surface === undefined) {
@@ -180,6 +187,33 @@ export class FinishedRoom {
   dispose(): void {
     this.maps.dispose();
     for (const texture of this.textures) texture.dispose();
+  }
+
+  /** Charts, labels and papers share one sharp picture between all rooms. */
+  private printsMaterial(scene: Scene, zone: LightZone): Material {
+    const picture = new Texture(`${artRootFor(this.tier)}rooms/printed.webp`, scene, {
+      gammaSpace: true,
+      invertY: false,
+    });
+    picture.anisotropicFilteringLevel = this.tier.preset === 'high' ? 16 : 4;
+    this.textures.push(picture);
+    if (!this.tier.pbr) {
+      const simple = new StandardMaterial(`${this.id}-prints`, scene);
+      simple.diffuseTexture = picture;
+      simple.specularColor.setAll(0.02);
+      simple.maxSimultaneousLights = this.tier.maxLightsPerSurface;
+      new BakedLightPlugin(simple, this.maps);
+      return simple;
+    }
+    const material = new PBRMaterial(`${this.id}-prints`, scene);
+    material.albedoTexture = picture;
+    material.metallic = 0;
+    material.roughness = 0.8;
+    material.reflectionTexture = zone.environment;
+    material.environmentIntensity = zone.environmentIntensity;
+    material.maxSimultaneousLights = this.tier.maxLightsPerSurface;
+    new BakedLightPlugin(material, this.maps);
+    return material;
   }
 
   private propsMaterial(scene: Scene, folder: string, zone: LightZone): Material {

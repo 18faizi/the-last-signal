@@ -1,7 +1,7 @@
 // pack.mjs BUILD_DIR ART_DIR ROOM: compresses a finished room for the game,
 // with a light copy (colour and light maps only, half size) for phones.
 // Needs the same packages as ../pack.mjs.
-import { mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import {
@@ -69,7 +69,7 @@ await model(lite, 0.3, 0.0004);
 const image = (name, to, size, quality) =>
   sharp(`${build}/${name}.webp`)
     .resize(size, size, { withoutEnlargement: true })
-    .webp({ quality, effort: 6 })
+    .webp({ quality, effort: 6, smartSubsample: name.startsWith('light') })
     .toFile(`${to}/${name}.webp`);
 await Promise.all([
   image('props_diff', full, 2048, 80),
@@ -81,6 +81,15 @@ await Promise.all([
   image('light_battery', lite, 1024, 86),
   image('light_mains', lite, 1024, 86),
 ]);
+// One sheet of printed things for all rooms.
+if (existsSync(`${build}/printed.webp`)) {
+  const sheet = (to, width, quality) =>
+    sharp(`${build}/printed.webp`)
+      .resize(width, width / 2)
+      .webp({ quality, effort: 6 })
+      .toFile(`${art}/${to}rooms/printed.webp`);
+  await Promise.all([sheet('', 4096, 78), sheet('lite/', 2048, 78)]);
+}
 for (const dir of [full, lite]) {
   const files = ['room.glb', 'props_diff.webp', 'light_battery.webp', 'light_mains.webp'];
   if (dir === full) files.push('props_nor.webp', 'props_arm.webp');

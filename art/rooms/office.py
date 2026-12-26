@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "dadoBrown", "stripe", "ceiling", "steel", "galvanised", "floorWood")
-for name in ("sectors", "spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "plan", "letter", "roster", "cork"):
+for name in ("sectors", "spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "plan", "letter", "roster", "cork", "clock"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 r.flat("carpet", "#54291f", 0.98)
@@ -119,7 +119,7 @@ r.solid("stove", (29.55, F, -21.6), (30.3, 1.05, -20.85))
 r.sheet("roster", (30.435, 1.75, -13.6), (0.5, 0.7), "roster", wall=W, weight=1.5)
 r.sheet("order", (25.0, 1.65, Z0 + 0.012), (0.21, 0.297), "order", wall=0, weight=1.8)
 r.sheet("calendar", (26.2, 1.7, Z0 + 0.012), (0.36, 0.443), "calendar", wall=0, curl=0.01, weight=1.6)
-r.model("prop_wall_clock", (27.8, 2.1, Z0 + 0.012), 0, 1.15)
+r.clock((27.8, 2.1, Z0 + 0.012), 0, 1.15)
 r.model("vintage_wooden_drawer_01", (27.6, F, -21.4), 0, 0.72, anchor="floor")
 r.solid("drawers", (26.95, F, Z0), (28.25, 0.95, -21.0))
 r.model("prop_boombox", (27.9, F + 0.785, -21.45), 0.2, 0.8, tris=2500)

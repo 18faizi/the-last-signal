@@ -12,6 +12,7 @@ WIDTH, SAMPLES = (int(v) for v in (sys.argv[2:4] or ("2048", "24")))
 LOW, HIGH = -4.0, 26.0  # degrees of elevation covered
 N, SPAN = 1100, 16500.0  # grid cells and metres a side
 CELL = SPAN / N
+FINE = 3  # times finer for the last cuts
 
 
 def value_noise(shape, scale, seed, octaves=5, gain=0.5):
@@ -33,8 +34,6 @@ def value_noise(shape, scale, seed, octaves=5, gain=0.5):
 
 def grow():
     """Stream-power erosion against uplift (Braun & Willett's ordering)."""
-    from numba import njit
-
     y, x = np.mgrid[0:N, 0:N].astype(np.float32) * CELL - SPAN / 2  # x: game x, y: game z
     r, az = np.hypot(x, y), np.arctan2(x, y)
     warp = value_noise((N, N), 260, 3) - 0.5
@@ -47,6 +46,19 @@ def grow():
     base = lift <= 0.04
     base[0], base[-1], base[:, 0], base[:, -1] = True, True, True, True
     hard = 0.75 + 0.5 * value_noise((N, N), 60, 13)
+
+    step = eroder()
+    h = h.astype(np.float32)
+    jitter = np.random.default_rng(1)
+    for i in range(170):
+        h = h + (jitter.random((N, N)) * (0.6 if i < 120 else 0.15) * (~base)).astype(np.float32)
+        h = step(h, lift.astype(np.float32), base, hard.astype(np.float32), 1.0, CELL, 0.085, 0.95)
+    print("peaks", np.percentile(h, [50, 90, 99, 100]), flush=True)
+    return h
+
+
+def eroder():
+    from numba import njit
 
     @njit(cache=False)
     def step(h, lift, base, hard, dt, cell, k, steep):
@@ -97,30 +109,50 @@ def grow():
                 flat[p] = limit
         return flat.reshape(n, n)
 
-    h = h.astype(np.float32)
-    jitter = np.random.default_rng(1)
-    for i in range(170):
-        h = h + (jitter.random((N, N)) * (0.6 if i < 120 else 0.15) * (~base)).astype(np.float32)
-        h = step(h, lift.astype(np.float32), base, hard.astype(np.float32), 1.0, CELL, 0.085, 0.95)
-    print("peaks", np.percentile(h, [50, 90, 99, 100]), flush=True)
-    return h
+    return step
+
+
+def refine(h):
+    """Cuts the gullies and ribs that the coarse grid is too blunt for."""
+    from scipy.ndimage import zoom
+
+    n = N * FINE
+    f = zoom(h, FINE, order=3).astype(np.float32)
+    cell = SPAN / n
+    # Rough ground first: water needs somewhere to start.
+    high = np.clip((f - 30) / 260, 0, 1)
+    f += ((value_noise((n, n), 48, 31, 5, 0.6) - 0.5) * 95 * high).astype(np.float32)
+    base = f < 14
+    base[0], base[-1], base[:, 0], base[:, -1] = True, True, True, True
+    hard = (0.55 + 0.9 * value_noise((n, n), 70, 33, 4)).astype(np.float32)
+    rng = np.random.default_rng(4)
+    step = eroder()
+    for i in range(26):
+        f += rng.random((n, n), np.float32) * 1.4 * high.astype(np.float32)
+        f = step(f, (high * 1.6).astype(np.float32), base, hard, 1.0, cell, 0.055, 1.25)
+        print("fine", i, flush=True)
+    return f.astype(np.float32)
 
 
 def render(h):
     import bpy
     from scipy.ndimage import gaussian_filter, map_coordinates
 
-    az_n, r_n = min(WIDTH, 4096) // 2 + 1, 760
+    n = h.shape[0]
+    cell = SPAN / n
+    az_n, r_n = min(WIDTH, 8192) // 2 + 1, 1500
     r = 420 * (SPAN / 2 * 1.38 / 420) ** (np.linspace(0, 1, r_n) ** 0.9)
     az = np.linspace(0, 2 * np.pi, az_n)
     R, A = np.meshgrid(r, az, indexing="ij")
     X, Z = R * np.sin(A), R * np.cos(A)
-    at = lambda f: map_coordinates(f, [(Z + SPAN / 2) / CELL, (X + SPAN / 2) / CELL], order=1, mode="nearest")
-    fine = value_noise((N, N), 9, 21, 3) - 0.5
-    slope = np.hypot(*np.gradient(gaussian_filter(h, 1.2), CELL))
-    # Wind packs snow into hollows and strips the ribs between them.
-    hollow = gaussian_filter(h, 5) - h
-    H = at(gaussian_filter(h, 0.6)) + at(fine) * 26 * np.clip(at(slope) * 1.6, 0.02, 1)
+    at = lambda f: map_coordinates(f, [(Z + SPAN / 2) / cell, (X + SPAN / 2) / cell], order=1, mode="nearest")
+    slope = np.hypot(*np.gradient(gaussian_filter(h, 0.8), cell))
+    broad = np.hypot(*np.gradient(gaussian_filter(h, 7), cell))
+    # Wind packs snow into the gullies and strips the ribs between them.
+    gully = np.clip((gaussian_filter(h, 3) - h) / 4, -1.5, 1.5)
+    bowl = np.clip((gaussian_filter(h, 16) - h) / 16, -1.5, 1.5)
+    bare_ = (0.55 * slope + 0.75 * broad - 1.4) * 1.5 - 0.55 * gully - 0.3 * bowl
+    H = at(h)
     H = np.where(R > SPAN / 2 * 1.02, np.minimum(H, 60), H)
     co = np.stack([-X, -Z, H - 2], -1).astype(np.float32).reshape(-1, 3)
     i = np.arange((r_n - 1) * (az_n - 1)).reshape(r_n - 1, az_n - 1)
@@ -139,7 +171,7 @@ def render(h):
     me.update(calc_edges=True)
     me.shade_smooth()
     bare = me.attributes.new("bare", "FLOAT", "POINT")
-    rock = np.clip((at(slope) - 0.86 - 0.016 * at(hollow)) * 2.6 + at(fine) * 1.6, 0, 1)
+    rock = np.clip(at(bare_) + 0.5, 0, 1.6)
     bare.data.foreach_set("value", rock.astype(np.float32).ravel())
     ob = bpy.data.objects.new("range", me)
     s.collection.objects.link(ob)
@@ -171,15 +203,17 @@ def render(h):
             else:
                 L(v, n.inputs[k])
         return n.outputs[0]
-    strata = noise(0.012, 9, (0.35, 0.35, 3.0))
-    grain = noise(0.035, 10)
+    strata = noise(0.02, 10, (0.4, 0.4, 2.4))
+    grain = noise(0.06, 12)
     # Rock shows where it is steep, broken up by ledges that hold snow.
-    k = calc("MULTIPLY_ADD", calc("ADD", strata, grain), 1.5, -1.5)
-    k = calc("ADD", calc("MULTIPLY", attr.outputs["Fac"], 1.7), k)
+    k = calc("MULTIPLY_ADD", calc("ADD", strata, grain), 1.3, -1.3)
+    k = calc("ADD", attr.outputs["Fac"], k)
     ramp = new("ShaderNodeValToRGB")
     e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.62, (0.80, 0.84, 0.90, 1)
-    e[1].position, e[1].color = 0.95, (0.035, 0.037, 0.043, 1)
+    e[0].position, e[0].color = 0.45, (0.80, 0.84, 0.90, 1)
+    e[1].position, e[1].color = 1.15 / 1.2, (0.045, 0.047, 0.054, 1)
+    dusted = e.new(0.68)  # a dusting over broken rock
+    dusted.color = (0.24, 0.25, 0.28, 1)
     L(k, ramp.inputs[0])
     # Air between: far slopes fade into the night.
     L(ramp.outputs[0], b.inputs["Base Color"])
@@ -189,7 +223,7 @@ def render(h):
     L(bump.outputs[0], b.inputs["Normal"])
     far, mix, air = new("ShaderNodeCameraData"), new("ShaderNodeMixShader"), new("ShaderNodeEmission")
     air.inputs[0].default_value, air.inputs[1].default_value = (0.055, 0.09, 0.15, 1), 0.9
-    haze = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", far.outputs["View Distance"], -1 / 9000), 0))
+    haze = calc("SUBTRACT", 1.0, calc("EXPONENT", calc("MULTIPLY", far.outputs["View Distance"], -1 / 7500), 0))
     out_ = t.nodes["Material Output"]
     L(haze, mix.inputs[0])
     L(b.outputs[0], mix.inputs[1])
@@ -244,7 +278,10 @@ if __name__ == "__main__":
     cache = f"{out}/height.npy"
     h = np.load(cache) if os.path.exists(cache) else grow()
     np.save(cache, h)
-    px = render(h)
+    cache = f"{out}/fine.npy"
+    f = np.load(cache) if os.path.exists(cache) else refine(h)
+    np.save(cache, f)
+    px = render(f)
     a = px[..., 3:]
     rgb = np.where(a > 1e-3, px[..., :3] / np.maximum(a, 1e-3), 0)
     print("light", np.percentile(rgb[a[..., 0] > 0.5].mean(-1), [5, 50, 95, 99.5]))

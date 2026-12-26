@@ -1,10 +1,47 @@
-"""Printed matter for the rooms: maps, rosters, notes and posters."""
-import os, random
+"""Printed matter for the rooms: maps, rosters, notes and posters.
+
+ART_FONTS is a folder with the lettering as .ttf files, converted from the
+@fontsource packages: barlow-condensed-600 (signs), special-elite-400
+(typewriter), reenie-beanie-400 (pen), covered-by-your-grace-400 (chalk) and
+nothing-you-could-do-400 (letters). All are free to use (OFL or Apache).
+"""
+import math, os, random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-D = "/usr/share/fonts/truetype/dejavu/"
-SANS = lambda s: ImageFont.truetype(D + "DejaVuSans-Bold.ttf", s)
-MONO = lambda s: ImageFont.truetype(D + "DejaVuSansMono.ttf", s)
+D = os.environ["ART_FONTS"] + "/"
+SANS = lambda s: ImageFont.truetype(D + "barlow-condensed-600.ttf", round(s * 1.22))
+MONO = lambda s: ImageFont.truetype(D + "special-elite-400.ttf", round(s * 1.06))
+PEN = lambda s: ImageFont.truetype(D + "reenie-beanie-400.ttf", round(s * 1.45))
+CHALK = lambda s: ImageFont.truetype(D + "covered-by-your-grace-400.ttf", round(s * 1.25))
+LETTER = lambda s: ImageFont.truetype(D + "nothing-you-could-do-400.ttf", s)
+
+
+def typewrite(d, xy, text, size, fill, rnd):
+    """One character at a time: an old machine strikes unevenly."""
+    step = size * 0.602
+    for i, ch in enumerate(text):
+        if ch == " ":
+            continue
+        k = rnd.uniform(0.86, 1.28)
+        ink = tuple(min(150, int(c * k)) for c in fill)
+        d.text((xy[0] + (i + 0.5) * step + rnd.uniform(-0.5, 0.5), xy[1] + size + rnd.uniform(-0.9, 0.9)), ch, font=MONO(size), fill=ink, anchor="ms")
+
+
+def stamp(im, at, lines, turn, colour=(150, 40, 34)):
+    """A rubber stamp, patchy where the pad was dry."""
+    rnd = random.Random(sum(at))
+    mark = Image.new("L", (300, 130), 0)
+    d = ImageDraw.Draw(mark)
+    d.rounded_rectangle([6, 6, 293, 123], 14, outline=255, width=6)
+    for i, line in enumerate(lines):
+        d.text((150, 65 + (i - (len(lines) - 1) / 2) * 42), line, font=SANS(30), fill=255, anchor="mm")
+    dry = Image.new("L", (60, 26))
+    dry.putdata([rnd.randrange(20, 256) for _ in range(60 * 26)])
+    from PIL import ImageChops
+
+    mark = ImageChops.multiply(mark, dry.resize((300, 130), Image.BICUBIC).point(lambda v: min(200, v + 40)))
+    mark = mark.rotate(turn, expand=True, resample=Image.BICUBIC)
+    im.paste(colour, at, mark)
 
 
 def aged(w, h, colour, seed):
@@ -41,7 +78,7 @@ def make(out):
     d.rectangle([X(-20), Y(32), X(62), Y(-32)], outline=ink, width=2)
     d.line([X(10), Y(16), X(40), Y(2)], fill=ink, width=3)
     d.text((X(24), Y(13)), "CABLE TUNNEL", font=SANS(12), fill=ink, anchor="mm")
-    d.text((512, 38), "STATION 7  -  SITE PLAN", font=SANS(26), fill=ink, anchor="mm")
+    d.text((512, 38), "STATION ECHO  -  SITE PLAN", font=SANS(26), fill=ink, anchor="mm")
     d.text((850, 660), "SHEET 1 OF 4", font=MONO(16), fill=ink, anchor="mm")
     im.save(f"{out}/plan.png")
 
@@ -56,7 +93,7 @@ def make(out):
         if i < 6:
             d.line([54, y + 18, 300, y + 12], fill=(150, 34, 28), width=5)
             d.text((500, y), "OUT", font=SANS(24), fill=(150, 34, 28))
-    d.text((60, 790), "who is left?", font=ImageFont.truetype(D + "DejaVuSans-Oblique.ttf" if os.path.exists(D + "DejaVuSans-Oblique.ttf") else D + "DejaVuSans.ttf", 38), fill=(30, 40, 96))
+    d.text((60, 790), "who is left?", font=PEN(42), fill=(30, 40, 96))
     im.save(f"{out}/roster.png")
 
     im, d = aged(600, 840, (206, 188, 146), 3)
@@ -69,22 +106,44 @@ def make(out):
     d.text((300, 795), "UNLOGGED TRANSMISSION IS AN OFFENCE", font=SANS(19), fill=(40, 32, 26), anchor="mm")
     im.save(f"{out}/poster.png")
 
-    def typed(name, title, lines, seed, colour=(228, 222, 202), size=(620, 877)):
+    def typed(name, title, lines, seed, colour=(228, 222, 202), size=(620, 877), mark=None, pen=()):
         im, d = aged(*size, colour, seed)
+        rnd = random.Random(seed)
         d.text((50, 60), title, font=SANS(30), fill=(46, 42, 40))
         d.line([50, 104, size[0] - 50, 104], fill=(60, 54, 50), width=3)
         for i, line in enumerate(lines):
-            d.text((50, 136 + i * 34), line, font=MONO(21), fill=(52, 48, 46))
+            typewrite(d, (50, 136 + i * 34), line, 21, (52, 48, 46), rnd)
+        if mark:
+            stamp(im, *mark)
+        for x, y, text, tone in pen:
+            d.text((x, y), text, font=PEN(30), fill=tone)
         im.save(f"{out}/{name}.png")
 
-    rnd = random.Random(9)
-    block = lambda n: ["".join(rnd.choice("etaoinshrdlu   ") for _ in range(rnd.randrange(24, 40))) for _ in range(n)]
-    typed("form", "VEHICLE PASS", ["REG ........ 4471-K", "IN ......... 05:50", "OUT ........ 17:42", "PASSENGERS . 6", "", "REMARKS:", "Driver would not wait.", "Said the road was", "already closing."], 4)
-    typed("sheet", "WEATHER WARNING", ["VISIBILITY   NIL BY 18:00", "WIND         NW 9, GUSTS 11", "TEMP         -23 AND FALLING", "", "All external work to cease.", "Gate to remain manned until", "relieved.", "", "Relief: NOT SCHEDULED"], 5, (214, 214, 206))
-    typed("grid", "GATE LOG  P.31", block(19), 6)
+    typed("form", "VEHICLE PASS", ["REG ........ 4471-K", "IN ......... 05:50", "OUT ........ 17:42", "PASSENGERS . 6", "", "REMARKS:", "Driver would not wait.", "Said the road was", "already closing."], 4, mark=((280, 640), ("STATION ECHO", "17 NOV"), 8))
+    typed("sheet", "WEATHER WARNING", ["VISIBILITY   NIL BY 18:00", "WIND         NW 9, GUSTS 11", "TEMP         -23 AND FALLING", "", "All external work to cease.", "Gate to remain manned until", "relieved.", "", "Relief: NOT SCHEDULED"], 5, (214, 214, 206), pen=[(60, 470, "again??", (36, 46, 104))])
+    im, d = aged(620, 877, (226, 220, 198), 6)
+    d.text((40, 34), "GATE LOG", font=SANS(30), fill=(46, 42, 40))
+    d.text((580, 34), "PAGE 31", font=SANS(20), fill=(46, 42, 40), anchor="ra")
+    ruled = (134, 150, 160)
+    for x in (40, 132, 214, 286, 580):
+        d.line([x, 90, x, 836], fill=ruled, width=2)
+    for i, head in enumerate(("DATE", "TIME", "I/O", "NAME AND REMARKS")):
+        d.text(((50, 142, 224, 298)[i], 94), head, font=SANS(16), fill=(70, 70, 70))
+    blue, dark = (36, 46, 104), (44, 42, 44)
+    log = ["14/11|0610|IN|Supply truck|0", "14/11|0725|OUT|Supply truck, empty|0", "14/11|1800|--|Halvorsen on|0", "15/11|0600|--|Petric on. Quiet|1",
+        "15/11|1420|OUT|Lindqvist, aerial 2|1", "15/11|1535|IN|Lindqvist|1", "15/11|1800|--|Halvorsen on|0", "15/11|2350|--|Someone at fence?|0",
+        "16/11|0012|--|No tracks|0", "16/11|0600|--|Petric on|1", "16/11|0940|OUT|Okafor, Devereux|1", "16/11|----|--|not back|1",
+        "17/11|0550|IN|Truck 4471-K|0", "17/11|1742|OUT|Truck. 6 aboard|0", "17/11|1801|--|Nobody relieved me|0", "17/11|2216|IN|Okafor|0", "17/11|2217|--|It was not Okafor|0"]
+    for i, row in enumerate(log):
+        y = 126 + i * 41
+        d.line([40, y + 38, 580, y + 38], fill=ruled, width=1)
+        *cells, who = row.split("|")
+        for x, cell in zip((46, 140, 222, 296), cells):
+            d.text((x, y + 2), cell, font=PEN(23), fill=(blue, dark)[int(who)])
+    im.save(f"{out}/grid.png")
     im, d = aged(300, 300, (222, 200, 96), 7)
     for i, line in enumerate(["GATE KEY", "stays on", "the DESK!"]):
-        d.text((150, 80 + i * 62), line, font=ImageFont.truetype(D + "DejaVuSans.ttf", 44), fill=(38, 42, 90), anchor="mm")
+        d.text((150, 80 + i * 62), line, font=PEN(46), fill=(38, 42, 90), anchor="mm")
     im.save(f"{out}/sticky.png")
     # Calendar, crossed off until the days stop.
     im, d = aged(520, 640, (232, 228, 214), 8)
@@ -107,19 +166,16 @@ def make(out):
 
 def more(out, typed):
     """Printed matter for the control building, quarters and generator hall."""
-    import math
-
-    hand = lambda s: ImageFont.truetype(D + "DejaVuSans.ttf", s)
     # Polar chart of the listening sectors.
     im, d = aged(1200, 760, (214, 208, 184), 21)
-    cx, cy = 470, 400
+    cx, cy = 440, 380
     rnd = random.Random(5)
     for r in range(70, 351, 56):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(92, 104, 110), width=2)
     for k in range(24):
         a = k * math.pi / 12
         d.line([cx + 30 * math.cos(a), cy + 30 * math.sin(a), cx + 352 * math.cos(a), cy + 352 * math.sin(a)], fill=(120, 130, 132), width=3 if k % 6 == 0 else 1)
-        d.text((cx + 372 * math.cos(a), cy + 372 * math.sin(a)), f"{(k * 15 + 90) % 360:03d}", font=MONO(15), fill=(60, 60, 58), anchor="mm")
+        d.text((cx + 367 * math.cos(a), cy + 365 * math.sin(a)), f"{(k * 15 + 90) % 360:03d}", font=MONO(15), fill=(60, 60, 58), anchor="mm")
     for k in range(9):  # coastlines
         a, r = rnd.uniform(0, 6.3), rnd.uniform(120, 320)
         pts = []
@@ -128,19 +184,19 @@ def more(out, typed):
             r += rnd.uniform(-13, 13)
             pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
         d.line(pts, fill=(70, 96, 84), width=3)
-    d.pieslice([cx - 350, cy - 350, cx + 350, cy + 350], 214, 226, outline=(160, 32, 26), width=5)
+    d.pieslice([cx - 350, cy - 350, cx + 350, cy + 350], 125, 137, outline=(160, 32, 26), width=5)
     for i in range(4):
         r = 336 - i * 62
-        a = math.radians(220 + (i % 2) * 2 - 1)
+        a = math.radians(131 + (i % 2) * 2 - 1)
         x, y = cx + r * math.cos(a), cy + r * math.sin(a)
         d.ellipse([x - 9, y - 9, x + 9, y + 9], outline=(160, 32, 26), width=4)
-        d.text((x + 16, y - 26), f"{14 - i * 3} NOV", font=hand(19), fill=(160, 32, 26))
+        d.text((x - 92, y - 24), f"{14 - i * 3} NOV", font=PEN(22), fill=(160, 32, 26))
     d.text((880, 70), "SECTOR CHART", font=SANS(34), fill=(44, 44, 42))
-    d.text((880, 114), "STATION ECHO  POLAR 1:4M", font=MONO(16), fill=(60, 60, 58))
+    d.text((880, 124), "STATION ECHO  POLAR 1:4M", font=MONO(16), fill=(60, 60, 58))
     for i in range(12):
         d.rectangle([880, 170 + i * 40, 1140, 206 + i * 40], outline=(110, 110, 104), width=1)
         d.text((890, 178 + i * 40), f"S-{i + 1:02d}  {rnd.choice(['QUIET', 'QUIET', 'TRAFFIC', 'JAMMED', 'NOISE'])}", font=MONO(18), fill=(54, 54, 52))
-    d.text((880, 676), "it is getting closer", font=hand(24), fill=(160, 32, 26))
+    d.text((880, 676), "it is getting closer", font=PEN(32), fill=(160, 32, 26))
     im.save(f"{out}/sectors.png")
 
     # Chalkboard, wiped and written over.
@@ -152,14 +208,14 @@ def more(out, typed):
     layer = Image.new("L", (1100, 700), 0)
     d = ImageDraw.Draw(layer)
     for i, line in enumerate(["NIGHT WATCH  17/11", "1420.405  STRONG  BRG 221", "REPEATS EVERY 11 MIN", "NOT IN ANY TABLE", "DO NOT ANSWER IT"]):
-        d.text((60, 46 + i * 84), line, font=hand(50 if i else 58), fill=205 if i < 4 else 245)
+        d.text((60, 46 + i * 84), line, font=CHALK(50 if i else 58), fill=205 if i < 4 else 245)
     d.line([60, 124, 640, 120], fill=190, width=5)
     d.line([56, 446, 560, 442], fill=240, width=7)
     pts = [(700 + i * 4, 560 + 60 * math.sin(i / 5) * math.exp(-((i - 45) / 26) ** 2)) for i in range(90)]
     d.line(pts, fill=200, width=4)
     d.line([700, 640, 1060, 640], fill=150, width=3)
     for i in range(9):
-        d.text((70 + i * 68, 560), rnd.choice(["11", "22", "33", "44", "IIII", "?"]), font=hand(40), fill=130)
+        d.text((70 + i * 68, 560), rnd.choice(["11", "22", "33", "44", "IIII", "?"]), font=CHALK(40), fill=130)
     speck = Image.new("L", (1100, 700))
     speck.putdata([rnd.randrange(90, 256) for _ in range(770000)])
     from PIL import ImageChops
@@ -216,8 +272,11 @@ def more(out, typed):
     typed("rota", "WATCH ROTA  WK 46", ["MON  HALVORSEN / MARSH", "TUE  PETRIC / ROWE", "WED  LINDQVIST / OKAFOR", "THU  HALVORSEN / TANAKA", "FRI  MARSH / -------", "SAT  ------- / ROWE", "SUN  ------- / -------", "", "Two persons at all times.", "Nobody listens alone."], 22)
     typed("order", "STANDING ORDER 9", ["1. All bearings to be logged.", "2. Carrier 1420 MHz is NOT", "   to be acknowledged.", "3. Lamps to stay lit in the", "   corridor after 22:00.", "4. If the lamps fail, stay", "   where you are and keep", "   quiet. Do not run.", "", "       E. MARSH, SUPERVISOR"], 23, (222, 214, 196))
     typed("menu", "GALLEY  THIS WEEK", ["MON  TINNED STEW", "TUE  TINNED STEW", "WED  FISH (TINNED)", "THU  STEW", "FRI  WHATEVER IS LEFT", "", "Wash your own cup.", "This means you, Rowe."], 24, (226, 220, 206))
-    typed("start", "START PROCEDURE", ["1  OPEN FUEL VALVE", "2  CONNECT BATTERY", "3  RELEASE EMERGENCY STOP", "4  SELECTOR TO MANUAL", "5  HOLD STARTER 4 SEC", "6  WAIT FOR STEADY SPEED", "7  CLOSE MAIN BREAKER", "", "Loud. Everything out there", "will hear it.   - P."], 25, (216, 212, 160))
-    typed("letter", "", ["Dear Ingrid,", "", "The plane did not come again.", "Marsh says weather. The sky", "was clear all day.", "", "At night the set plays what", "we said the day before.", "", "Save me some of the"], 26, (224, 214, 188))
+    typed("start", "START PROCEDURE", ["1  OPEN FUEL VALVE", "2  CONNECT BATTERY", "3  RELEASE EMERGENCY STOP", "4  SELECTOR TO MANUAL", "5  HOLD STARTER 4 SEC", "6  WAIT FOR STEADY SPEED", "7  CLOSE MAIN BREAKER", "", ""], 25, (216, 212, 160), pen=[(56, 420, "Loud! Everything out there", (150, 34, 28)), (56, 462, "will hear it.  P.", (150, 34, 28))])
+    im, d = aged(620, 877, (224, 214, 188), 26)
+    for i, line in enumerate(["Dear Ingrid,", "", "The plane did not come again.", "Marsh says weather. The sky", "was clear all day.", "", "At night the set plays back", "what we said the day before.", "Last night it played what", "we have not said yet.", "", "Save me some of the"]):
+        d.text((48, 60 + i * 52 + (i % 3) * 2), line, font=LETTER(27), fill=(34, 38, 74))
+    im.save(f"{out}/letter.png")
 
     im, d = aged(700, 980, (196, 186, 158), 27)
     d.rectangle([40, 40, 660, 700], fill=(48, 74, 92))
@@ -238,6 +297,21 @@ def more(out, typed):
     d.text((310, 640), "WEAR EAR DEFENDERS", font=SANS(40), fill=(40, 36, 32), anchor="mm")
     d.text((310, 700), "IN THE GENERATOR HALL", font=SANS(34), fill=(40, 36, 32), anchor="mm")
     im.save(f"{out}/ears.png")
+
+    # A wall clock's face. They all stopped together.
+    im, d = aged(512, 512, (214, 210, 196), 29)
+    for k in range(60):
+        a, long = k * math.pi / 30, k % 5 == 0
+        d.line([256 + 236 * math.sin(a), 256 - 236 * math.cos(a), 256 + (212 if long else 224) * math.sin(a), 256 - (212 if long else 224) * math.cos(a)], fill=(30, 30, 30), width=8 if long else 3)
+    for k in range(1, 13):
+        a = k * math.pi / 6
+        d.text((256 + 176 * math.sin(a), 256 - 176 * math.cos(a)), str(k), font=SANS(50), fill=(30, 30, 30), anchor="mm")
+    d.text((286, 340), "STATION TIME", font=SANS(15), fill=(60, 60, 58), anchor="mm")
+    for turn, long, wide in ((3 + 33 / 60, 118, 15), (33 / 5, 188, 10)):
+        a = turn * math.pi / 6
+        d.line([256 - 34 * math.sin(a), 256 + 34 * math.cos(a), 256 + long * math.sin(a), 256 - long * math.cos(a)], fill=(24, 24, 24), width=wide)
+    d.ellipse([244, 244, 268, 268], fill=(24, 24, 24))
+    im.save(f"{out}/clock.png")
 
     # Tape labels and radio dials for equipment faces.
     im = Image.new("RGB", (512, 512), (52, 58, 54))

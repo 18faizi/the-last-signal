@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "wallPeel", "dadoPeel", "dadoBlue", "dadoGreen", "stripe", "ceiling", "steel", "galvanised", "floorWorn", "floorPaint", "treadPlate")
-for name in ("sectors", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "letter", "dials", "travel", "ears"):
+for name in ("sectors", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "letter", "dials", "travel", "ears", "clock"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 DOWN = (3.6, 7.6, 12.2, 14.2)
@@ -109,7 +109,7 @@ r.solid("cabinet", (-4.9, F, 19.3), (-3.7, F + 1.9, 19.85))
 r.model("tool_cart", (-2.3, F, 19.36), 0.05, 0.9, anchor="floor", tris=5500)
 r.solid("cart", (-2.95, F, 18.98), (-1.65, F + 0.9, 19.75))
 r.model("Television_01", (-2.45, F + 0.8, 19.4), N + 0.2, 0.8, anchor="floor")
-r.model("prop_wall_clock", (-0.6, F + 2.05, 19.84), N)
+r.clock((-0.6, F + 2.05, 19.84), N)
 r.sheet("rota", (-0.35, F + 1.55, 19.842), (0.21, 0.297), "rota", wall=N, curl=0.014, weight=1.8)
 r.box("sign", (1.6, F + 2.2, 19.82), (2.32, F + 2.42, 19.85), "darkiron", 0.004)
 r.model("prop_medical_box", (3.3, F + 1.5, 19.84), N)

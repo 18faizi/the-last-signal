@@ -26,7 +26,7 @@ export const PLACEMENTS: Readonly<Partial<Record<ZoneId, readonly Placement[]>>>
     ['tunnel_hatch', 10, 0.02, 0, 0.2],
     ['barrier_arm', -38, 0, -4.8, E],
     ['tower', 0, 6.05, 20, 0],
-    ['snow_car', 33.5, -0.05, -8.2, 1.25],
+    ['snow_car', 33.5, -0.16, -8.2, 1.25],
     ['snow_barrel', 38.9, -0.03, 3.4, 0.4],
     ['snow_barrel', 39.0, -0.06, 4.2, 1.9],
     ['snow_barrel', 38.4, -0.02, 3.8, 2.7],

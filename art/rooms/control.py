@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "wallPeel", "dadoPeel", "dadoGreen", "dadoBrown", "stripe", "ceiling", "steel", "galvanised", "floorCheck", "floorWorn", "treadPlate")
-for name in ("sectors", "chalk", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork", "roster", "letter", "travel", "dials"):
+for name in ("sectors", "chalk", "spines", "status", "rota", "order", "plan", "poster", "form", "sheet", "grid", "sticky", "calendar", "cork", "roster", "letter", "travel", "dials", "clock"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 # ================================================================ the shell
@@ -122,7 +122,7 @@ for k, x, y, t in (("rota", -3.95, 1.8, 0.03), ("order", -3.6, 1.74, -0.04), ("c
     r.sheet(k, (x, y, 15.81), (0.09, 0.09) if k == "sticky" else (0.33, 0.406) if k == "calendar" else (0.21, 0.297), k, wall=N, curl=0.014, weight=2, tilt=t)
 r.sheet("plan", (2.05, 1.72, 15.838), (1.1, 0.752), "plan", wall=N, weight=1.8)
 r.sheet("poster", (9.788, 1.8, 14.9), (0.62, 0.868), "poster", wall=W, weight=2.6)
-r.model("prop_wall_clock", (-1.85, 2.2, 15.84), N)
+r.clock((-1.85, 2.2, 15.84), N)
 r.model("prop_extinguisher", (1.35, F, 15.62), N)
 r.model("prop_fire_alarm", (1.35, 1.5, 15.84), N)
 # Lockers and parcels at the west end; stores below and beside the stairs.
@@ -193,7 +193,7 @@ r.sheet("sectors", (-2.325, 1.925, 16.184), (1.66, 1.06), "sectors", wall=0, wei
 r.sheet("rota", (-6.25, 1.72, 16.158), (0.21, 0.297), "rota", wall=0, curl=0.01, weight=1.8, tilt=0.03)
 r.sheet("order", (-6.55, 1.68, 16.158), (0.21, 0.297), "order", wall=0, curl=0.016, weight=1.8, tilt=-0.02)
 for i, x in enumerate((-8.35, -7.85, -7.35)):  # three zones, three clocks
-    r.model("prop_wall_clock", (x, 2.2, 16.16), 0, 1.15, weight=1.2)
+    r.clock((x, 2.2, 16.16), 0, 1.15)
     r.box("zone", (x - 0.13, 1.93, 16.15), (x + 0.13, 1.99, 16.158), "black", 0.002)
 # West wall: cabinets between the distribution board and the receiver.
 for i in range(3):
@@ -301,7 +301,7 @@ r.model("barrel_stove", (9.3, F, 17.55), 0.2, 0.95, anchor="floor", tris=3500)
 run(r, [(9.3, 0.95, 17.55), (9.3, 2.3, 17.55), (9.8, 2.3, 17.55)], 0.062, "darkiron")
 r.solid("stove", (8.95, F, 17.2), (9.7, 1.0, 17.9))
 r.model("prop_basket", (9.4, F, 16.75), 0.3)
-r.model("dartboard", (1.15, 1.75, 19.84), N, anchor="wall", tris=1800)
+r.model("dartboard", (1.15, 1.75, 19.84), N, anchor="wall", tris=1800, weight=3.0)
 r.model("ArmChair_01", (1.1, F, 19.2), N + 0.5, 0.86, anchor="floor", tris=3500)
 r.solid("armchair", (0.6, F, 18.85), (1.6, 0.9, 19.85))
 socket(r, "z", 19.85, -1, 2.7, 0.46)

@@ -116,8 +116,10 @@ export class Sky {
       const flicker = 0.93 + 0.07 * Math.sin(now * (0.9 + index * 0.37));
       const calm = index === 1 ? 0.75 + 0.25 * wave : 0.35 + 0.35 * wave;
       const level = this.auroraLevel * flicker * (calm + (1 - calm) * strength);
-      material.alpha = Math.min(0.99, Math.max(0.001, level));
       const picture = material.emissiveTexture as Texture;
+      // Dimmed as light, not as paint: phones apply the film curve to each
+      // sheet by itself, and a bright green faded afterwards turns grey.
+      picture.level = Math.pow(Math.max(0.001, level), 1 / 2.2);
       picture.uOffset = 0.012 * Math.sin(now * 0.011 * (index + 1) + index);
     }
   }

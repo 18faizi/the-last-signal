@@ -14,7 +14,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 
-/** Light value stored as white in the map files (`RANGE` in art/rooms). */
+/**
+ * Light value stored as white in the map files (`RANGE` in art/rooms). They
+ * hold its fourth root, or dark corners would break up into coloured blotches.
+ */
 const RANGE = 4;
 
 /**
@@ -136,8 +139,8 @@ export class BakedLightPlugin extends MaterialPluginBase {
     if (language === ShaderLanguage.WGSL) {
       const light = `
         var bakedLight: vec3f =
-          pow(textureSample(bakedBattery, bakedBatterySampler, fragmentInputs.vMainUV2).rgb, vec3f(2.2)) * uniforms.bakedLevels.x +
-          pow(textureSample(bakedMains, bakedMainsSampler, fragmentInputs.vMainUV2).rgb, vec3f(2.2)) * uniforms.bakedLevels.y;
+          pow(textureSample(bakedBattery, bakedBatterySampler, fragmentInputs.vMainUV2).rgb, vec3f(4.0)) * uniforms.bakedLevels.x +
+          pow(textureSample(bakedMains, bakedMainsSampler, fragmentInputs.vMainUV2).rgb, vec3f(4.0)) * uniforms.bakedLevels.y;
         bakedLight = (bakedLight + vec3f(0.0035, 0.0045, 0.0065)) * (1.0 + 2.8 / (1.0 + 11.0 * dot(bakedLight, vec3f(0.333))));`;
       return {
         CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -162,8 +165,8 @@ export class BakedLightPlugin extends MaterialPluginBase {
     }
     const light = `
       vec3 bakedLight =
-        pow(texture2D(bakedBattery, vMainUV2).rgb, vec3(2.2)) * bakedLevels.x +
-        pow(texture2D(bakedMains, vMainUV2).rgb, vec3(2.2)) * bakedLevels.y;
+        pow(texture2D(bakedBattery, vMainUV2).rgb, vec3(4.0)) * bakedLevels.x +
+        pow(texture2D(bakedMains, vMainUV2).rgb, vec3(4.0)) * bakedLevels.y;
       bakedLight = (bakedLight + vec3(0.0035, 0.0045, 0.0065)) * (1.0 + 2.8 / (1.0 + 11.0 * dot(bakedLight, vec3(0.333))));`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `

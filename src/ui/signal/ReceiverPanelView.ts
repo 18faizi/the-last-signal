@@ -85,7 +85,7 @@ export class ReceiverPanelView implements Disposable {
     this.waveform = new WaveformView(visuals);
     const controls = document.createElement('div');
     controls.className = 'receiver-panel-controls';
-    this.controlView = new ReceiverControlView(controls, {
+    this.controlView = new ReceiverControlView(controls, visuals, {
       onCoarseAdjust: (row, dir) => this.adjust(row, dir, false),
       onFineAdjust: (row, dir) => this.adjust(row, dir, true),
       onSelectRow: (row) => {
@@ -94,7 +94,7 @@ export class ReceiverPanelView implements Disposable {
       onScanToggle: () => this.toggleScan(),
       onReset: () => this.controller.resetControls(),
     });
-    this.decodeProgressView = new DecodeProgressView(controls);
+    this.decodeProgressView = new DecodeProgressView(visuals);
     body.append(visuals, controls);
 
     this.transcript = new TranscriptView(this.panel, () => this.closeTranscript());

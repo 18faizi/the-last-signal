@@ -104,3 +104,26 @@ crumbs = np.clip(spectrum(0.8, 0.06, 0.01, 1, 0, 12) - 1.9, 0, 2) * 0.004 * np.c
 trod = blur(prints + crumbs, 0.9) + 0.0003 * spectrum(1.2, 0.05, 0.004, 1, 0, 13)
 dirt = np.clip(spectrum(2.2, 1.5, 0.06, 1, 0, 14) * 0.16 + 0.12 - trod * 6, 0, 0.6)
 save("snow_trodden", trod, dirt, 0.72 + 0.08 * np.clip(-trod * 20, 0, 1))
+
+# Crystals and crust for the last few metres, laid over both: 1.2 m a side.
+# Packed as the engine wants it: colour, normal y, roughness, normal x.
+D = 512
+step = 1.2 / D
+near = np.random.default_rng(21)
+f = np.fft.fftfreq(D, step)
+k = np.hypot(*np.meshgrid(f, f))
+k[0, 0] = 1
+def layer(slope, low, high, seed):
+    amp = k ** (-slope) * np.exp(-((low * 0.5 * k) ** -2)) * np.exp(-((k * high) ** 2))
+    amp[0, 0] = 0
+    n = np.fft.ifft2(np.fft.fft2(np.random.default_rng(seed).standard_normal((D, D))) * amp).real
+    return n / n.std()
+pits = layer(1.6, 0.16, 0.008, 1)
+fine = 0.0016 * pits + 0.0011 * np.tanh(2 * layer(1.2, 0.05, 0.004, 2)) + 0.0003 * layer(0.3, 0.01, 0.002, 3)
+gy, gx = (np.roll(fine, -1, 0) - np.roll(fine, 1, 0)) / (2 * step), (np.roll(fine, -1, 1) - np.roll(fine, 1, 1)) / (2 * step)
+length = np.sqrt(gx**2 + gy**2 + 1)
+glint = near.random((D, D)) > 0.985  # a few facets shine
+shade = np.clip(0.5 + 0.05 * np.clip(pits, -2, 2) + near.normal(0, 0.035, (D, D)), 0, 1)
+packed = np.dstack([shade, gy / length * 0.5 + 0.5, np.where(glint, 0.12, 0.5), -gx / length * 0.5 + 0.5])
+Image.fromarray(np.clip(packed * 255 + 0.5, 0, 255).astype(np.uint8), "RGBA").save(f"{out}/snow_detail.webp", quality=62, alpha_quality=62, exact=True, method=6)
+print("detail slope", np.hypot(gx, gy).mean())

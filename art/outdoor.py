@@ -17,7 +17,7 @@ THINGS = {
     "snow_outcrop": ("rock_face_01", None, 3600, 1024, 1, 0.85, "rock"),
     "snow_crag": ("rock_face_02", None, 3600, 1024, 1, 0.85, "rock"),
     "snow_shore": ("coast_rocks_03", None, 4200, 1024, 1, 0.8, "rock"),
-    "snow_car": ("covered_car", None, 6000, 1024, 1, 0.55, None),
+    "snow_car": ("covered_car", None, 9000, 2048, 1, 0.86, None),
     "snow_barrier": ("concrete_road_barrier", None, 1500, 512, 1, 0.6, None),
     "snow_barrel": ("barrel_03", None, 1300, 512, 1, 0.6, None),
     "snow_crate": ("old_military_crate", "_a$", 1800, 512, 1, 0.6, None),
@@ -154,6 +154,20 @@ def make(models, out, name):
     lo, hi = (Vector(f(v[i] for v in vs) for i in range(3)) for f in (min, max))
     me.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
 
+    if name == "snow_car":  # weeks of snow: a thick, soft-edged lid
+        from mathutils import noise as wave
+
+        me.update()
+        top = max(v.co.z for v in me.vertices)
+        lift = []
+        for v in me.vertices:
+            k = max(0.0, min(1.0, (v.normal.z - 0.35) / 0.5))
+            k *= k * (3 - 2 * k) * max(0.0, min(1.0, (v.co.z - 0.35 * top) / (0.25 * top)))
+            lift.append(k * (0.10 + 0.05 * wave.noise(v.co * 1.7) + 0.015 * wave.noise(v.co * 7)))
+        for v, k in zip(me.vertices, lift):
+            v.co.z += k
+        me.update()
+
     # A layout of its own: scans often reuse parts of their texture.
     while len(me.uv_layers) > 1:
         me.uv_layers.remove(me.uv_layers[-1])
@@ -219,7 +233,7 @@ def make(models, out, name):
         L(k, ramp.inputs[0])
         cover = ramp.outputs[0]
         # Rime clings a little to everything else.
-        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], 0.13))
+        rime = math_("MULTIPLY", math_("SUBTRACT", 1.0, cover), math_("MULTIPLY", fine.outputs[0], 0.5 if name == "snow_car" else 0.13))
         base = shader.inputs["Base Color"]
         def mix(factor, a, b):
             m = node("ShaderNodeMix")

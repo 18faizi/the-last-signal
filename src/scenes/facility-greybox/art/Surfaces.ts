@@ -17,7 +17,12 @@ export interface SurfaceSpec {
   readonly roughness?: number;
   readonly metallic?: number;
   readonly bump?: number;
+  /** Crystals that show from close by. */
+  readonly grain?: boolean;
 }
+
+/** Repeats of the grain within one repeat of the snow. */
+const SNOW_GRAINS = 7;
 
 /** Every finish used on floors, walls, ceilings and terrain. */
 export const SURFACES = {
@@ -48,8 +53,8 @@ export const SURFACES = {
   treadPlate: { texture: 'tread_plate', tile: 1.2, tint: '#b9bdbd', metallic: 0.7 },
   steel: { texture: 'steel', tile: 1.6, tint: '#c0c9c6', metallic: 0.35 },
   galvanised: { texture: 'corrugated', tile: 6, tint: '#c8d0d6', metallic: 0.8, bump: 0.2 },
-  snow: { texture: 'snow', tile: 8.5, tint: '#f2f6fc', bump: 0.8 },
-  snowTrodden: { texture: 'snow_trodden', tile: 6, tint: '#e6ebf2' },
+  snow: { texture: 'snow', tile: 8.5, tint: '#f2f6fc', bump: 0.8, grain: true },
+  snowTrodden: { texture: 'snow_trodden', tile: 6, tint: '#e6ebf2', grain: true },
   road: { texture: 'road', tile: 2.8, tint: '#aeb6c2' },
 } as const satisfies Record<string, SurfaceSpec>;
 
@@ -123,6 +128,10 @@ export class SurfaceMaterials {
       simple.diffuseColor = tint;
       simple.specularColor.setAll(0.03);
       simple.maxSimultaneousLights = this.tier.maxLightsPerSurface;
+      if (spec.grain === true) {
+        simple.bumpTexture = this.texture(`${spec.texture}_nor`, true);
+        (simple.bumpTexture as Texture).level = spec.bump ?? 1;
+      }
       return simple;
     }
     const material = new PBRMaterial(`surface-${key}`, this.scene);
@@ -138,6 +147,15 @@ export class SurfaceMaterials {
     material.useMetallnessFromMetallicTextureBlue = spec.metallic === undefined;
     material.metallic = spec.metallic ?? 1;
     material.roughness = spec.roughness ?? 1;
+    if (spec.grain === true) {
+      const grain = this.texture('snow_detail', true);
+      grain.uScale = grain.vScale = SNOW_GRAINS;
+      material.detailMap.texture = grain;
+      material.detailMap.diffuseBlendLevel = 0.5;
+      material.detailMap.roughnessBlendLevel = 0.6;
+      material.detailMap.bumpLevel = 0.6;
+      material.detailMap.isEnabled = true;
+    }
     // Scans use OpenGL normals; the engine's world is left-handed.
     material.invertNormalMapY = false;
     material.reflectionTexture = zone.environment;

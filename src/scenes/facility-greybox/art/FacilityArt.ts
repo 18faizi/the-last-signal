@@ -49,6 +49,7 @@ import { Sky } from './Sky';
 import { Snowfall } from './Snowfall';
 import { SnowStreams } from './SnowStreams';
 import { SHADOWLESS, StationLights, type LightZone } from './StationLights';
+import { applyOutdoorLight } from './OutdoorLight';
 import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
 import { buildTerrain, groundHeight, type SnowHeight } from './Terrain';
@@ -209,6 +210,7 @@ export class FacilityArt {
     const cctv = this.placeMonitor(ctx, camera);
     this.stage = this.setStage(snowHeight, cctv);
     for (const zone of lights.all()) zone.attachLights();
+    if (!this.tier.pbr) applyOutdoorLight(lights.zone('outside').members);
 
     lights.onLit = (place) => this.onLit?.(place);
     lights.bindPower(

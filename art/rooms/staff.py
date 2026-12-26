@@ -1,12 +1,12 @@
 """staff.py MODELS OUT MODE: galley, mess, bunk room, a private room and the store."""
 import math, os, random, sys
 
-from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prints
 from fittings import *
 from roomkit import P, Room, finish
+from mathutils import Matrix
 
 F, C = 0.15, 2.85
 X0, X1, Z0, Z1 = 38.2, 57.8, -23.8, -10.2
@@ -15,7 +15,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "plaster", "wallPeel", "dadoPeel", "dadoBlue", "dadoBrown", "stripe", "ceiling", "steel", "galvanised", "floorMosaic", "floorWood", "floorConcrete", "wallTiles", "concreteBlock")
-for name in ("spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "menu", "letter", "travel", "roster", "cork"):
+for name in ("spines", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "menu", "letter", "travel", "roster", "cork", "clock"):
     r.flat(name, "#ffffff", 0.85, 0, f"{out}/prints/{name}.png")
 
 ENTRY = (47.0, 49.0, F, 2.5)
@@ -149,7 +149,7 @@ r.model("painted_wooden_cabinet_02", (42.3, F, -13.55), 0, 0.92, anchor="floor")
 r.solid("cupboard", (41.8, F, -13.85), (42.8, 2.4, -13.2))
 r.sheet("menu", (43.5, 1.72, -13.842), (0.21, 0.297), "menu", wall=0, curl=0.012, weight=2)
 r.sheet("rota", (43.8, 1.7, -13.842), (0.21, 0.297), "rota", wall=0, curl=0.012, weight=2, tilt=0.03)
-r.model("prop_wall_clock", (44.4, 2.15, -13.84), 0)
+r.clock((44.4, 2.15, -13.84), 0)
 r.model("prop_extinguisher", (44.75, F, -13.6), 0)
 # ================================================================== the mess
 r.model("painted_wooden_table", (50.6, F, -12.55), 0, 0.98, anchor="floor", weight=1.1)
@@ -177,7 +177,7 @@ r.solid("books", (52.95, F, -13.85), (54.25, 2.0, -13.2))
 for lv in range(5):
     r.model("book_encyclopedia_set_01", (53.45 + 0.1 * (lv % 2), F + 0.18 + lv * 0.325, -13.52), 0, 0.9, anchor="floor", tris=2200)
 r.sheet("poster", (56.0, 1.85, -13.842), (0.62, 0.87), "travel", wall=0, weight=1.5)
-r.model("dartboard", (57.78, 1.75, -13.0), W, anchor="wall", tris=1800)
+r.model("dartboard", (57.78, 1.75, -13.0), W, anchor="wall", tris=1800, weight=3.0)
 radiator(r, "z", Z1, -1, 51.4, 52.6, F + 0.1)
 r.model("prop_boots", (49.4, F, -10.5), N)
 r.model("prop_boots", (49.75, F, -10.5), N + 0.2)

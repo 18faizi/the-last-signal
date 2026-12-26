@@ -13,7 +13,7 @@ os.makedirs(out, exist_ok=True)
 prints.make(f"{out}/prints")
 r = Room(models)
 palette(r, "wallPeel", "concreteBlock", "dadoGreen", "dadoBrown", "stripe", "ceilingWhite", "ceiling", "steel", "galvanised", "floorPaint", "floorConcrete", "treadPlate")
-for name in ("spines", "status", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "dials", "ears", "start", "danger"):
+for name in ("spines", "status", "rota", "order", "poster", "form", "sheet", "grid", "sticky", "calendar", "dials", "ears", "start", "danger", "clock"):
     path = f"{out}/prints/{name}.png"
     if os.path.exists(path):
         r.flat(name, "#ffffff", 0.85, 0, path)
@@ -91,7 +91,7 @@ r.sheet("ears", (40.212, 1.95, 0.7), (0.5, 0.66), "ears", wall=E, weight=1.6)
 r.sheet("start", (42.75, 1.72, 5.786), (0.3, 0.424), "start", wall=N, weight=2.2)
 r.model("prop_extinguisher", (42.35, F, 5.55), N)
 r.model("prop_fire_alarm", (42.3, 1.6, 5.79), N)
-r.model("prop_wall_clock", (51.6, 2.55, 5.78), N, 1.2)
+r.clock((51.6, 2.55, 5.78), N, 1.2)
 r.model("prop_trash_can", (40.6, F, 5.35), E, 0.8)
 r.box("mat", (43.2, F, 4.75), (50.4, F + 0.014, 5.62), "black", 0.004, 0.6)
 

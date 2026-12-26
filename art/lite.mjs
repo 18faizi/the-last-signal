@@ -44,7 +44,9 @@ await Promise.all(
   }),
 );
 for (const file of readdirSync(`${root}/surfaces`)) {
-  if (file.endsWith('_diff.webp')) await shrink(`surfaces/${file}`, SIZE);
+  // Snow is nothing without its relief.
+  if (file.endsWith('_diff.webp') || /^snow.*_nor/.test(file))
+    await shrink(`surfaces/${file}`, SIZE);
 }
 await shrink('sky/night.webp', 2048);
 

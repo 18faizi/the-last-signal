@@ -76,7 +76,7 @@ export class ReceiverControlView {
   private readonly scanButton: HTMLButtonElement;
   private readonly resetButton: HTMLButtonElement;
 
-  constructor(parent: HTMLElement, handlers: ReceiverControlHandlers) {
+  constructor(parent: HTMLElement, footer: HTMLElement, handlers: ReceiverControlHandlers) {
     this.root = document.createElement('div');
     this.root.className = 'receiver-control-list';
     this.root.setAttribute('role', 'group');
@@ -149,7 +149,9 @@ export class ReceiverControlView {
     this.resetButton.addEventListener('click', () => handlers.onReset());
     this.actions.append(this.scanButton, this.resetButton);
 
-    parent.append(this.root, this.limitingBanner, this.actions);
+    parent.append(this.root);
+    // Beside the screens, where a phone shows them without scrolling.
+    footer.append(this.limitingBanner, this.actions);
   }
 
   render(snapshot: ReceiverControllerSnapshot, selectedRow: ControlRow): void {

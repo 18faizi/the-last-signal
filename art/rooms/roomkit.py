@@ -26,6 +26,45 @@ def linear(hexa):
     return [((int(hexa[i : i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)]
 
 
+PAPERS = {"form", "sheet", "grid", "letter", "menu", "order", "roster", "rota", "sectors", "start", "calendar", "sticky"}
+AGED = 0.76  # multiplies their stored colour, as `_tint` does
+
+SHEET = (4096, 2048)  # the one picture that holds every printed thing
+
+
+def print_layout(folder):
+    """Where each print lies on the shared sheet: name -> x, y, w, h in pixels."""
+    from PIL import Image
+
+    sizes = {f[:-4]: Image.open(f"{folder}/{f}").size for f in sorted(os.listdir(folder)) if f.endswith(".png")}
+    order = sorted(sizes, key=lambda n: (-sizes[n][1], n))
+    gap = 12
+
+    def lay(k):
+        at, x, y, row = {}, 0, 0, 0
+        for n in order:
+            w, h = (int(v * k) for v in sizes[n])
+            if x + w + gap > SHEET[0]:
+                x, y, row = 0, y + row + gap, 0
+            at[n], x, row = (x + gap // 2, y + gap // 2, w, h), x + w + gap, max(row, h)
+        return at if y + row + gap <= SHEET[1] else None
+
+    return next(got for got in (lay(1 - i / 200) for i in range(180)) if got)
+
+
+def print_sheet(folder, path):
+    """Draws the shared sheet; edges run on, so nothing bleeds in from afar."""
+    from PIL import Image
+
+    sheet = np.zeros((SHEET[1], SHEET[0], 3), np.uint8)
+    for name, (x, y, w, h) in print_layout(folder).items():
+        im = np.asarray(Image.open(f"{folder}/{name}.png").convert("RGB").resize((w, h), Image.LANCZOS)).astype(np.float32)
+        if name in PAPERS:
+            im = im * AGED
+        sheet[y - 6 : y + h + 6, x - 6 : x + w + 6] = np.pad(im, ((6, 6), (6, 6), (0, 0)), "edge").astype(np.uint8)
+    Image.fromarray(sheet).save(path, quality=88, method=6)
+
+
 class Room:
     def __init__(self, models):
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -34,6 +73,7 @@ class Room:
         self.models = models
         self.scene = bpy.context.scene
         self.scene.render.engine = "CYCLES"
+        self.printed = {}  # print material -> picture
         self.mats, self.objects, self.weights = {}, [], {}
         self.lights = {}
         self.solids, self.strips, self.bulkheads = [], [], []  # boxes the player bumps into
@@ -72,7 +112,10 @@ class Room:
         b.inputs["Roughness"].default_value = rough
         b.inputs["Metallic"].default_value = metal
         if image:
+            self.printed[name] = image
             m.node_tree.links.new(self._image(m.node_tree, image, False).outputs[0], b.inputs["Base Color"])
+            if name in PAPERS:  # old, greyed paper: fresh white burns out under a lamp
+                self._tint(m, "#c2c2c2")
         self.mats[name] = m
 
     def _image(self, tree, path, raw):
@@ -284,6 +327,21 @@ class Room:
         bm.to_mesh(ob.data)
         bm.free()
 
+    def clock(self, at, yaw=0.0, scale=1.0):
+        """A wall clock with a sharp printed face."""
+        self.model("prop_wall_clock", at, yaw, scale)
+        c, s, n = math.cos(yaw), math.sin(yaw), 28
+        x, y, z = at[0] + 0.04 * scale * s, at[1], at[2] + 0.04 * scale * c
+        ring = []
+        for i in range(n):
+            u, v = math.cos(i * 2 * math.pi / n), math.sin(i * 2 * math.pi / n)
+            k = 0.137 * scale
+            ring.append(((x - u * k * c, y + v * k, z + u * k * s), (0.5 + u / 2, 0.5 + v / 2)))
+        ob = self.mesh("clock_face", [ring], "clock", 1.0)
+        if ob.data.polygons[0].normal.dot(P(s, 0, c)) < 0:
+            ob.data.flip_normals()
+        return ob
+
     def ghost(self, *args, **kw):
         """A model the game shows itself: here it only casts its shadow."""
         before = len(self.objects)
@@ -473,7 +531,8 @@ class Room:
         weight = np.zeros(len(me.polygons), np.float32)
         me.attributes["weight"].data.foreach_get("value", weight)
         self.copies = self._face("copy") > 0
-        self._pack("atlas", ~self.is_shell & ~self.copies, atlas_margin, weight)
+        self.is_print = np.array([self.ob.material_slots[p.material_index].material.name in self.printed for p in me.polygons])
+        self._pack("atlas", ~self.is_shell & ~self.copies & ~self.is_print, atlas_margin, weight)
         # Outer cladding is lit by the game; props need less light detail
         # than walls and floor, where the soft shadows fall.
         outer = np.array([self.ob.material_slots[p.material_index].material.name == "surface:corrugated" for p in me.polygons])
@@ -820,15 +879,26 @@ class Room:
         a, b = (np.zeros(len(me.loops) * 2, np.float32) for _ in range(2))
         me.uv_layers["UVMap"].data.foreach_get("uv", a)
         me.uv_layers["atlas"].data.foreach_get("uv", b)
-        me.uv_layers["UVMap"].data.foreach_set("uv", np.where(np.repeat(loops, 2), a, np.clip(b, 0, 1)))
-        me.uv_layers.remove(me.uv_layers["atlas"])
-        prop = bpy.data.materials.new("props")
         names = [s.material.name for s in ob.material_slots]
         slot = np.zeros(n, np.int32)
         me.polygons.foreach_get("material_index", slot)
+        if self.printed:  # printed things read the sheet that all rooms share
+            place = print_layout(os.path.dirname(next(iter(self.printed.values()))))
+            b = b.reshape(-1, 2)
+            own = np.clip(a.reshape(-1, 2), 0, 1)
+            each = np.repeat(slot, [len(p.vertices) for p in me.polygons])
+            for k, name in enumerate(names):
+                if name in self.printed:
+                    x, y, w, h = place[os.path.basename(self.printed[name])[:-4]]
+                    at = each == k
+                    b[at] = (own[at] * (w, h) + (x, SHEET[1] - y - h)) / SHEET
+            b = b.ravel()
+        me.uv_layers["UVMap"].data.foreach_set("uv", np.where(np.repeat(loops, 2), a, np.clip(b, 0, 1)))
+        me.uv_layers.remove(me.uv_layers["atlas"])
+        made = {k: bpy.data.materials.new(k) for k in ("props", "prints")}
         groups = {}
         for i in range(n):
-            name = names[slot[i]] if self.is_shell[i] else "props"
+            name = names[slot[i]] if self.is_shell[i] else "prints" if self.is_print[i] else "props"
             groups.setdefault((name, int(part[i])), []).append(i)
         keep = []
         for (name, k), faces in groups.items():
@@ -845,7 +915,7 @@ class Room:
             bm.to_mesh(o.data)
             bm.free()
             o.data.materials.clear()
-            o.data.materials.append(prop if name == "props" else bpy.data.materials[name])
+            o.data.materials.append(made.get(name) or bpy.data.materials[name])
             label = self.parts[k] or name.replace("surface:", "shell_")
             o.name = o.data.name = label
             if self.parts[k] in self.pivots:
@@ -912,9 +982,13 @@ def finish(r, out, mode, views=(), slide=None, sizes=(2048, 160, 2048), draft=(1
     r.join()
     r.unwrap(1.5 / size, 0.0015)
     if mode.startswith("export"):  # the same model again, keeping the baked maps
+        if r.printed:
+            print_sheet(os.path.dirname(next(iter(r.printed.values()))), f"{out}/printed.webp")
         r._share()
         r.export(f"{out}/room.glb")
         return
+    if r.printed:
+        print_sheet(os.path.dirname(next(iter(r.printed.values()))), f"{out}/printed.webp")
     maps = r.atlas(atlas)
     arm = np.dstack([np.ones(maps["Roughness"].shape[:2]), maps["Roughness"][..., 0], maps["Metallic"][..., 0]])
     save(f"{out}/props_diff.webp", maps["Base Color"], "srgb", quality=84)
@@ -932,8 +1006,8 @@ def save(path, linear_rgb, encode, size=None, quality=90):
     a = np.clip(linear_rgb, 0, None)
     if encode == "srgb":
         a = np.where(a <= 0.0031308, a * 12.92, 1.055 * np.power(np.maximum(a, 1e-9), 1 / 2.4) - 0.055)
-    elif encode == "gamma":  # matches the engine's toLinearSpace
-        a = np.power(a, 1 / 2.2)
+    elif encode == "gamma":  # matches BakedLight.ts; spends its steps on the dark end
+        a = np.power(a, 1 / 4)
     rng = np.random.default_rng(1)
     a = a * 255 + (rng.random(a.shape) - 0.5 if encode == "gamma" else 0)
     im = Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), "RGB")
