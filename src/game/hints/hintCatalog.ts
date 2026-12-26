@@ -19,8 +19,7 @@ export const HINT_CATALOG: readonly ObjectiveHintDefinition[] = [
     objectiveId: 'obj-unlock-gate',
     subtle: 'The compound gate is secured with a physical padlock.',
     directional: 'The guard kiosk by the gate might hold an access key or mechanism.',
-    specific:
-      'Check the guard booth table or nearby locker to find the perimeter gate key, then interact with the gate.',
+    specific: 'Take the gate key from the desk in the guard booth, then interact with the gate.',
   },
   {
     objectiveId: 'obj-enter-facility',

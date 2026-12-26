@@ -19,7 +19,7 @@ export const FACILITY_DOCUMENTS: readonly DocumentDefinition[] = [
       },
       {
         kind: 'paragraph',
-        text: 'I have logged all departures. The last authorised vehicle left at 17:42. I was told to leave the gate key in the security booth locker and hand the log to the courier from the ministry. No courier came.',
+        text: 'I have logged all departures. The last authorised vehicle left at 17:42. I was told to leave the gate key here on the booth desk and hand the log to the courier from the ministry. No courier came.',
       },
       {
         kind: 'paragraph',
@@ -28,7 +28,7 @@ export const FACILITY_DOCUMENTS: readonly DocumentDefinition[] = [
       {
         kind: 'list',
         items: [
-          'Gate key: left in booth locker, top drawer',
+          'Gate key: left on this desk',
           'Generator: left running on automatic',
           'Control building: lights on, reason unknown',
           'Courier never arrived',

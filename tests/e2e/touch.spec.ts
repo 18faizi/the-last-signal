@@ -1,5 +1,6 @@
 import { devices, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
+import type { Game } from './support/game';
 
 const { userAgent, isMobile, hasTouch } = devices['iPhone 15 landscape'];
 test.use({
@@ -30,6 +31,10 @@ class Fingers {
   }
   move(...fingers: Finger[]) {
     return this.send('touchMove', fingers);
+  }
+  /** Lifts one finger and leaves the rest down. */
+  lift(finger: Finger) {
+    return this.send('touchEnd', [finger]);
   }
   up() {
     return this.send('touchEnd', []);
@@ -182,4 +187,89 @@ test('a hiding place can be left by touch', async ({ revealed }) => {
   await expect.poll(() => revealed.mode()).toBe('hiding');
   await revealed.page.getByRole('button', { name: 'Leave hiding place' }).tap();
   await expect.poll(() => revealed.mode()).toBe('gameplay');
+});
+
+/** Drags the view until the crosshair rests on a target, as a player would. */
+async function lookAt(game: Game, targetId: string, x: number, y: number, z: number) {
+  await game.face(x, z);
+  const fingers = await Fingers.on(game.page);
+  const at = await game.position();
+  const eye = at.y + 1.65;
+  const down = Math.atan2(eye - y, Math.hypot(x - at.x, z - at.z));
+  const { pitch } = await game.call<{ pitch: number }>('getPlayerState');
+  const travel = (down + pitch) / 0.00529; // radians per pixel dragged
+  await fingers.down([5, 330, 130]);
+  for (let i = 1; i <= 8; i++) await fingers.move([5, 330, 130 + (travel * i) / 8]);
+  await fingers.up();
+  await expect
+    .poll(
+      async () => (await game.call<{ focusedId: string | null }>('getInteractionState')).focusedId,
+    )
+    .toBe(targetId);
+}
+
+test('the booth note can be read and closed with a thumb on the stick, then the key opens the gate', async ({
+  game,
+}) => {
+  const { page } = game;
+  const use = page.getByRole('button', { name: 'Use', exact: true });
+  await game.teleport(-15.6, 0.2, 6.2);
+
+  await lookAt(game, 'fg-doc-entry-log-readable', -14.5, 1, 8.3);
+  await use.tap();
+  await expect.poll(() => game.mode()).toBe('reading');
+  const back = await box(page.getByRole('button', { name: 'Go back' }));
+  const fingers = await Fingers.on(page);
+  await fingers.down([1, STICK.x, STICK.y]);
+  await fingers.down([1, STICK.x, STICK.y], [2, back.x + 20, back.y + 20]);
+  await expect.poll(() => game.mode()).toBe('gameplay');
+  await fingers.up();
+
+  await lookAt(game, 'fg-pickup-compound-gate-key', -14.95, 0.97, 7.55);
+  await use.tap();
+  await expect.poll(() => game.items()).toContain('fg-compound-gate-key');
+  await game.teleport(-21.7, 0.2, 3.3);
+  await game.face(-20, 3.3);
+  await expect(page.locator('#interaction-prompt')).toBeVisible();
+  await use.tap();
+  await expect
+    .poll(
+      async () =>
+        (await game.call<{ physical: string }>('getDoorState', 'fg-door-compound-gate')).physical,
+    )
+    .toBe('open');
+});
+
+test('page buttons work while a thumb rests on the stick', async ({ game }) => {
+  const { page } = game;
+  const fingers = await Fingers.on(page);
+  await fingers.down([1, STICK.x, STICK.y]);
+  await game.use('fg-distribution-panel');
+  const panel = page.locator('#distribution-panel-viewer');
+  const close = await box(panel.getByRole('button', { name: 'CLOSE' }));
+  await fingers.down([1, STICK.x, STICK.y], [2, close.x + 20, close.y + 15]);
+  await fingers.move([1, STICK.x, STICK.y], [2, close.x + 21, close.y + 15]);
+  await fingers.lift([2, close.x + 21, close.y + 15]);
+  await expect(panel).toBeHidden();
+  await fingers.up();
+});
+
+test('every item to collect can be seen and reached', async ({ game }) => {
+  // [pickup, item height and place, where the player stands]
+  const items: Array<[string, [number, number, number], [number, number]]> = [
+    ['compound-gate-key', [-14.95, 0.97, 7.55], [-15.6, 6.2]],
+    ['generator-key', [2.7, 0.97, 16.9], [4.2, 18.4]],
+    ['archive-key', [-3.1, 0.97, 17.75], [-3.1, 16.6]],
+    ['maintenance-card', [41.5, 2.1, -4], [43, -2.8]],
+    ['override-seal-1', [41.5, 1.2, 3], [42, 1.6]],
+    ['override-seal-2', [41.5, 1.2, 4], [42, 5.1]],
+    ['supervisor-key', [57.25, 0.67, -20.4], [56, -21.4]],
+    ['antenna-access-card', [26, 1.1, -14.5], [26, -12.9]],
+  ];
+  for (const [id, [x, y, z], [fromX, fromZ]] of items) {
+    await test.step(id, async () => {
+      await game.teleport(fromX, 0.2, fromZ);
+      await lookAt(game, `fg-pickup-${id}`, x, y, z);
+    });
+  }
 });

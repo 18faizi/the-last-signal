@@ -27,3 +27,6 @@ export interface PickupDefinition {
   /** Number of units added to inventory on collect. Default: 1. */
   readonly quantity?: number;
 }
+
+/** How near the crosshair must come to an item, in metres. */
+export const PICKUP_AIM_RADIUS = 0.3;

@@ -55,6 +55,10 @@ export class InteractionRegistry implements Disposable {
     return this.targets.get(targetId);
   }
 
+  all(): IterableIterator<InteractionTarget> {
+    return this.targets.values();
+  }
+
   get size(): number {
     return this.targets.size;
   }

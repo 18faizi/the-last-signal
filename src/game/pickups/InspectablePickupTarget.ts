@@ -24,7 +24,7 @@ import {
   type InteractionPromptSpec,
   type InteractionResult,
 } from '../interaction/InteractionTarget';
-import type { PickupDefinition } from './PickupDefinition';
+import { PICKUP_AIM_RADIUS, type PickupDefinition } from './PickupDefinition';
 
 export class InspectablePickupTarget implements InspectableTarget {
   readonly kind = 'inspect' as const;
@@ -39,6 +39,7 @@ export class InspectablePickupTarget implements InspectableTarget {
   readonly collectAfterInspect = true;
 
   readonly id: string;
+  readonly aimRadius = PICKUP_AIM_RADIUS;
 
   private readonly def: PickupDefinition;
   private readonly inventory: InventoryService;

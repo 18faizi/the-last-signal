@@ -25,6 +25,7 @@ import {
 } from './ArtLibrary';
 import { buildFences } from './Fences';
 import { Gauge, Hinge, Lamp, PushButton, type Tick } from './liveControls';
+import { PickupGlint } from './PickupGlint';
 import { PLACEMENTS, REPLACEMENTS } from './placements';
 import { PostProcessing } from './PostProcessing';
 import { buildSigns } from './Signs';
@@ -164,7 +165,7 @@ export class FacilityArt {
     this.placeProps(blockout);
     this.placeYard(blockout);
     this.dressDoors(ctx);
-    this.dressPickups(blockout);
+    this.dressPickups(blockout, camera);
     this.dressPower(ctx, blockout);
     this.dressSignals(ctx, blockout);
     this.dressThreat(blockout);
@@ -410,7 +411,10 @@ export class FacilityArt {
     });
   }
 
-  private dressPickups(blockout: readonly AbstractMesh[]): void {
+  private dressPickups(blockout: readonly AbstractMesh[], camera: Camera): void {
+    const glint = new PickupGlint(this.scene, camera);
+    this.ticks.push((seconds) => glint.update(seconds));
+    this.cleanups.push(() => glint.dispose());
     for (const mesh of blockout) {
       const match = PICKUPS.find(
         ([pattern]) => mesh.name.startsWith('pickup-mesh-') && pattern.test(mesh.name),
@@ -426,6 +430,7 @@ export class FacilityArt {
           pitch: match[1] === 'seal_override' ? 0 : -0.35,
         });
         this.followPickup(mesh, art);
+        glint.add(mesh);
         continue;
       }
     }

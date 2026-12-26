@@ -155,6 +155,7 @@ html.touch #ready-marker {
 #touch-controls[data-mode='gameplay'] > :not(.touch-back),
 #touch-controls[data-mode='hiding'] > .touch-actions,
 #touch-controls[data-mode='inspecting'] > .touch-back,
+#touch-controls[data-mode='reading'] > .touch-back,
 #touch-controls[data-mode='final-decision'] > .touch-back {
   display: block;
 }
@@ -180,6 +181,15 @@ html.touch #interaction-prompt {
   max-width: 44%;
   text-align: center;
   z-index: 7101;
+}
+
+/* BACK does the same, on the press itself. */
+html.touch .document-close {
+  display: none;
+}
+
+html.touch .document-article {
+  padding-right: 62px;
 }
 
 html.touch .interaction-prompt-key {

@@ -21,9 +21,10 @@ export const OBJECTIVE_CATALOG: readonly ObjectiveDefinition[] = [
     id: 'obj-unlock-gate',
     chapterId: 'ch-compound-entry',
     title: 'Gain Entry to the Compound',
-    description: 'Unlock the perimeter gate and cross the courtyard north to the control building.',
+    description:
+      'The gate is locked. Its key is on the desk in the security booth, left of the gate. Then cross the courtyard north to the control building.',
     category: 'Access',
-    hintText: 'The gate key is in the security booth beside the gate.',
+    hintText: 'The gate key is on the desk in the security booth beside the gate.',
   },
   // Chapter 3: Facility Investigation
   {

@@ -129,6 +129,7 @@ export function createReadableDocument(
   return {
     id: options.id,
     kind: 'read',
+    aimRadius: 0.3,
     documentId: options.documentId,
     meshes: [sheet],
     getPrompt: () => ({ verb: 'READ', label: options.label }),

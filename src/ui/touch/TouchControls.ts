@@ -2,6 +2,7 @@ import type { Disposable } from '../../app/lifecycle/Disposable';
 import { DisposableBag } from '../../app/lifecycle/Disposable';
 import type { InputManager } from '../../core/input/InputManager';
 import type { InteractionMode } from '../../game/interaction/InteractionMode';
+import { installDirectTaps } from './directTaps';
 import { STICK_RADIUS, stickAxes } from './stick';
 
 /** A swipe covers far fewer pixels than a mouse does, so it turns further. */
@@ -76,6 +77,7 @@ export class TouchControls implements Disposable {
     // The prompt itself invites a tap, so let it act as the button.
     this.prompt = parent.querySelector('#interaction-prompt');
     if (this.prompt !== null) this.bindHold(this.prompt, 'KeyE');
+    this.cleanup.add(installDirectTaps());
     this.listen(window, 'blur', () => this.releaseAll());
     this.update();
   }

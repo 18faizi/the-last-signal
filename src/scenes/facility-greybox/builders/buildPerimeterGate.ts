@@ -130,7 +130,7 @@ export function buildPerimeterGate(ctx: FacilitySceneContext, scene: Scene): voi
   if (gateKeyDef !== undefined) {
     const target = createPickup(
       gateKeyDef,
-      new Vector3(-19, 1.1, 6),
+      new Vector3(-14.95, 0.97, 7.55), // front edge of the desk
       scene,
       ctx.inventory,
       ctx.interactionRegistry,

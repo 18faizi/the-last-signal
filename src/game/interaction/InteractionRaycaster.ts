@@ -5,6 +5,9 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { InteractionRegistry } from './InteractionRegistry';
 import type { InteractionTarget } from './InteractionTarget';
 
+/** What an item rests on may reach this far, in metres, in front of its centre. */
+const CONTACT_MARGIN = 0.12;
+
 export type FocusCandidateKind = 'none' | 'target' | 'target-out-of-range';
 
 /** Result of one focus raycast. The instance is reused every frame. */
@@ -45,6 +48,8 @@ export class InteractionRaycaster {
     hitNormal: new Vector3(),
   };
 
+  private readonly toTarget = new Vector3();
+
   constructor(
     scene: Scene,
     registry: InteractionRegistry,
@@ -74,7 +79,7 @@ export class InteractionRaycaster {
     result.hit = false;
 
     if (pick === null || !pick.hit || pick.pickedMesh === null) {
-      return result;
+      return this.assist(result, origin, direction);
     }
 
     result.hit = true;
@@ -90,7 +95,7 @@ export class InteractionRaycaster {
     const target = this.registry.resolveFromMesh(pick.pickedMesh);
     if (target === undefined) {
       // Plain world geometry: blocks anything behind it (line of sight).
-      return result;
+      return this.assist(result, origin, direction);
     }
 
     const limit = Math.min(this.defaultDistance, target.maxDistance ?? Number.POSITIVE_INFINITY);
@@ -100,6 +105,43 @@ export class InteractionRaycaster {
     } else {
       result.kind = 'target-out-of-range';
       result.target = target;
+    }
+    return result;
+  }
+
+  /** Focuses the small target nearest to the crosshair, if one is close by. */
+  private assist(result: FocusCandidate, origin: Vector3, direction: Vector3): FocusCandidate {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const target of this.registry.all()) {
+      const { aimRadius } = target;
+      const mesh = target.meshes[0];
+      if (aimRadius === undefined || mesh?.isEnabled() !== true || !mesh.isPickable) continue;
+
+      const centre = mesh.getAbsolutePosition();
+      centre.subtractToRef(origin, this.toTarget);
+      const along = Vector3.Dot(this.toTarget, direction);
+      const limit = Math.min(this.defaultDistance, target.maxDistance ?? Number.POSITIVE_INFINITY);
+      const distance = this.toTarget.length();
+      if (along <= 0 || distance > limit) continue;
+      const miss = Math.sqrt(Math.max(0, distance * distance - along * along));
+      if (miss > aimRadius || miss >= nearest) continue;
+
+      this.ray.origin.copyFrom(origin);
+      this.toTarget.scaleToRef(1 / distance, this.ray.direction);
+      this.ray.length = distance;
+      const blocker = this.scene.pickWithRay(this.ray, isRaycastRelevant, false);
+      if (
+        blocker?.hit === true &&
+        blocker.pickedMesh !== null &&
+        blocker.distance < distance - CONTACT_MARGIN &&
+        this.registry.resolveFromMesh(blocker.pickedMesh) !== target
+      ) {
+        continue;
+      }
+      nearest = miss;
+      result.kind = 'target';
+      result.target = target;
+      result.distance = distance;
     }
     return result;
   }

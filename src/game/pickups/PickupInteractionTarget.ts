@@ -19,7 +19,7 @@ import {
   type InteractionTarget,
   type TargetInteractionKind,
 } from '../interaction/InteractionTarget';
-import type { PickupDefinition } from './PickupDefinition';
+import { PICKUP_AIM_RADIUS, type PickupDefinition } from './PickupDefinition';
 
 export class PickupInteractionTarget implements InteractionTarget {
   readonly id: string;
@@ -27,6 +27,7 @@ export class PickupInteractionTarget implements InteractionTarget {
   readonly meshes: readonly AbstractMesh[];
   readonly holdDurationSeconds: number;
   readonly repeatable = false;
+  readonly aimRadius = PICKUP_AIM_RADIUS;
 
   private readonly def: PickupDefinition;
   private readonly inventory: InventoryService;

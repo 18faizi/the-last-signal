@@ -184,7 +184,7 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   if (genKeyDef !== undefined) {
     const target = createPickup(
       genKeyDef,
-      new Vector3(3, 1.1, 16.5),
+      new Vector3(2.7, 0.97, 16.9),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,
@@ -192,12 +192,12 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     ctx.pickupRegistry.register(target);
   }
 
-  // ----- Archive key (optional, filing cabinet) ---------------------------
+  // ----- Archive key (optional, communications desk) ---------------------------
   const archiveKeyDef = FACILITY_PICKUP_DEFS.find((p) => p.id === 'fg-pickup-archive-key');
   if (archiveKeyDef !== undefined) {
     const target = createPickup(
       archiveKeyDef,
-      new Vector3(-6, 1.1, 23),
+      new Vector3(-3.1, 0.97, 17.75),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,

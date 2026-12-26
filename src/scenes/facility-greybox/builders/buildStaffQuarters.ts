@@ -135,7 +135,7 @@ export function buildStaffQuarters(ctx: FacilitySceneContext, scene: Scene): voi
   if (supKeyDef !== undefined) {
     const target = createPickup(
       supKeyDef,
-      new Vector3(56, 1.1, -21),
+      new Vector3(57.25, 0.67, -20.4), // on the crate
       scene,
       ctx.inventory,
       ctx.interactionRegistry,

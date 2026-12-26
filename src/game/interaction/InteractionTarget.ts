@@ -57,6 +57,11 @@ export interface InteractionTarget {
   readonly meshes: readonly AbstractMesh[];
   /** Overrides the system default interaction distance when shorter. */
   readonly maxDistance?: number;
+  /**
+   * Small things to pick up or read: also focused when the crosshair passes
+   * within this many metres of them, provided nothing stands in between.
+   */
+  readonly aimRadius?: number;
   /** Higher wins when two targets are hit at nearly the same distance. */
   readonly priority?: number;
   /** Hold targets: required hold duration in seconds. */
