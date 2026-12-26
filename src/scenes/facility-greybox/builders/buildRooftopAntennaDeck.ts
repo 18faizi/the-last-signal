@@ -138,10 +138,10 @@ export function buildRooftopAntennaDeck(ctx: FacilitySceneContext, scene: Scene)
   });
 
   // ----- Relay room door (AllOf: antenna card + override seal) -----------
-  // Relay room is the north section of the upper floor (accessible from rooftop)
+  // The north half of the floor below, entered from the upper corridor.
   const relayDoor = new DoorController(
     DOOR_DEF_RELAY_ROOM,
-    new Vector3(-7, RY + 1.1, 20),
+    new Vector3(1.5, 4.1, 20),
     scene,
     ctx.inventory,
     ctx.itemRegistry,
@@ -152,7 +152,6 @@ export function buildRooftopAntennaDeck(ctx: FacilitySceneContext, scene: Scene)
 
   // ----- Labels ---------------------------------------------------------
   geo.label('ANTENNA DECK', new Vector3(0, RY + 2, 19.5), 3);
-  geo.label('RELAY ROOM →', new Vector3(-5, RY + 1.8, 20), 2);
   geo.label('⬡ FINAL OBJECTIVE', new Vector3(0, RY + 2, 23), 3);
 
   // ----- Zone triggers --------------------------------------------------

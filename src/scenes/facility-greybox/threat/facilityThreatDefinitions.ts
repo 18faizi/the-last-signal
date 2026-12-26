@@ -38,7 +38,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
   nodes: [
     {
       id: TNODE_RELAY_EAST,
-      position: { x: 4, y: 3.1, z: 23 },
+      position: { x: 6.6, y: 3.1, z: 24.8 },
       adjacency: [TNODE_RELAY_MID],
       zoneId: 'fg-zone-relay-room',
       searchPriority: 1,
@@ -46,7 +46,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
     },
     {
       id: TNODE_RELAY_MID,
-      position: { x: 0, y: 3.1, z: 23 },
+      position: { x: 0, y: 3.1, z: 24.8 },
       adjacency: [TNODE_RELAY_EAST, TNODE_STAIR_TOP],
       zoneId: 'fg-zone-relay-room',
       searchPriority: 2,
@@ -54,7 +54,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
     },
     {
       id: TNODE_STAIR_TOP,
-      position: { x: -7, y: 3.1, z: 25.6 },
+      position: { x: -4.2, y: 3.1, z: 25.6 },
       adjacency: [TNODE_RELAY_MID, TNODE_STAIR_BOTTOM],
       zoneId: 'fg-zone-stairwell',
       searchPriority: 3,
@@ -62,7 +62,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
     },
     {
       id: TNODE_STAIR_BOTTOM,
-      position: { x: -7, y: 0.1, z: 24 },
+      position: { x: -9.1, y: 0.1, z: 25.9 },
       adjacency: [TNODE_STAIR_TOP, TNODE_CTRL_WEST],
       zoneId: 'fg-zone-control-room',
       searchPriority: 4,
@@ -70,7 +70,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
     },
     {
       id: TNODE_CTRL_WEST,
-      position: { x: -7, y: 0.1, z: 20 },
+      position: { x: -8.1, y: 0.1, z: 21 },
       adjacency: [TNODE_STAIR_BOTTOM, TNODE_CTRL_MID],
       zoneId: 'fg-zone-control-room',
       searchPriority: 6,
@@ -86,7 +86,7 @@ export const FACILITY_THREAT_GRAPH: ThreatNavGraph = {
     },
     {
       id: TNODE_CTRL_DESK,
-      position: { x: -4, y: 0.1, z: 17.5 },
+      position: { x: -4, y: 0.1, z: 19.3 },
       adjacency: [TNODE_CTRL_MID],
       zoneId: 'fg-zone-control-room',
       searchPriority: 8,
@@ -223,10 +223,10 @@ export const FACILITY_HIDING_SPOTS: readonly HidingSpotDefinition[] = [
     kind: 'under-desk',
     displayName: 'UNDER THE COMMS DESK',
     zoneId: 'fg-zone-control-room',
-    entryPosition: { x: -4, y: 0.1, z: 19 },
-    colliderPosition: { x: -4, y: 0.1, z: 18.2 },
-    cameraPosition: { x: -4, y: 0.55, z: 18.2 },
-    exitPosition: { x: -4, y: 0.1, z: 19.2 },
+    entryPosition: { x: -5, y: 0.1, z: 19 },
+    colliderPosition: { x: -5, y: 0.1, z: 18.2 },
+    cameraPosition: { x: -5, y: 0.55, z: 18.2 },
+    exitPosition: { x: -5, y: 0.1, z: 19.2 },
     facingYaw: 0, // looking north from under the desk
     lookYawLimit: 0.6,
     concealment: 0.85,
@@ -261,23 +261,23 @@ export const MANIFEST_LOBBY_PHONE = 'fg-manifest-lobby-phone';
 
 export const FACILITY_MANIFESTATIONS: readonly ManifestationDefinition[] = [
   {
-    // Event A: a distant, brief silhouette at the stairwell top, visible
-    // from the relay level as the player returns from the rooftop.
+    // Event A: a distant, brief silhouette at the far end of the upper corridor
+    // as the player returns from the rooftop.
     id: MANIFEST_STAIRWELL_SILHOUETTE,
     type: 'distant-silhouette',
-    position: { x: -7, y: 3.1, z: 25.4 },
-    facingYaw: Math.PI, // facing south, toward the approaching player
+    position: { x: 5.4, y: 3.1, z: 17.4 },
+    facingYaw: -Math.PI / 2, // looking down the corridor at whoever comes off the roof
     durationSeconds: 6,
     endsWhenObstructed: true,
   },
   {
-    // Event B: a presence crossing the far end of the control room.
+    // Event B: a presence passing behind the racks, towards the back stairs.
     id: MANIFEST_DOORWAY_CROSSING,
     type: 'moving-presence',
-    position: { x: -6, y: 0.1, z: 25 },
-    facingYaw: Math.PI / 2,
+    position: { x: -1.2, y: 0.1, z: 24.98 },
+    facingYaw: -Math.PI / 2,
     durationSeconds: 9,
-    moveTo: { x: 3, y: 0.1, z: 25 },
+    moveTo: { x: -8.7, y: 0.1, z: 24.98 },
     moveSpeed: 1.6,
   },
   {

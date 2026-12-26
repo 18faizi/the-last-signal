@@ -13,6 +13,14 @@ interface Solid {
   readonly max: readonly [number, number, number];
 }
 
+/** An opening in an outer wall that crosses `z` (or `x`) = `at`. */
+export interface Opening {
+  readonly axis: 0 | 2;
+  readonly at: number;
+  readonly min: readonly [across: number, y: number];
+  readonly max: readonly [across: number, y: number];
+}
+
 type Side = 'wall' | 'floor' | 'ceiling';
 
 interface RoomFinish {
@@ -88,8 +96,10 @@ export function skinStructure(
   lights: StationLights,
   /** Rooms that bring their own walls. */
   finished: ReadonlySet<ZoneId> = new Set(),
+  openings: readonly Opening[] = [],
 ): Mesh[] {
-  const solids = structure.map(solidOf);
+  // The banks beside the road are terrain; what holds the player stays unseen.
+  const solids = structure.filter((m) => !/approach-(embank|cliff)/.test(m.name)).map(solidOf);
   const batches = new Map<string, Batch>();
   const rooms = ZONE_SPECS.flatMap((z) => (z.volume ? [z.volume] : []));
 
@@ -139,8 +149,12 @@ export function skinStructure(
           ...heights(other),
           ...touching.flatMap((s) => [s.min[other], s.max[other]]),
         ];
-        const us = cuts(u, solid.min[u], solid.max[u], edges(u));
-        const vs = cuts(v, solid.min[v], solid.max[v], edges(v));
+        const holes = openings.filter((o) => o.axis === axis && Math.abs(o.at - plane) < 0.5);
+        // `across` is the horizontal direction along the wall.
+        const holeEdges = (other: 0 | 1 | 2): number[] =>
+          holes.flatMap((o) => (other === 1 ? [o.min[1], o.max[1]] : [o.min[0], o.max[0]]));
+        const us = cuts(u, solid.min[u], solid.max[u], [...edges(u), ...holeEdges(u)]);
+        const vs = cuts(v, solid.min[v], solid.max[v], [...edges(v), ...holeEdges(v)]);
         for (let i = 0; i + 1 < us.length; i++) {
           for (let j = 0; j + 1 < vs.length; j++) {
             const point: [number, number, number] = [0, 0, 0];
@@ -149,6 +163,13 @@ export function skinStructure(
             point[v] = (nth(vs, j) + nth(vs, j + 1)) / 2;
             const [x, y, z] = point;
             if (inside(x, y, z, solid)) continue;
+            const across = axis === 0 ? z : x;
+            if (
+              holes.some(
+                (o) => across > o.min[0] && across < o.max[0] && y > o.min[1] && y < o.max[1],
+              )
+            )
+              continue;
             const zone = zoneAt(x, y, z) ?? 'outside';
             if (zone === 'outside' && y < -0.4) continue;
             if (finished.has(zone)) continue;
@@ -179,6 +200,8 @@ export function skinStructure(
     data.applyToMesh(mesh);
     const zone = lights.zone(batch.zone);
     mesh.material = materials.get(batch.surface, zone);
+    // Seen from inside through any hairline gap, it is dark and not the snow.
+    if (batch.zone === 'outside' && !key.includes('snow')) mesh.material.backFaceCulling = false;
     mesh.isPickable = false;
     mesh.freezeWorldMatrix();
     zone.add(mesh);

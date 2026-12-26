@@ -96,9 +96,10 @@ test('Archive needs the archive evidence, then plays to completion', async ({ su
   await game.page.keyboard.press('Escape');
 
   // The optional archive route.
-  await game.teleport(-1, 0.2, 22, 0);
-  await game.walkTo(1.5, 22.5);
-  await game.walkTo(5.8, 22.5);
+  await game.take('fg-pickup-archive-key', 'fg-archive-key');
+  await game.teleport(5.5, 0.2, 18.6, 0);
+  await game.openDoor('fg-door-archive', 5.5, 20);
+  await game.walkTo(5.5, 21.6);
   await game.read('fg-doc-archive-readable');
   expect((await game.endingAccess()).ARCHIVE).toMatchObject({ available: true });
 

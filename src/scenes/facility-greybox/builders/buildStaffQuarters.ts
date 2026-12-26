@@ -14,6 +14,7 @@ import type { FacilitySceneContext } from '../FacilitySceneContext';
 import { createPickup } from '../../../game/pickups/PickupController';
 import { createReadableDocument } from '../../interaction-test/testTargets/documentTargets';
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
+import { buildRoomSolids } from '../rooms/roomPlans';
 
 export function buildStaffQuarters(ctx: FacilitySceneContext, scene: Scene): void {
   const { geo, materials } = ctx;
@@ -106,26 +107,7 @@ export function buildStaffQuarters(ctx: FacilitySceneContext, scene: Scene): voi
     openOffsetX: -1,
   });
 
-  // ----- Furniture -------------------------------------------------------
-  // Dormitory bunks (decorative)
-  for (let i = 0; i < 3; i++) {
-    geo.equipmentSolid(`staff-bunk-${i}`, {
-      cx: 41 + i * 4,
-      cy: 0.5,
-      cz: -22,
-      w: 2,
-      h: 1,
-      d: 0.9,
-    });
-  }
-
-  // Kitchen counter
-  geo.equipmentSolid('staff-counter', { cx: 42, cy: 0.45, cz: -12, w: 4, h: 0.9, d: 1 });
-  geo.equipmentSolid('staff-table', { cx: 50, cy: 0.38, cz: -12.5, w: 3, h: 0.75, d: 1.5 });
-
-  // Storage shelves
-  geo.equipmentSolid('staff-shelf-1', { cx: 55, cy: 1, cz: -23, w: 0.4, h: 2, d: 1 });
-  geo.equipmentSolid('staff-shelf-2', { cx: 57, cy: 1, cz: -23, w: 0.4, h: 2, d: 1 });
+  buildRoomSolids(geo, 'staff');
 
   // ----- Exterior veranda/service exit path -------------------------------
   geo.outdoor('staff-veranda', { cx: 54, cz: -26, w: 8, d: 4 });
@@ -144,7 +126,7 @@ export function buildStaffQuarters(ctx: FacilitySceneContext, scene: Scene): voi
   }
 
   // ----- Staff shift note document (kitchen) ------------------------------
-  const shiftDoc = createReadableDocument(scene, new Vector3(44, 1.1, -12), {
+  const shiftDoc = createReadableDocument(scene, new Vector3(43.75, 0.95, -12.2), {
     id: 'fg-doc-staff-shift-readable',
     documentId: 'doc-staff-shift-note',
     label: 'SHIFT NOTE',

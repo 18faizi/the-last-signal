@@ -24,10 +24,13 @@ import {
   DOOR_DEF_TUNNEL_SHORTCUT,
 } from '../facilityDoorDefinitions';
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
-import { SignageBuilder } from '../props/SignageBuilder';
+import { buildRoomSolids } from '../rooms/roomPlans';
 
 /** Opening above the roof stairs; the rooftop builder cuts the same hole. */
 export const ROOF_STAIR_OPENING = { minX: -5.6, maxX: -1.6, minZ: 13.5, maxZ: 15.5 };
+
+/** Opening above the back stairs, from the control room to the relay room. */
+const BACK_STAIR_OPENING = { minX: -8.6, maxX: -4.6, minZ: 25.35, maxZ: 26.8 };
 
 export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): void {
   const { geo, materials } = ctx;
@@ -41,9 +44,10 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     wallW: 20,
     wallH: 3,
     wallD: 0.4,
-    openW: 2,
-    openH: 2.5,
-    openOffsetX: 0,
+    // The door leaf: hinge at x = 0, 1.1 m wide.
+    openW: 1.12,
+    openH: 2.45,
+    openOffsetX: 0.56,
     color: materials.palette.exterior.diffuseColor,
   });
   // North wall
@@ -78,21 +82,31 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   });
   // Floor 0 floor
   geo.floor('ctrl-f0', { cx: 0, cy: 0, cz: 19.5, w: 20, d: 15 });
-  // Floor 0 ceiling / floor 1 floor
-  // with an opening over the lobby stairs.
+  // Floor 0 ceiling / floor 1 floor, open over the lobby stairs and over the
+  // steel stairs behind the control room's racks.
   const shell = { minX: -10, maxX: 10, minZ: 12, maxZ: 27 };
   geo.slabWithHole(
-    'ctrl-f0-ceil',
+    'ctrl-f0-ceil-s',
     'ceiling',
-    { ...shell, cy: 3 },
+    { ...shell, maxZ: 20, cy: 3 },
     { minX: 3.6, maxX: 7.6, minZ: 12.2, maxZ: 14.2 },
   );
+  geo.slabWithHole('ctrl-f0-ceil-n', 'ceiling', { ...shell, minZ: 20, cy: 3 }, BACK_STAIR_OPENING);
   // The walkable route to the roof: lobby -> upper corridor -> roof stairwell.
   geo.stairsAlongX('ctrl-lobby-up', {
     x0: 3.6,
     y0: 0.15,
     z0: 13.2,
     stepW: 1.8,
+    stepH: 0.3,
+    stepD: 0.4,
+    count: 10,
+  });
+  geo.stairsAlongX('ctrl-back-up', {
+    x0: -8.6,
+    y0: 0.15,
+    z0: 26.075,
+    stepW: 1.45,
     stepH: 0.3,
     stepD: 0.4,
     count: 10,
@@ -129,10 +143,11 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     wallW: 10,
     wallH: 3,
     wallD: 0.3,
-    openW: 0, // sealed wall; door is separate
-    openH: 0,
-    openOffsetX: 0,
+    openW: 1.02,
+    openH: 2.25,
+    openOffsetX: 0.51,
   });
+  geo.wall('ctrl-archive-w', { cx: 0, cy: 1.5, cz: 23.5, w: 0.3, h: 3, d: 7 });
 
   // ----- Entrance door (unlocked) -----------------------------------------
   const entranceDoor = new DoorController(
@@ -158,26 +173,8 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   const archiveTarget = new DoorInteractionTarget(archiveDoor, scene);
   ctx.interactionRegistry.register(archiveTarget);
 
-  // ----- Equipment racks in control room ----------------------------------
-  for (let i = 0; i < 3; i++) {
-    geo.equipmentSolid(`ctrl-rack-${i}`, {
-      cx: -7 + i * 3,
-      cy: 1,
-      cz: 24,
-      w: 0.7,
-      h: 2,
-      d: 0.5,
-    });
-  }
-
-  // Communications desk
-  geo.equipmentSolid('ctrl-comm-desk', { cx: -4, cy: 0.45, cz: 18, w: 4, h: 0.9, d: 1.2 });
-
-  // Facility map (wall decal — decorative equipment block)
-  geo.equipment('ctrl-map', { cx: -9.7, cy: 1.5, cz: 20, w: 0.1, h: 1.5, d: 2.5 });
-
-  // Duty desk (where generator key lives)
-  geo.equipmentSolid('ctrl-duty-desk', { cx: 3, cy: 0.45, cz: 17, w: 2, h: 0.9, d: 1 });
+  buildRoomSolids(geo, 'control');
+  buildRoomSolids(geo, 'upper');
 
   // ----- Generator key pickup (on duty desk) ------------------------------
   const genKeyDef = FACILITY_PICKUP_DEFS.find((p) => p.id === 'fg-pickup-generator-key');
@@ -197,7 +194,7 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   if (archiveKeyDef !== undefined) {
     const target = createPickup(
       archiveKeyDef,
-      new Vector3(-3.1, 0.97, 17.75),
+      new Vector3(-3.1, 0.97, 18.22),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,
@@ -213,23 +210,6 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     rotationY: 0.2,
   });
   ctx.interactionRegistry.register(archiveDoc);
-
-  // ----- Stairwell (NW corner) -------------------------------------------
-  // Stairwell box enclosure
-  geo.wall('ctrl-stair-e', { cx: -4, cy: 3, cz: 26, w: 0.3, h: 3, d: 2 });
-  geo.wall('ctrl-stair-w', { cx: -10, cy: 3, cz: 26, w: 0.3, h: 3, d: 2 });
-  geo.wall('ctrl-stair-n', { cx: -7, cy: 3, cz: 27, w: 6.3, h: 3, d: 0.3 });
-
-  // Stair steps (going up from floor 0 to floor 1)
-  geo.stairs('ctrl-up', {
-    x0: -7,
-    y0: 0,
-    z0: 24.5,
-    stepW: 3,
-    stepH: 0.3,
-    stepD: 0.4,
-    count: 10,
-  });
 
   // ----- Floor 1 exterior walls -------------------------------------------
   geo.wall('ctrl-f1-s-wall', {
@@ -280,12 +260,12 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
     wallW: 20,
     wallH: 3,
     wallD: 0.3,
-    openW: 0,
-    openH: 0,
+    openW: 0.92,
+    openH: 2.27,
+    openOffsetX: 1.96,
   });
 
-  // Relay room door position (AllOf lock)
-  // (door is created in the rooftop builder since it's a rooftop approach)
+  // Its door (AllOf lock) is created by the rooftop builder.
 
   // ----- Tunnel shortcut door (from control basement) ---------------------
   // Basement hatch area (underground, reachable from inside the building)
@@ -323,27 +303,6 @@ export function buildControlBuilding(ctx: FacilitySceneContext, scene: Scene): v
   geo.label('CONTROL BUILDING', new Vector3(0, 2, 13), 3);
   geo.label('MAIN CONTROL ROOM', new Vector3(-3, 2, 22), 3);
   geo.label('ARCHIVE →', new Vector3(4, 2, 18), 2);
-
-  // Color-coded hallway wall conduit lines
-  const signage = new SignageBuilder(scene);
-  // Yellow conduit leading down to generator basement shortcut
-  signage.createCorridorConduit(
-    'ctrl-power-conduit',
-    [new Vector3(-4, 2.2, 13), new Vector3(-4, 2.2, 16), new Vector3(-6, 0.5, 14)],
-    'power',
-  );
-  // Blue conduit leading to main control & antenna telemetry
-  signage.createCorridorConduit(
-    'ctrl-telecom-conduit',
-    [new Vector3(0, 2.4, 13), new Vector3(0, 2.4, 22), new Vector3(-3, 2.4, 22)],
-    'telecom',
-  );
-  // Green conduit leading along security entrance pathway
-  signage.createCorridorConduit(
-    'ctrl-security-conduit',
-    [new Vector3(2, 2.0, 13), new Vector3(2, 2.0, 18), new Vector3(4, 2.0, 18)],
-    'security',
-  );
 
   // ----- Zone triggers ---------------------------------------------------
   ctx.triggerVolumes.add({

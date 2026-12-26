@@ -260,12 +260,12 @@ test('every item to collect can be seen and reached', async ({ game }) => {
   const items: Array<[string, [number, number, number], [number, number]]> = [
     ['compound-gate-key', [-14.95, 0.97, 7.55], [-15.6, 6.2]],
     ['generator-key', [2.7, 0.97, 16.9], [4.2, 18.4]],
-    ['archive-key', [-3.1, 0.97, 17.75], [-3.1, 16.6]],
-    ['maintenance-card', [41.5, 2.1, -4], [43, -2.8]],
+    ['archive-key', [-3.1, 0.97, 18.22], [-3.1, 16.9]],
+    ['maintenance-card', [40.55, 1.2, -2.95], [41.9, -3.3]],
     ['override-seal-1', [41.5, 1.2, 3], [42, 1.6]],
     ['override-seal-2', [41.5, 1.2, 4], [42, 5.1]],
     ['supervisor-key', [57.25, 0.67, -20.4], [56, -21.4]],
-    ['antenna-access-card', [26, 1.1, -14.5], [26, -12.9]],
+    ['antenna-access-card', [26, 0.96, -14.5], [26, -12.9]],
   ];
   for (const [id, [x, y, z], [fromX, fromZ]] of items) {
     await test.step(id, async () => {

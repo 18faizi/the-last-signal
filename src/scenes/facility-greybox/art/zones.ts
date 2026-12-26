@@ -186,7 +186,8 @@ export const ZONE_SPECS: readonly ZoneSpec[] = [
     indoor: true,
     volume: { min: [20, 0, -22], max: [34, 3, -12] },
     ambient: 0.66,
-    lights: [ceiling(27, 2.7, -18, 66, BULB), bulb(26.2, 1.45, -14.9, 5, 5)],
+    circuitId: CIRCUIT_STAFF_QUARTERS_ID,
+    lights: [ceiling(27, 2.7, -18, 66, BULB), { ...bulb(26.2, 1.45, -14.9, 5, 5), battery: true }],
   },
   {
     id: 'basement',

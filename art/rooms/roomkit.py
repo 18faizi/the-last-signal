@@ -36,6 +36,8 @@ class Room:
         self.scene.render.engine = "CYCLES"
         self.mats, self.objects, self.weights = {}, [], {}
         self.lights = {}
+        self.solids, self.strips, self.bulkheads = [], [], []  # boxes the player bumps into
+        self.kinds = {}  # library models, by what makes them identical
         self.sky_layer = None
         w = self.scene.world = bpy.data.worlds.new("night")
         w.use_nodes = True
@@ -81,7 +83,7 @@ class Room:
         return n
 
     # ------------------------------------------------------------- geometry
-    def mesh(self, name, faces, mat, weight=1.0, part=None, smooth=False):
+    def mesh(self, name, faces, mat, weight=1.0, part=None, smooth=False, kind=None):
         """faces: lists of (game position, uv or None)."""
         me = bpy.data.meshes.new(name)
         bm = bmesh.new()
@@ -96,10 +98,16 @@ class Room:
         ob = bpy.data.objects.new(name, me)
         self.scene.collection.objects.link(ob)
         me.materials.append(self.mats[mat])
-        return self._keep(ob, weight, part)
+        return self._keep(ob, weight, part, kind)
 
-    def _keep(self, ob, weight, part):
+    def _keep(self, ob, weight, part, kind=None):
+        """`kind` names meshes that are copies of one another: they share
+        their place in the props' texture, so repeats cost nothing."""
         ob["weight"], ob["part"] = weight, part or ""
+        seen = self.kinds.setdefault(kind, []) if kind else []
+        ob["kind"] = list(self.kinds).index(kind) if kind else -1
+        ob["copy"] = len(seen)
+        seen.append(ob.name)
         self.objects.append(ob)
         return ob
 
@@ -126,7 +134,7 @@ class Room:
                 faces.append(pts if n.dot(want) > 0 else pts[::-1])
         return self.mesh(name, faces, mat)
 
-    def box(self, name, lo, hi, mat, bevel=0.0, weight=1.0, part=None, turn=0.0, about=None):
+    def box(self, name, lo, hi, mat, bevel=0.0, weight=1.0, part=None, turn=0.0, kind=None):
         me = bpy.data.meshes.new(name)
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1)
@@ -150,7 +158,7 @@ class Room:
         ob = bpy.data.objects.new(name, me)
         self.scene.collection.objects.link(ob)
         me.materials.append(self.mats[mat])
-        return self._keep(ob, weight, part)
+        return self._keep(ob, weight, part, kind)
 
     def tube(self, name, points, radius, mat, weight=0.6, sides=8, smooth_path=True):
         """A pipe or cable through the given game positions."""
@@ -207,8 +215,10 @@ class Room:
             me.flip_normals()
         return ob
 
-    def model(self, name, at, yaw=0.0, scale=1.0, weight=1.0, pitch=0.0, roll=0.0, parts=None, drop=(), part=None, tris=None):
-        """A library model. `parts` maps its node names to moving-part names."""
+    def model(self, name, at, yaw=0.0, scale=1.0, weight=1.0, pitch=0.0, roll=0.0, parts=None, drop=(), part=None, tris=None, only=None, anchor=None, tint=None):
+        """A library model. `parts` maps its node names to moving-part names.
+        `anchor` moves the origin of an untrimmed scan: floor, wall or top."""
+        tris = tris or USUAL.get(name)
         path = next(p for d in self.models for p in (f"{d}/{name}.glb", f"{d}/{name}/model.gltf") if os.path.exists(p))
         old = set(self.scene.objects)
         bpy.ops.import_scene.gltf(filepath=path)
@@ -221,24 +231,57 @@ class Room:
             @ Matrix.Scale(scale, 4)
         )
         bpy.context.view_layer.update()
-        for o in new:
-            if o.type != "MESH" or any(re.search(d, o.name) for d in drop):
-                continue
+        used = [o for o in new if o.type == "MESH" and not any(re.search(d, o.name) for d in drop) and (not only or re.search(only, o.name))]
+        if anchor:
+            pts = [o.matrix_world @ v.co for o in used for v in o.data.vertices]
+            lo, hi = (Vector(f(p[i] for p in pts) for i in range(3)) for f in (min, max))
+            c = (lo + hi) / 2
+            turn = turn @ Matrix.Translation(-Vector({"floor": (c.x, c.y, lo.z), "wall": (c.x, hi.y, c.z), "top": (c.x, c.y, hi.z), "centre": c}[anchor]))
+        if tint:
+            for m in {s.material for o in used for s in o.material_slots if s.material}:
+                self._tint(m, tint)
+        if tris:  # shared out by size, so that small parts are not flattened
+            count = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in used}
+            share = tris / max(1, sum(count.values()))
+        for o in used:
             o.data = o.data.copy()
             self._tidy(o.data)
             o.data.transform(turn @ o.matrix_world)
             pivot = (turn @ o.matrix_world).translation.copy()
             if tris:
-                self._thin(o, tris)
+                self._thin(o, max(24, int(count[o.name] * share)))
             o.parent = None
             o.matrix_world = Matrix.Identity(4)
             own = (parts or {}).get(re.sub(r"\.\d+$", "", o.name))
             if own:
                 o["pivot"] = list(pivot)
-            self._keep(o, weight, own or part)
+            self._keep(o, weight, own or part, f"{name}/{re.sub(r'[.][0-9]+$', '', o.name)}/{tris}/{tint}")
         for o in new:
             if o.type != "MESH" or o not in self.objects:
                 bpy.data.objects.remove(o)
+
+    def ghost(self, *args, **kw):
+        """A model the game shows itself: here it only casts its shadow."""
+        before = len(self.objects)
+        self.model(*args, **kw)
+        for o in self.objects[before:]:
+            for seen in self.kinds.values():
+                if o.name in seen:
+                    seen.remove(o.name)
+        del self.objects[before:]
+
+    def _tint(self, m, colour):
+        """Repaints a scan, keeping its wear."""
+        t = m.node_tree
+        b = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None or not b.inputs["Base Color"].links:
+            return
+        mix = t.nodes.new("ShaderNodeMix")
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs[0].default_value = 1
+        t.links.new(b.inputs["Base Color"].links[0].from_socket, mix.inputs[6])
+        mix.inputs[7].default_value = (*linear(colour), 1)
+        t.links.new(mix.outputs[2], b.inputs["Base Color"])
 
     def _tidy(self, me):
         """Joins the vertices that files split, so faces share UV islands."""
@@ -270,6 +313,11 @@ class Room:
         bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.002)
         bpy.ops.object.mode_set(mode="OBJECT")
 
+    def solid(self, name, lo, hi):
+        """Something the player cannot walk through; the game builds it."""
+        lo, hi = ([min(a, b) for a, b in zip(lo, hi)], [max(a, b) for a, b in zip(lo, hi)])
+        self.solids.append({"name": name, "min": [round(v, 3) for v in lo], "max": [round(v, 3) for v in hi]})
+
     # --------------------------------------------------------------- lights
     def light(self, layer, kind, at, power, colour, size=0.1, size_y=None, aim=None, cone=None):
         l = bpy.data.lights.new(layer, kind)
@@ -293,18 +341,27 @@ class Room:
         """Joins everything, remembering which part each face belongs to."""
         self.parts = [""] + sorted({o["part"] for o in self.objects} - {""})
         self.pivots = {o["part"]: list(o["pivot"]) for o in self.objects if o.get("pivot")}
-        for o in self.objects:
+        for number, o in enumerate(self.objects):
             me = o.data
-            for key, value in (("part", self.parts.index(o["part"])), ("weight", o["weight"])):
-                a = me.attributes.new(key, "INT" if key == "part" else "FLOAT", "FACE")
-                a.data.foreach_set("value", [value] * len(me.polygons))
+            n = len(me.polygons)
+            for key, value in (("owner", number), ("part", self.parts.index(o["part"])), ("weight", o["weight"]), ("kind", o["kind"]), ("copy", o["copy"]), ("face", None)):
+                a = me.attributes.new(key, "FLOAT" if key == "weight" else "INT", "FACE")
+                a.data.foreach_set("value", [value] * n if value is not None else range(n))
             me.uv_layers[0].name = "UVMap"
             while len(me.uv_layers) > 1:
                 me.uv_layers.remove(me.uv_layers[-1])
             for a in list(me.color_attributes):
                 me.color_attributes.remove(a)
         count = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
-        print("heaviest", [(o.name, count(o)) for o in sorted(self.objects, key=count)[:-13:-1]])
+        kinds = {}
+        names = dict(enumerate(self.kinds))
+        for o in self.objects:
+            k = names.get(o["kind"], re.sub(r"[.][0-9]+$", "", o.name))
+            n, t = kinds.get(k, (0, 0))
+            kinds[k] = (n + 1, t + count(o))
+        print("heaviest", *[f"{t:7d} in {n:3d} {k}" for k, (n, t) in sorted(kinds.items(), key=lambda i: -i[1][1])[:45]], sep="\n  ")
+        if os.environ.get("ART_COUNT"):
+            raise SystemExit
         bpy.ops.object.select_all(action="DESELECT")
         for o in self.objects:
             o.select_set(True)
@@ -315,7 +372,40 @@ class Room:
         self.is_shell = np.array(
             [ob.material_slots[p.material_index].material.name.startswith("surface:") for p in ob.data.polygons]
         )
+        self._stitch()
+        self.is_shell = np.array(
+            [ob.material_slots[p.material_index].material.name.startswith("surface:") for p in ob.data.polygons]
+        )
         print("triangles", sum(len(p.vertices) - 2 for p in ob.data.polygons), flush=True)
+
+    def _stitch(self):
+        """Gives every wall edge a vertex wherever another wall's corner
+        touches it; without that, pinholes sparkle along the seam."""
+        me = self.ob.data
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        shell = [f for f in bm.faces if self.is_shell[f.index]]
+        points = np.array(sorted({tuple(round(c, 5) for c in v.co) for f in shell for v in f.verts}))
+        added = 0
+        for e in list({e for f in shell for e in f.edges}):
+            a, b = np.array(e.verts[0].co), np.array(e.verts[1].co)
+            along = b - a
+            length = np.linalg.norm(along)
+            if length < 0.05:
+                continue
+            q = points - a
+            t = q @ along / length**2
+            off = np.linalg.norm(q - t[:, None] * along, axis=1)
+            cuts = sorted(t[(off < 0.0006) & (t > 0.0006) & (t < 0.9994)])
+            v, done = e.verts[0], 0.0
+            for c in cuts:
+                e, v = bmesh.utils.edge_split(e, v, (c - done) / (1 - done))[0:2]
+                e = next(k for k in v.link_edges if np.dot(np.array(k.other_vert(v).co) - np.array(v.co), along) > 0 and k.other_vert(v) is not None and abs(np.linalg.norm(np.cross(np.array(k.other_vert(v).co) - a, along)) / length) < 0.001)
+                done = c
+                added += 1
+        bm.to_mesh(me)
+        bm.free()
+        print("stitched", added, flush=True)
 
     def _pack(self, layer, faces, margin, weight):
         """Lays out the given faces' islands; all others are parked outside."""
@@ -358,11 +448,152 @@ class Room:
         me.uv_layers.new(name="light", do_init=True)
         weight = np.zeros(len(me.polygons), np.float32)
         me.attributes["weight"].data.foreach_get("value", weight)
-        self._pack("atlas", ~self.is_shell, atlas_margin, weight)
+        self.copies = self._face("copy") > 0
+        self._pack("atlas", ~self.is_shell & ~self.copies, atlas_margin, weight)
         # Outer cladding is lit by the game; props need less light detail
         # than walls and floor, where the soft shadows fall.
         outer = np.array([self.ob.material_slots[p.material_index].material.name == "surface:corrugated" for p in me.polygons])
-        self._pack("light", ~outer, light_margin, np.where(self.is_shell, 1.0, 0.75).astype(np.float32))
+        self._light_chart("light", ~outer, light_margin, np.where(self.is_shell, 1.0, 0.72))
+
+    def _light_chart(self, layer, use, margin, weight):
+        """Lays out the light map. Every object is seen from its six sides in
+        slices, so that it needs a few pieces and not one for every bevel."""
+        from collections import defaultdict
+
+        me = self.ob.data
+        nv, npoly, nl = len(me.vertices), len(me.polygons), len(me.loops)
+        co = np.zeros(nv * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        vi = np.zeros(nl, np.int32)
+        me.loops.foreach_get("vertex_index", vi)
+        normal, centre = np.zeros(npoly * 3, np.float32), np.zeros(npoly * 3, np.float32)
+        me.polygons.foreach_get("normal", normal)
+        me.polygons.foreach_get("center", centre)
+        normal, centre = normal.reshape(-1, 3), centre.reshape(-1, 3)
+        start, size = np.zeros(npoly, np.int32), np.zeros(npoly, np.int32)
+        me.polygons.foreach_get("loop_start", start)
+        me.polygons.foreach_get("loop_total", size)
+        owner = self._face("owner")
+        axis = np.abs(normal).argmax(1)
+        side = np.take_along_axis(normal, axis[:, None], 1)[:, 0] > 0
+        depth = np.take_along_axis(centre, axis[:, None], 1)[:, 0]
+        slices = np.floor(depth / np.where(self.is_shell, 0.02, 0.16) + 0.5).astype(int)
+        groups = defaultdict(list)
+        for f in np.nonzero(use)[0]:
+            groups[(owner[f], axis[f], side[f], slices[f])].append(f)
+        other = [(1, 2), (0, 2), (0, 1)]
+        charts = []  # faces, box, weight
+        for (_, ax, _, _), faces in groups.items():
+            a, b = other[ax]
+            boxes = []
+            for f in faces:
+                p = co[vi[start[f] : start[f] + size[f]]]
+                boxes.append([p[:, a].min(), p[:, b].min(), p[:, a].max(), p[:, b].max(), [f]])
+            boxes.sort(key=lambda q: q[0])
+            merged = True
+            while merged and len(boxes) > 1:  # pieces that overlap or nearly touch
+                merged, out = False, []
+                for q in boxes:
+                    for r in out[-60:]:
+                        gap = max(q[0] - r[2], r[0] - q[2], q[1] - r[3], r[1] - q[3])
+                        u = (min(q[0], r[0]), min(q[1], r[1]), max(q[2], r[2]), max(q[3], r[3]))
+                        area = lambda z: (z[2] - z[0] + 0.03) * (z[3] - z[1] + 0.03)
+                        if gap < 1e-4 or area(u) < 1.15 * (area(q) + area(r)):
+                            r[:4], merged = u, True
+                            r[4] += q[4]
+                            break
+                    else:
+                        out.append(q)
+                boxes = out
+            for q in boxes:
+                charts.append((q[4], a, b, q[0], q[1], (q[2] - q[0]), (q[3] - q[1]), float(weight[q[4][0]])))
+        w = np.array([c[5] * c[7] for c in charts])
+        h = np.array([c[6] * c[7] for c in charts])
+        turn = h > w
+        w, h = np.where(turn, h, w), np.where(turn, w, h)
+        order = np.lexsort((-w, -h))
+
+        def lay(k):
+            """Skyline packing at `k` map widths per metre; None if it spills."""
+            sky = [(0.0, 0.0, 1.0)]  # x, y, width
+            at = np.zeros((len(charts), 2))
+            for i in order:
+                cw, ch = w[i] * k + 2 * margin, h[i] * k + 2 * margin
+                best = None
+                for j in range(len(sky)):
+                    x = sky[j][0]
+                    if x + cw > 1:
+                        break
+                    y, m, left = 0.0, j, cw
+                    while left > 1e-9 and m < len(sky):
+                        y = max(y, sky[m][1])
+                        left -= sky[m][2]
+                        m += 1
+                    if best is None or y < best[0] - 1e-6:
+                        best = (y, x, j)
+                if best is None or best[0] + ch > 1:
+                    return None
+                y, x, j = best
+                at[i] = x + margin, y + margin
+                new, end = [(x, y + ch, cw)], x + cw
+                rest = []
+                for sx, sy, sw in sky[j:]:
+                    if sx + sw <= end + 1e-9:
+                        continue
+                    if sx < end:
+                        rest.append((end, sy, sx + sw - end))
+                    else:
+                        rest.append((sx, sy, sw))
+                if rest and abs(rest[0][1] - new[0][1]) < 1e-4:
+                    new = [(x, y + ch, cw + rest.pop(0)[2])]
+                sky = sky[:j] + new + rest
+            return at
+
+        lo, hi, best = 0.0, 1.05 / math.sqrt((w * h).sum()), None
+        for _ in range(9):
+            k = (lo + hi) / 2
+            got = lay(k)
+            if got is None:
+                hi = k
+            else:
+                lo, best = k, (k, got)
+        k, at = best
+        uv = np.full((nl, 2), -3, np.float32)
+        for i, (faces, a, b, x, y, _, _, wt) in enumerate(charts):
+            for f in faces:
+                span = slice(start[f], start[f] + size[f])
+                p = co[vi[span]]
+                q = np.stack([(p[:, a] - x), (p[:, b] - y)], 1) * wt * k
+                uv[span] = at[i] + (q[:, ::-1] if turn[i] else q)
+        me.uv_layers[layer].data.foreach_set("uv", uv.ravel())
+        print(f"light map: {len(charts)} pieces, {k:.4f} widths per metre, filled {(w * h).sum() * k * k:.0%}", flush=True)
+
+    def _face(self, name):
+        me = self.ob.data
+        out = np.zeros(len(me.polygons), np.int32)
+        me.attributes[name].data.foreach_get("value", out)
+        return out
+
+    def _share(self):
+        """Points every copy of a model at the original's textures."""
+        me = self.ob.data
+        kind, copy, face = (self._face(k) for k in ("kind", "copy", "face"))
+        first = {(k, f): i for i, (k, c, f) in enumerate(zip(kind, copy, face)) if k >= 0 and c == 0}
+        start = np.array([p.loop_start for p in me.polygons])
+        size = np.array([p.loop_total for p in me.polygons])
+        uv = np.zeros(len(me.loops) * 2, np.float32)
+        me.uv_layers["atlas"].data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        lost = 0
+        for i in np.nonzero(copy > 0)[0]:
+            j = first.get((kind[i], face[i]))
+            if j is None or size[j] != size[i]:
+                lost += 1
+                continue
+            uv[start[i] : start[i] + size[i]] = uv[start[j] : start[j] + size[j]]
+        me.uv_layers["atlas"].data.foreach_set("uv", uv.ravel())
+        print("copies", int((copy > 0).sum()), "unmatched", lost, flush=True)
 
     def _target(self, name, size, raw):
         img = bpy.data.images.new(name, size, size, alpha=True, float_buffer=True)
@@ -423,6 +654,7 @@ class Room:
             maps[key] = self._bake(self._target(key, size, True), "atlas", type="EMIT")[..., :3].copy()
             restore()
         maps["Normal"] = self._bake(self._target("Normal", size, True), "atlas", type="NORMAL", normal_space="TANGENT")[..., :3].copy()
+        self._share()
         return maps
 
     def bake_light(self, size, samples, exposure, slide=None):
@@ -564,7 +796,7 @@ class Room:
         a, b = (np.zeros(len(me.loops) * 2, np.float32) for _ in range(2))
         me.uv_layers["UVMap"].data.foreach_get("uv", a)
         me.uv_layers["atlas"].data.foreach_get("uv", b)
-        me.uv_layers["UVMap"].data.foreach_set("uv", np.where(np.repeat(loops, 2), a, b))
+        me.uv_layers["UVMap"].data.foreach_set("uv", np.where(np.repeat(loops, 2), a, np.clip(b, 0, 1)))
         me.uv_layers.remove(me.uv_layers["atlas"])
         prop = bpy.data.materials.new("props")
         names = [s.material.name for s in ob.material_slots]
@@ -604,6 +836,70 @@ class Room:
         for o in keep:
             o.select_set(True)
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_tangents=False)
+
+
+# Enough triangles for each of the usual things at arm's length.
+USUAL = {
+    "battery_bank": 3200, "bunk": 3000, "equipment_rack": 3600, "locker_single": 1300, "metal_office_desk": 2600,
+    "prop_ammo_crate": 1100, "prop_barrel": 1000, "prop_basket": 900, "prop_bean_can": 240, "prop_binder_closed": 200,
+    "prop_binder_open": 900, "prop_boots": 1300, "prop_cardboard_box": 200, "prop_chair": 1900, "prop_compressor": 4500,
+    "prop_desk_lamp": 2600, "prop_extinguisher": 1600, "prop_flashlight": 1500, "prop_food_cans": 480, "prop_gas_mask": 2200,
+    "prop_instrument": 1900, "prop_jerrycan": 900, "prop_kettle": 1300, "prop_ladder": 1800, "prop_metal_rack": 1500,
+    "prop_pot": 600, "prop_shelves": 520, "prop_stool": 1100, "prop_tool_chest": 2600, "prop_toolbox": 1800,
+    "prop_trash_can": 1100, "prop_wall_clock": 1000, "prop_wooden_crate": 480, "telephone": 3500,
+}
+
+# 1.0 in a light map file stands for this in the game (BakedLight.ts).
+RANGE = 4.0
+
+
+def finish(r, out, mode, views=(), slide=None, sizes=(2048, 160, 2048), draft=(1024, 24, 1024)):
+    """Renders quick looks, or bakes and exports the room."""
+    s = r.scene
+    s.render.threads_mode, s.render.threads = "FIXED", int(os.environ.get("ART_THREADS", "4"))
+    if r.solids or r.strips:  # what the game needs to know about the room
+        import json
+
+        with open(f"{out}/room.json", "w") as f:
+            json.dump({"solids": r.solids, "strips": r.strips, "bulkheads": r.bulkheads}, f, indent=1)
+            f.write("\n")
+    if mode == "plan":
+        return
+    if mode.startswith("look"):
+        c = s.camera
+        c.data.lens_unit, c.data.angle = "FOV", math.radians(80)
+        s.cycles.samples, s.cycles.use_denoising, s.cycles.max_bounces = 20, True, 6
+        s.render.resolution_x, s.render.resolution_y = 900, 506
+        s.view_settings.view_transform, s.view_settings.exposure = "AgX", 1.0
+        wanted = mode[4:].split(",") if len(mode) > 4 else None
+        for name, at, to, on in views:
+            if wanted and name not in wanted:
+                continue
+            for o in r.lights.get("mains", []):
+                o.hide_render = not on
+            for o in r.lights.get("battery", []):
+                o.hide_render = False
+            c.location = P(*at)
+            c.rotation_euler = (P(*to) - P(*at)).to_track_quat("-Z", "Y").to_euler()
+            s.render.filepath = f"{out}/look-{name}.png"
+            bpy.ops.render.render(write_still=True)
+        return
+    size, samples, atlas = draft if "draft" in mode else sizes
+    r.join()
+    r.unwrap(1.5 / size, 0.0015)
+    if mode.startswith("export"):  # the same model again, keeping the baked maps
+        r._share()
+        r.export(f"{out}/room.glb")
+        return
+    maps = r.atlas(atlas)
+    arm = np.dstack([np.ones(maps["Roughness"].shape[:2]), maps["Roughness"][..., 0], maps["Metallic"][..., 0]])
+    save(f"{out}/props_diff.webp", maps["Base Color"], "srgb", quality=84)
+    save(f"{out}/props_nor.webp", maps["Normal"], "raw", quality=84)
+    save(f"{out}/props_arm.webp", arm, "raw", 1024, quality=80)
+    for name, light in r.bake_light(size, samples, 1.0, slide=slide).items():
+        np.save(f"{out}/light_{name}.npy", light.astype(np.float16))
+        save(f"{out}/light_{name}.webp", light / RANGE, "gamma", quality=92)
+    r.export(f"{out}/room.glb")
 
 
 def save(path, linear_rgb, encode, size=None, quality=90):

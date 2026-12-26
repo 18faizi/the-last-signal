@@ -3,7 +3,7 @@ import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prints
-from roomkit import Room, P, save
+from roomkit import Room, P, finish
 
 N, E, W = math.pi, math.pi / 2, -math.pi / 2
 F, C = 0.15, 2.85  # finished floor and ceiling
@@ -188,42 +188,8 @@ r.light("battery", "POINT", (-19.7, 2.42, 4.8), 2.2, (1, 0.12, 0.05), 0.04)
 for x in (-16.25, -13.4):
     r.light("mains", "AREA", (x, C - 0.13, 7.6), 26, (0.84, 1, 0.9), 0.1, 1.2, aim=(x, 0, 7.6))
 
-if mode == "look":
-    import bpy
-    from mathutils import Vector
-
-    s = r.scene
-    c = s.camera
-    c.data.lens_unit, c.data.angle = "FOV", math.radians(76)
-    s.cycles.samples, s.cycles.use_denoising, s.cycles.max_bounces = 14, True, 6
-    s.render.resolution_x, s.render.resolution_y = 900, 460
-    s.view_settings.view_transform = "AgX"
-    s.view_settings.exposure = 1.0
-    for i, (at, to, on) in enumerate((((-19.2, 1.72, 5.0), (-14.6, 1.15, 8.6), True), ((-13.0, 1.72, 9.9), (-18.6, 1.0, 5.4), False), ((-15.0, 1.72, 6.6), (-14.3, 0.85, 8.1), True), ((-16.2, 1.72, 8.0), (-18.0, 1.3, 10.6), True))):
-        for o in r.lights["mains"]:
-            o.hide_render = not on
-        c.location = P(*at)
-        c.rotation_euler = (P(*to) - P(*at)).to_track_quat("-Z", "Y").to_euler()
-        s.render.filepath = f"{out}/look-{i}.png"
-        bpy.ops.render.render(write_still=True)
-    sys.exit()
-
-size, samples, atlas = (1024, 24, 1024) if "draft" in mode else (2048, 160, 2048)
-r.join()
-r.unwrap(0.0025 if "draft" in mode else 0.0015, 0.0015)
-if mode.startswith("export"):  # the same model again, keeping the baked maps
-    r.export(f"{out}/room.glb")
-    sys.exit()
-maps = r.atlas(atlas)
-import numpy as np
-
-arm = np.dstack([np.ones(maps["Roughness"].shape[:2]), maps["Roughness"][..., 0], maps["Metallic"][..., 0]])
-save(f"{out}/props_diff.webp", maps["Base Color"], "srgb", quality=84)
-save(f"{out}/props_nor.webp", maps["Normal"], "raw", quality=84)
-save(f"{out}/props_arm.webp", arm, "raw", 1024, quality=80)
-# 1.0 in the file stands for LIGHT_RANGE in the game.
-RANGE = 4.0
-for name, light in r.bake_light(size, samples, 1.0, slide=P(0, 0, 0.36)).items():
-    np.save(f"{out}/light_{name}.npy", light.astype(np.float16))
-    save(f"{out}/light_{name}.webp", light / RANGE, "gamma", quality=92)
-r.export(f"{out}/room.glb")
+VIEWS = (
+    ("desk", (-19.2, 1.72, 5.0), (-14.6, 1.15, 8.6), True), ("dark", (-13.0, 1.72, 9.9), (-18.6, 1.0, 5.4), False),
+    ("close", (-15.0, 1.72, 6.6), (-14.3, 0.85, 8.1), True), ("board", (-16.2, 1.72, 8.0), (-18.0, 1.3, 10.6), True),
+)
+finish(r, out, mode, VIEWS, slide=P(0, 0, 0.36))

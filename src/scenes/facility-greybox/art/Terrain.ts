@@ -30,6 +30,14 @@ const PATHS: readonly Rect[] = [
   [41.5, -7, 45, -5.8],
 ];
 
+/** Where vehicles go, the ground shows through. */
+const ROADS: readonly Rect[] = [
+  [-66, -4.4, -19, 4.4],
+  [-19.5, -2.2, 41, 2.2],
+];
+
+type Cover = 'snow' | 'snowTurned' | 'snowTrodden' | 'road';
+
 /** Snow drifts against fences as well as walls. */
 const FENCES: readonly Rect[] = [
   [-19, 31.9, 81, 32.1],
@@ -39,10 +47,10 @@ const FENCES: readonly Rect[] = [
   [-20.1, -32, -19.9, -7],
 ];
 
-const X0 = -300;
-const X1 = 320;
-const Z0 = -300;
-const Z1 = 300;
+const X0 = -230;
+const X1 = 250;
+const Z0 = -215;
+const Z1 = 215;
 
 function distance([minX, minZ, maxX, maxZ]: Rect, x: number, z: number): number {
   const dx = Math.max(minX - x, 0, x - maxX);
@@ -86,25 +94,23 @@ export function groundHeight(x: number, z: number): number {
   const path = Math.min(...PATHS.map((r) => distance(r, x, z))) + wobble;
   const wall = Math.min(building, ...FENCES.map((r) => distance(r, x, z)));
 
-  // Beyond the perimeter, and beside the approach road, the land climbs.
+  // Beyond the perimeter, and beside the approach road, the snow climbs.
   const east = x > -20;
   const climb = east
     ? Math.max(0, x - 64, Math.abs(z) - 34)
     : Math.max(0, Math.abs(z) - 11.2, -63.6 - x);
-  const near = Math.min(climb, 50);
-  const cliff = east ? near * 0.16 : 5.2 * smooth(0, 2.6, climb) + Math.max(0, near - 2) * 0.3;
-  const rough = climb > 0 ? (fbm(x * 0.13, z * 0.13) - 0.35) * Math.min(climb, 30) * 0.42 : 0;
+  const bank = east ? Math.min(climb, 60) * 0.05 : 2.9 * smooth(0, 7.5, climb);
+  const lift = smooth(4, 130, climb);
+  // Long wind-shaped swells; the mountains behind them are a picture.
+  const swell = fbm(x * 0.021 + 3, z * 0.03 + 9);
+  const cliff = bank + lift * (3 + 13 * swell ** 1.5);
+  const rough = smooth(0, 14, climb) * (fbm(x * 0.11, z * 0.16) - 0.4) * 2.1;
 
-  // Mountains close off the horizon on every side.
-  const ridge = 1 - Math.abs(2 * fbm(x * 0.0125 + 7, z * 0.0125 + 3) - 1);
-  const spurs = 1 - Math.abs(2 * fbm(x * 0.04, z * 0.04) - 1);
-  const range = climb > 25 ? smooth(25, 190, climb) * (8 + 66 * ridge ** 2.2 + 15 * spurs ** 2) : 0;
-
-  let height = 0.015 + fbm(x * 0.35, z * 0.35) * 0.07;
+  let height = 0.015 + fbm(x * 0.35, z * 0.35) * 0.07 + (fbm(x * 0.09, z * 0.14) - 0.3) * 0.12 * smooth(1, 5, path);
   height += 0.34 * Math.exp(-wall / 0.55) * smooth(0.4, 2, path) * (0.45 + fbm(x, z));
   height += 0.12 * Math.exp(-(((path - 0.55) / 0.38) ** 2));
   height = path < 0.25 ? -0.12 + 0.12 * smooth(-0.25, 0.25, path) : height;
-  return height + cliff + rough + range;
+  return height + cliff + rough;
 }
 
 const TILES_X = 8;
@@ -119,7 +125,7 @@ interface Layer {
   readonly seen: Map<number, number>;
 }
 
-/** Snowfield with trodden paths, banks, drifts and the surrounding hills. */
+/** Snowfield with trodden paths, banks, drifts and the swells around it. */
 export function buildTerrain(
   scene: Scene,
   materials: SurfaceMaterials,
@@ -151,37 +157,41 @@ export function buildTerrain(
     (at(i, j + 1) - at(i, j - 1)) /
     Math.max(0.5, (zs[j + 1] ?? nth(zs, j)) - (zs[j - 1] ?? nth(zs, j)));
 
-  // Snow covers everything; bare road and rock are blended over it.
-  const cover: Readonly<Record<'snow' | 'road' | 'rock', (i: number, j: number) => number>> = {
+  // Snow covers everything. Over it lie the same snow turned another way, so
+  // that no pattern repeats, then trodden paths and the scraped road.
+  const cover: Readonly<Record<Cover, (i: number, j: number) => number>> = {
     snow: () => 1,
-    road: (i, j) => {
+    snowTurned: (i, j) =>
+      smooth(0.4, 0.62, fbm(nth(xs, i) * 0.16 + 20, nth(zs, j) * 0.16 + 5)),
+    snowTrodden: (i, j) => {
       const x = nth(xs, i);
       const z = nth(zs, j);
       if (at(i, j) < -0.3) return 0;
       const edge = Math.min(...PATHS.map((r) => distance(r, x, z)));
-      const core = Math.max(...PATHS.map((r) => inset(r, x, z)));
-      const patchy = fbm(x * 0.8 + 40, z * 0.8);
-      return edge > 0 ? 0 : smooth(0, 1.5, core) * smooth(0.22, 0.62, patchy + core * 0.09);
+      return 1 - smooth(-0.2, 0.75, edge + (fbm(x * 0.7, z * 0.7) - 0.5) * 1.6);
     },
-    rock: (i, j) => {
-      if (at(i, j) < 0.35) return 0;
-      const slope = Math.hypot(slopeX(i, j), slopeZ(i, j));
-      const far = Math.max(0, Math.hypot(nth(xs, i) - 20, nth(zs, j)) - 90) * 0.012;
-      return smooth(
-        0.62 + far,
-        1.15 + far,
-        slope + (fbm(nth(xs, i) * 0.5, nth(zs, j) * 0.5) - 0.5) * 0.9,
-      );
+    road: (i, j) => {
+      const x = nth(xs, i);
+      const z = nth(zs, j);
+      if (at(i, j) < -0.3) return 0;
+      const core = Math.max(...ROADS.map((r) => inset(r, x, z)));
+      if (core <= 0) return 0;
+      // Wheels keep two strips barer than the rest.
+      const rut = Math.exp(-(((Math.abs(z) - 0.95) / 0.42) ** 2));
+      const patchy = fbm(x * 0.45 + 40, z * 0.8);
+      return smooth(0, 1.4, core) * smooth(0.5, 0.95, patchy * 0.75 + rut * 0.42);
     },
   };
+  const layers: readonly Cover[] =
+    detail < 0.8 ? ['snow', 'snowTrodden', 'road'] : ['snow', 'snowTurned', 'snowTrodden', 'road'];
 
   const meshes: Mesh[] = [];
-  for (const surface of ['snow', 'rock', 'road'] as const) {
+  for (const [order, surface] of layers.entries()) {
     const weights = xs.map((_, i) => zs.map((_z, j) => cover[surface](i, j)));
-    let material = materials.get(surface, zone);
+    let material = materials.get(surface === 'snowTurned' ? 'snow' : surface, zone);
     if (surface !== 'snow') {
-      material = material.clone(`${material.name}-overlay`) ?? material;
-      material.zOffset = -1;
+      material = material.clone(`${material.name}-${surface}`) ?? material;
+      material.zOffset = -order;
     }
     // Tiles let the engine skip whatever is behind the player.
     for (let ci = 0; ci < TILES_X; ci++) {
@@ -203,7 +213,7 @@ export function buildTerrain(
   return meshes;
 
   function buildTile(
-    surface: 'snow' | 'rock' | 'road',
+    surface: Cover,
     weights: readonly (readonly number[])[],
     material: Material,
     i0: number,
@@ -223,13 +233,16 @@ export function buildTerrain(
       const nz = -slopeZ(i, j);
       const length = Math.hypot(nx, 1, nz);
       const index = layer.p.length / 3;
-      const { tile } = SURFACES[surface];
       layer.p.push(x, y, z);
       layer.n.push(nx / length, 1 / length, nz / length);
-      // Rock faces are steep, so their texture runs up the slope.
-      if (surface === 'rock') layer.uv.push((x + z * 0.6) / tile, (y * 1.7 + z * 0.8) / tile);
-      else layer.uv.push(x / tile, z / tile);
-      const shade = 0.82 + fbm(x * 0.2, z * 0.2) * 0.3;
+      if (surface === 'snowTurned') {
+        const tile = SURFACES.snow.tile * 1.37;
+        layer.uv.push((x * 0.88 + z * 0.47) / tile, (z * 0.88 - x * 0.47) / tile);
+      } else {
+        const { tile } = SURFACES[surface];
+        layer.uv.push(x / tile, z / tile);
+      }
+      const shade = 0.84 + fbm(x * 0.13, z * 0.17) * 0.26;
       layer.c.push(shade, shade, shade, nth(nth(weights, i), j));
       layer.seen.set(id, index);
       return index;

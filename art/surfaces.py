@@ -22,6 +22,10 @@ SURFACES = {
     "tread_plate": "metal_plate",
     "steel": "green_metal_rust",
     "rock": "rock_face_03",
+    "vinyl_check": "floor_tiles_06",
+    "floor_paint": "painted_concrete",
+    "tiles_mosaic": "square_tiles",
+    "tiles_white": "long_white_tiles",
 }
 
 
@@ -34,7 +38,7 @@ def one(args):
 
 
 if __name__ == "__main__":
-    cache, out = sys.argv[1:]
+    cache, out, *names = sys.argv[1:]
     os.makedirs(out, exist_ok=True)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(one, [(cache, out, n, s) for n, s in SURFACES.items()]))
+        list(pool.map(one, [(cache, out, n, s) for n, s in SURFACES.items() if not names or n in names]))

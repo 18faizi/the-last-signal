@@ -9,14 +9,45 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GraphicsTier } from '../../../core/engine/graphicsTier';
 import { DrawerTarget } from '../../../game/interaction/DrawerTarget';
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { artRootFor, type ArtLibrary, type PlacedArt } from './ArtLibrary';
 import { BakedLightPlugin, LightMapPair } from './BakedLight';
 import type { LightZone } from './StationLights';
+import { ZONE_SPECS, type ZoneId } from './zones';
 import type { SurfaceId, SurfaceMaterials } from './Surfaces';
 
-/** Rooms rebuilt to final quality, by zone: see `art/rooms`. */
-export const FINISHED_ROOMS = ['booth'] as const;
-export type FinishedRoomId = (typeof FINISHED_ROOMS)[number];
+/** Rooms rebuilt to final quality (see `art/rooms`) and the zones each covers. */
+export const FINISHED_ROOMS = {
+  booth: ['booth'],
+  control: ['control', 'lobby', 'archive'],
+  upper: ['relay'],
+  generator: ['generator'],
+  staff: ['dormitory', 'kitchen'],
+  office: ['office'],
+} as const satisfies Record<string, readonly ZoneId[]>;
+export type FinishedRoomId = keyof typeof FINISHED_ROOMS;
+export const FINISHED_ROOM_IDS = Object.keys(FINISHED_ROOMS) as FinishedRoomId[];
+export const FINISHED_ZONES: ReadonlySet<ZoneId> = new Set(Object.values(FINISHED_ROOMS).flat());
+
+const GAP = new Vector3();
+
+/** Metres from a place to the nearest part of a room, 0 inside it. */
+export function distanceToRoom(id: FinishedRoomId, from: Vector3): number {
+  let nearest = Infinity;
+  for (const zone of FINISHED_ROOMS[id]) {
+    const volume = ZONE_SPECS.find((spec) => spec.id === zone)?.volume;
+    if (volume === undefined) continue;
+    const [x0, y0, z0] = volume.min;
+    const [x1, y1, z1] = volume.max;
+    GAP.set(
+      Math.max(x0 - from.x, 0, from.x - x1),
+      Math.max(y0 - from.y, 0, from.y - y1),
+      Math.max(z0 - from.z, 0, from.z - z1),
+    );
+    nearest = Math.min(nearest, GAP.length());
+  }
+  return nearest;
+}
 
 /** Matches how far they were pulled out when their light was worked out. */
 const DRAWER_TRAVEL = 0.36;
@@ -34,6 +65,8 @@ export class FinishedRoom {
   readonly meshes: readonly AbstractMesh[];
   private readonly textures: Texture[] = [];
   private readonly art: PlacedArt;
+  private visible = true;
+  private held = true;
 
   constructor(
     private readonly scene: Scene,
@@ -74,6 +107,34 @@ export class FinishedRoom {
       mesh.material = shell;
     }
     this.meshes = inside;
+  }
+
+  /** Whether the room is drawn; from far off its windows are painted. */
+  get shown(): boolean {
+    return this.visible;
+  }
+
+  /**
+   * Shows the room to someone `distance` metres away. Small machines also
+   * let go of its pictures, or six rooms would fill a phone's memory.
+   */
+  approach(distance: number): void {
+    const [show, keep] = this.tier.preset === 'low' ? [20, 27] : [38, Infinity];
+    const near = distance < (this.visible ? show + 3 : show);
+    if (near !== this.visible) {
+      this.visible = near;
+      this.art.root.setEnabled(near);
+    }
+    const hold = distance < keep;
+    if (hold === this.held) return;
+    this.held = hold;
+    for (const texture of [...this.textures, this.maps.battery, this.maps.power]) {
+      if (hold) texture.delayLoad();
+      else {
+        texture.releaseInternalTexture();
+        texture.delayLoadState = Constants.DELAYLOADSTATE_NOTLOADED;
+      }
+    }
   }
 
   /** The desk drawers, ready to be opened. */

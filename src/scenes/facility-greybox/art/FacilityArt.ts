@@ -23,12 +23,20 @@ import {
   type PlacedArt,
   type PlacementOptions,
 } from './ArtLibrary';
+import { buildFacades } from './Facades';
 import { buildFences } from './Fences';
 import { HandControl } from '../../../game/interaction/HandControl';
-import { FINISHED_ROOMS, FinishedRoom } from './FinishedRoom';
+import {
+  FINISHED_ROOM_IDS,
+  FINISHED_ROOMS,
+  FINISHED_ZONES,
+  FinishedRoom,
+  distanceToRoom,
+  type FinishedRoomId,
+} from './FinishedRoom';
 import { Gauge, Hinge, Lamp, PushButton, type Tick } from './liveControls';
 import { PickupGlint } from './PickupGlint';
-import { PLACEMENTS, REPLACEMENTS } from './placements';
+import { PLACEMENTS } from './placements';
 import { PostProcessing } from './PostProcessing';
 import { buildSigns } from './Signs';
 import { Sky } from './Sky';
@@ -37,7 +45,12 @@ import { SHADOWLESS, StationLights, type LightZone } from './StationLights';
 import { skinStructure } from './StructureSkin';
 import { SurfaceMaterials } from './Surfaces';
 import { buildTerrain } from './Terrain';
-import { buildWindows } from './Windows';
+import { buildWindows, WINDOW_OPENINGS } from './Windows';
+import {
+  FACILITY_THREAT_FIXTURES,
+  PHONE_DUTY_DESK,
+} from '../threat/facilityThreatDefinitions';
+import { ROOM_PLANS, type RoomPlan } from '../rooms/roomPlans';
 import { FLOOD_MASTS, zoneAt, type ZoneId } from './zones';
 
 const DOORS: Readonly<Record<string, { model: string; zone: ZoneId; flipped?: boolean }>> = {
@@ -134,20 +147,16 @@ export class FacilityArt {
       'card_reader',
       'wardrobe_open',
       'cabinet_open',
-      'prop_rock_face',
-      'prop_road_barrier',
+      'snow_barrier',
       'prop_clipboard',
       'bulkhead_lamp',
       'prop_table',
       ...Object.values(DOORS).map((d) => d.model),
       ...PICKUPS.map(([, model]) => model),
-      ...REPLACEMENTS.map(([, model]) => model),
+      'light_strip',
       ...Object.values(PLACEMENTS).flatMap((list) => list.map(([model]) => model)),
     ]);
-    await Promise.all([
-      this.library.load([...names], onProgress),
-      ...FINISHED_ROOMS.map((id) => this.library.loadRoom(id)),
-    ]);
+    await this.library.load([...names], onProgress);
   }
 
   async apply({ ctx, scene, camera, signalStrength }: FacilityArtDependencies): Promise<void> {
@@ -164,14 +173,27 @@ export class FacilityArt {
 
     const named = (pattern: RegExp): AbstractMesh[] => blockout.filter((m) => pattern.test(m.name));
     const structure = named(STRUCTURE).filter((m) => !SUPERSEDED.test(m.name));
-    skinStructure(scene, structure, this.surfaces, lights, new Set(FINISHED_ROOMS));
-    for (const id of FINISHED_ROOMS) this.finishRoom(id, ctx);
+    skinStructure(
+      scene,
+      structure,
+      this.surfaces,
+      lights,
+      FINISHED_ZONES,
+      WINDOW_OPENINGS,
+    );
     buildTerrain(scene, this.surfaces, outside, this.tier.detail);
     buildFences(scene, named(/^fac-fence-/), this.surfaces, outside);
-    buildWindows(scene, lights, this.surfaces);
+    buildFacades(scene, this.surfaces, lights.zone('outside'));
+    this.updateWindows = buildWindows(
+      scene,
+      lights,
+      this.surfaces,
+      (id) => this.rooms.get(id)?.shown ?? false,
+    );
     buildSigns(scene, lights, this.tier);
 
-    this.placeProps(blockout);
+    this.placeProps();
+    this.placeRoomLamps();
     this.placeYard(blockout);
     this.dressDoors(ctx);
     this.dressPickups(blockout, camera);
@@ -197,6 +219,14 @@ export class FacilityArt {
     this.ticks.push(() => snow.update());
     this.ticks.push((seconds, now) => lights.update(seconds, now));
 
+    // What the player can see from here has to be there from the start.
+    camera.computeWorldMatrix();
+    const near = FINISHED_ROOM_IDS.filter((id) => distanceToRoom(id, camera.globalPosition) < 14);
+    for (const id of near) {
+      await this.finishRoom(id, ctx).catch((error: unknown) => {
+        console.warn(`Room ${id} did not load; trying again later`, error);
+      });
+    }
     await this.surfaces.whenLoaded();
     lights.enableShadows();
     const post = new PostProcessing(scene, camera, this.tier);
@@ -211,9 +241,11 @@ export class FacilityArt {
       this.cull(seconds, camera);
     });
     this.cleanups.push(() => observer.remove());
+    void this.streamRooms(ctx, camera);
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const cleanup of this.cleanups.reverse()) cleanup();
     this.surfaces.dispose();
     this.library.dispose();
@@ -221,27 +253,80 @@ export class FacilityArt {
 
   // ----- Finished rooms -----------------------------------------------------
 
-  private readonly rooms: FinishedRoom[] = [];
+  private readonly rooms = new Map<FinishedRoomId, FinishedRoom>();
+  private updateWindows: (() => void) | null = null;
+  private disposed = false;
 
-  private finishRoom(id: (typeof FINISHED_ROOMS)[number], ctx: FacilitySceneContext): void {
+  /** Fetches the other rooms while the player walks, the nearest first. */
+  private async streamRooms(ctx: FacilitySceneContext, camera: Camera): Promise<void> {
+    for (;;) {
+      const [next] = FINISHED_ROOM_IDS.filter((id) => !this.rooms.has(id)).sort(
+        (a, b) =>
+          distanceToRoom(a, camera.globalPosition) - distanceToRoom(b, camera.globalPosition),
+      );
+      if (next === undefined || this.disposed) return;
+      try {
+        await this.finishRoom(next, ctx);
+      } catch (error) {
+        if (this.disposed) return;
+        console.warn(`Room ${next} did not load; trying again`, error);
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+      }
+    }
+  }
+
+  private async finishRoom(id: FinishedRoomId, ctx: FacilitySceneContext): Promise<void> {
+    await this.library.loadRoom(id);
+    if (this.disposed) return;
+    const [zone] = FINISHED_ROOMS[id];
     const room = new FinishedRoom(
       this.scene,
       this.library,
       this.surfaces,
       this.tier,
       id,
-      this.lights.zone(id),
+      this.lights.zone(zone),
       this.lights.zone('outside'),
     );
-    this.rooms.push(room);
+    this.rooms.set(id, room);
     this.cleanups.push(() => room.dispose());
     for (const drawer of room.drawers()) {
       ctx.interactionRegistry.register(drawer);
       this.cleanups.push(() => drawer.dispose());
     }
     this.ticks.push(() => {
-      room.maps.mains = this.lights.mainsLevel(id);
+      room.maps.mains = this.lights.mainsLevel(zone);
     });
+  }
+
+  /** The lamps hang where the light in the rooms' pictures comes from. */
+  private placeRoomLamps(): void {
+    for (const plan of Object.values(ROOM_PLANS) as RoomPlan[]) {
+      for (const [x = 0, y = 0, z = 0, yaw = 0, works] of plan.strips) {
+        const at = new Vector3(x, y, z);
+        const id = zoneAt(x, y - 0.3, z) ?? 'control';
+        const art = this.place('light_strip', this.lights.zone(id), at, yaw, {
+          live: ['tube'],
+          drawDistance: 40,
+        });
+        if (works) this.glowWithZone(art, id, true);
+        else new Lamp(art, 'tube').set(0);
+      }
+      for (const [x = 0, y = 0, z = 0, yaw = 0, red] of plan.bulkheads) {
+        const at = new Vector3(x, y, z);
+        const id = zoneAt(x + Math.sin(yaw) * 0.3, y, z + Math.cos(yaw) * 0.3) ?? 'control';
+        const art = this.place('bulkhead_lamp', this.lights.zone(id), at, yaw, {
+          live: ['tube'],
+          drawDistance: 40,
+        });
+        for (const material of red ? art.materials('tube') : []) {
+          if (material instanceof PBRMaterial || material instanceof StandardMaterial) {
+            material.emissiveColor.set(1.2, 0.1, 0.04);
+          }
+        }
+        this.glowWithZone(art, id, false);
+      }
+    }
   }
 
   // ----- Placement ----------------------------------------------------------
@@ -266,27 +351,18 @@ export class FacilityArt {
     return art;
   }
 
-  private placeProps(blockout: readonly AbstractMesh[]): void {
-    for (const [pattern, model, zoneId, yaw] of REPLACEMENTS) {
-      for (const mesh of blockout) {
-        if (!pattern.test(mesh.name)) continue;
-        const live = model === 'generator' ? ['fan'] : model === 'switchgear' ? [] : undefined;
-        const art = this.place(model, this.lights.zone(zoneId), mesh.position, yaw, {
-          ...(live ? { live } : {}),
-          drawDistance: zoneId === 'generator' ? 40 : 34,
-        });
-        if (model === 'generator') this.generators.push(art);
-      }
-    }
+  private placeProps(): void {
     for (const [zoneId, list] of Object.entries(PLACEMENTS)) {
       const zone = this.lights.zone(zoneId as ZoneId);
       for (const [model, x, y, z, yaw, scale] of list) {
         const lamp = model === 'light_strip' || model === 'bulkhead_lamp';
+        const live = lamp ? ['tube'] : model === 'generator' ? ['fan'] : undefined;
         const art = this.place(model, zone, new Vector3(x, y, z), yaw ?? 0, {
           scale: scale ?? 1,
-          ...(lamp ? { live: ['tube'] } : {}),
+          ...(live ? { live } : {}),
           drawDistance: zone.indoor ? 26 : model.startsWith('prop_') ? 60 : 400,
         });
+        if (model === 'generator') this.generators.push(art);
         if (lamp) this.glowWithZone(art, zoneId as ZoneId, model === 'light_strip');
       }
     }
@@ -298,7 +374,7 @@ export class FacilityArt {
   private glowWithZone(art: PlacedArt, zone: ZoneId, tube: boolean): void {
     const lamp = new Lamp(art, 'tube');
     let level = -1;
-    const dead = (FINISHED_ROOMS as readonly string[]).includes(zone) ? 0 : 0.8;
+    const dead = FINISHED_ZONES.has(zone) ? 0 : 0.8;
     this.ticks.push((seconds) => {
       const target = this.lights.isPowered(zone) ? (tube ? 3.4 : 2.6) : tube ? dead : 1.6;
       if (level === target) return;
@@ -339,28 +415,13 @@ export class FacilityArt {
       const offsets = south ? [-1.3, 0.3] : [0];
       for (const dx of offsets) {
         this.place(
-          'prop_road_barrier',
+          'snow_barrier',
           outside,
           new Vector3(mesh.position.x + dx, 0, mesh.position.z),
           south ? 0.03 * dx : E + 0.05,
           { scale: south ? 1 : 1.25 },
         );
       }
-    }
-    // Rock outcrops along the cutting.
-    for (const [x, z, yaw, scale] of [
-      [-63, 15, 0.4, 1.1],
-      [-52, 16, 2.1, 1.0],
-      [-40, 16.5, 4.2, 1.2],
-      [-28, 16, 5.6, 0.95],
-      [-61, -15.5, 3.6, 1.1],
-      [-49, -16.5, 1.2, 1.15],
-      [-36, -16, 2.9, 1.0],
-      [-26, -16.5, 0.2, 1.05],
-      [-68.5, 3, 1.4, 1.5],
-      [-69, -6, 4.4, 1.4],
-    ] as const) {
-      this.place('prop_rock_face', outside, new Vector3(x, 1.1, z), yaw, { scale });
     }
   }
 
@@ -640,7 +701,7 @@ export class FacilityArt {
       this.generators.forEach((art, i) => {
         const fan = art.part('fan');
         if (fan) fan.rotation.x += spin * seconds * (i === 0 ? 1 : 0);
-        if (i === 0) art.root.position.y = 1 + (running ? Math.sin(now * 71) * 0.0012 : 0);
+        if (i === 0) art.root.position.y = 1.24 + (running ? Math.sin(now * 71) * 0.0012 : 0);
       });
     });
   }
@@ -768,15 +829,10 @@ export class FacilityArt {
         { drawDistance: 26, scale: cabinet ? 1 : new Vector3(0.85, 1, 1) },
       );
     }
-    const phone = blockout.find((m) => /phone/i.test(m.name) && m.getTotalVertices() > 0);
+    const phone = FACILITY_THREAT_FIXTURES.find(({ id }) => id === PHONE_DUTY_DESK);
     if (phone !== undefined) {
-      this.place(
-        'telephone',
-        control,
-        new Vector3(phone.getAbsolutePosition().x, 0.9, phone.getAbsolutePosition().z),
-        0,
-        { drawDistance: 26 },
-      );
+      const at = new Vector3(phone.position.x, 0.925, phone.position.z);
+      this.place('telephone', control, at, 0, { drawDistance: 26 });
     }
   }
 
@@ -855,6 +911,8 @@ export class FacilityArt {
       const near = Vector3.DistanceSquared(eye, at) < range * range;
       if (mesh.isVisible !== near) mesh.isVisible = near;
     }
+    for (const [id, room] of this.rooms) room.approach(distanceToRoom(id, eye));
+    this.updateWindows?.();
   }
 }
 

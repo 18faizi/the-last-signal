@@ -38,14 +38,19 @@ export const SURFACES = {
   floorConcrete: { texture: 'concrete_floor', tile: 2.5, tint: '#d8d4cb', roughness: 0.75 },
   floorDark: { texture: 'concrete_floor_dark', tile: 2.5, tint: '#ffffff', roughness: 0.55 },
   floorTiles: { texture: 'tiles', tile: 1.8, tint: '#b9c2b6', roughness: 0.6 },
-  floorWood: { texture: 'wood_floor', tile: 2.4, tint: '#a8876a', roughness: 0.7 },
-  ceiling: { texture: 'ceiling', tile: 2.5, tint: '#f2f1ec', bump: 0.35 },
+  floorWood: { texture: 'wood_floor', tile: 2.4, tint: '#8d8474' },
+  floorCheck: { texture: 'vinyl_check', tile: 2.4, tint: '#b9b7a6', roughness: 0.7 },
+  floorPaint: { texture: 'floor_paint', tile: 3.2, tint: '#b8c2b4', roughness: 0.8 },
+  floorMosaic: { texture: 'tiles_mosaic', tile: 1.6, tint: '#c4bfb2', roughness: 0.8 },
+  wallTiles: { texture: 'tiles_white', tile: 1.5, tint: '#e2dfd2', roughness: 0.7 },
+  ceilingWhite: { texture: 'paint', tile: 3, tint: '#ece9df' },
+  ceiling: { texture: 'ceiling', tile: 2.5, tint: '#fbfaf6', bump: 0.14 },
   treadPlate: { texture: 'tread_plate', tile: 1.2, tint: '#b9bdbd', metallic: 0.7 },
   steel: { texture: 'steel', tile: 1.6, tint: '#c0c9c6', metallic: 0.35 },
   galvanised: { texture: 'corrugated', tile: 6, tint: '#c8d0d6', metallic: 0.8, bump: 0.2 },
-  snow: { texture: 'snow', tile: 3.4, tint: '#e6eef8', bump: 1.3 },
+  snow: { texture: 'snow', tile: 8.5, tint: '#f2f6fc', bump: 0.8 },
+  snowTrodden: { texture: 'snow_trodden', tile: 6, tint: '#e6ebf2' },
   road: { texture: 'road', tile: 2.8, tint: '#aeb6c2' },
-  rock: { texture: 'rock', tile: 5, tint: '#8f949c', bump: 1.4 },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceId = keyof typeof SURFACES;

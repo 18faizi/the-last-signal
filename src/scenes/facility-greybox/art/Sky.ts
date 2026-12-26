@@ -1,7 +1,6 @@
-import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder';
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -12,32 +11,23 @@ import type { Scene } from '@babylonjs/core/scene';
 
 const RADIUS = 420;
 
-/** Photographed night sky, a moon, and an aurora that rises with the signal. */
+/** Night sky with a moon, mountains, and an aurora that rises with the signal. */
 export class Sky {
   readonly meshes: Mesh[] = [];
   private readonly textures: Texture[] = [];
   private readonly auroras: StandardMaterial[] = [];
-  private readonly curtain: DynamicTexture;
-  private auroraLevel = 0.16;
+  private auroraLevel = 0.3;
 
   constructor(
     private readonly scene: Scene,
     artRoot: string,
     moonDirection: Vector3,
   ) {
-    const dome = CreateSphere(
-      'sky-dome',
-      { diameter: RADIUS * 2, segments: 32, slice: 0.5 },
-      scene,
-    );
-    const photo = new Texture(`${artRoot}sky/night.webp`, scene, { invertY: true });
+    const photo = new Texture(`${artRoot}sky/night.webp`, scene);
     photo.wrapV = Texture.CLAMP_ADDRESSMODE;
-    // The picture covers the upper half of the sphere only.
-    photo.vScale = 2;
-    photo.vOffset = 0;
-    photo.level = 1.35;
     const night = this.glow('sky-dome', photo);
     night.backFaceCulling = false;
+    const dome = this.band('sky-dome', 0, 90, RADIUS);
     dome.material = night;
     this.keep(dome, photo);
 
@@ -48,29 +38,76 @@ export class Sky {
     moon.material = this.glow('sky-moon', face, true);
     this.keep(moon, face);
 
-    const curtain = this.paintAurora();
-    this.curtain = curtain;
-    for (const [index, spread] of [0.9, 1.25].entries()) {
-      const ribbon = this.auroraRibbon(index, spread);
-      const material = this.glow(`sky-aurora-${index}`, curtain, true);
+    // Mountains all round, rendered beforehand by the same moon.
+    const range = new Texture(`${artRoot}sky/mountains.webp`, scene);
+    range.wrapV = Texture.CLAMP_ADDRESSMODE;
+    range.hasAlpha = true;
+    const hills = this.glow('sky-mountains', range);
+    hills.opacityTexture = range;
+    range.level = 0.62;
+    hills.backFaceCulling = false;
+    const strip = this.band('sky-mountains', -4, 26, RADIUS - 60);
+    strip.material = hills;
+
+    for (const name of ['b', 'a', 'c']) {
+      const picture = new Texture(`${artRoot}sky/aurora_${name}.webp`, scene);
+      picture.wrapV = Texture.CLAMP_ADDRESSMODE;
+      const material = this.glow(`sky-aurora-${name}`, picture, true);
       material.backFaceCulling = false;
       this.auroras.push(material);
-      ribbon.material = material;
-      this.keep(ribbon);
+      const curtain = this.band(`sky-aurora-${name}`, 0, 90, RADIUS - 20);
+      curtain.material = material;
+      this.keep(curtain, picture);
     }
-    this.textures.push(curtain);
+    this.keep(strip, range); // last, so that it hides what is behind it
+  }
+
+  /** Part of a sphere between two elevations; the picture starts at +Z. */
+  private band(name: string, low: number, high: number, radius: number): Mesh {
+    const [across, up] = [72, 14];
+    const data = new VertexData();
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let j = 0; j <= up; j++) {
+      const elevation = ((low + ((high - low) * j) / up) * Math.PI) / 180;
+      for (let i = 0; i <= across; i++) {
+        const azimuth = (i / across) * Math.PI * 2;
+        const flat = Math.cos(elevation) * radius;
+        positions.push(
+          Math.sin(azimuth) * flat,
+          Math.sin(elevation) * radius,
+          Math.cos(azimuth) * flat,
+        );
+        uvs.push(i / across, j / up);
+        if (i === across || j === up) continue;
+        const a = j * (across + 1) + i;
+        const b = a + across + 1;
+        indices.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    data.positions = positions;
+    data.uvs = uvs;
+    data.indices = indices;
+    const mesh = new Mesh(name, this.scene);
+    data.applyToMesh(mesh);
+    return mesh;
   }
 
   /** `strength` 0 is a faint shimmer, 1 the full signal display. */
   update(seconds: number, now: number, strength: number): void {
-    const target = 0.1 + strength * 0.75;
+    const target = 0.3 + strength * 0.7;
     this.auroraLevel += (target - this.auroraLevel) * Math.min(1, seconds * 0.6);
     for (const [index, material] of this.auroras.entries()) {
-      const pulse = 0.8 + 0.2 * Math.sin(now * (0.21 + index * 0.13));
-      const level = this.auroraLevel * pulse;
-      material.alpha = Math.min(0.99, level);
+      // The sheets brighten and fade in turn, and slowly slide past each other.
+      const wave = Math.sin(now * (0.043 + index * 0.017) + index * 2.1);
+      const flicker = 0.93 + 0.07 * Math.sin(now * (0.9 + index * 0.37));
+      const calm = index === 1 ? 0.75 + 0.25 * wave : 0.35 + 0.35 * wave;
+      const level = this.auroraLevel * flicker * (calm + (1 - calm) * strength);
+      material.alpha = Math.min(0.99, Math.max(0.001, level));
+      const picture = material.emissiveTexture as Texture;
+      picture.uOffset = 0.012 * Math.sin(now * 0.011 * (index + 1) + index);
     }
-    this.curtain.uOffset = now * 0.0025;
   }
 
   dispose(): void {
@@ -139,51 +176,5 @@ export class Sky {
     ctx.globalAlpha = 1;
     texture.update();
     return texture;
-  }
-
-  private paintAurora(): DynamicTexture {
-    const w = 1024;
-    const h = 256;
-    const texture = new DynamicTexture('aurora', { width: w, height: h }, this.scene, true);
-    const ctx = texture.getContext() as CanvasRenderingContext2D;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = 'lighter';
-    for (let x = 0; x < w; x += 2) {
-      const t = (x / w) * Math.PI * 2;
-      const ray = 0.5 + 0.5 * Math.sin(t * 19 + Math.sin(t * 5) * 2.4);
-      const fold = 0.55 + 0.45 * Math.sin(t * 3 + 0.6);
-      const strength = fold * (0.25 + 0.75 * ray * ray);
-      const reach = h * (0.45 + 0.45 * fold * ray);
-      const g = ctx.createLinearGradient(0, h, 0, h - reach);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(0.1, `rgba(120,255,190,${0.55 * strength})`);
-      g.addColorStop(0.45, `rgba(50,200,150,${0.3 * strength})`);
-      g.addColorStop(1, 'rgba(110,60,170,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, h - reach, 2.5, reach);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    texture.wrapU = Texture.WRAP_ADDRESSMODE;
-    texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-    texture.update();
-    return texture;
-  }
-
-  private auroraRibbon(index: number, spread: number): Mesh {
-    const bottom: Vector3[] = [];
-    const top: Vector3[] = [];
-    const n = 70;
-    for (let i = 0; i <= n; i++) {
-      const f = i / n - 0.5;
-      const angle = f * Math.PI * spread + index * 0.7 + 0.5;
-      const r = 300 + 34 * Math.sin(f * 11 + index * 2);
-      const x = Math.sin(angle) * r;
-      const z = Math.cos(angle) * r;
-      const base = 88 + 22 * Math.sin(f * 7 + index);
-      bottom.push(new Vector3(x, base, z));
-      top.push(new Vector3(x * 0.96, base + 150 + index * 30, z * 0.96));
-    }
-    return CreateRibbon(`sky-aurora-${index}`, { pathArray: [bottom, top] }, this.scene);
   }
 }

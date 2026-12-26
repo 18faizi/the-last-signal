@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chooseGraphicsPreset } from '../../core/engine/graphicsTier';
 import { isHandheld } from '../../core/input/touchDevice';
-import { PLACEMENTS, REPLACEMENTS } from '../../scenes/facility-greybox/art/placements';
+import { PLACEMENTS } from '../../scenes/facility-greybox/art/placements';
 import { SURFACES } from '../../scenes/facility-greybox/art/Surfaces';
 import { groundHeight } from '../../scenes/facility-greybox/art/Terrain';
 import { zoneAt } from '../../scenes/facility-greybox/art/zones';
@@ -50,10 +50,10 @@ describe('terrain', () => {
       expect(Math.abs(groundHeight(x, z))).toBeLessThan(0.2);
     }
   });
-  it('drops below building floors and rises into mountains', () => {
+  it('drops below building floors and rises towards the hills', () => {
     expect(groundHeight(0, 20)).toBeLessThan(-0.2);
     expect(groundHeight(47, 0)).toBeLessThan(-0.2);
-    expect(groundHeight(20, 280)).toBeGreaterThan(10);
+    expect(groundHeight(20, 280)).toBeGreaterThan(6);
   });
 });
 
@@ -66,7 +66,7 @@ describe('rooms and models', () => {
   });
   it('has a file for every placed model and surface', () => {
     const models = [
-      ...REPLACEMENTS.map(([, model]) => model),
+      'light_strip',
       ...Object.values(PLACEMENTS).flatMap((list) => list.map(([model]) => model)),
     ];
     const missing = [

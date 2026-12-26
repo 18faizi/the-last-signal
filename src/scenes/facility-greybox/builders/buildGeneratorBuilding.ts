@@ -15,6 +15,7 @@ import { createReadableDocument } from '../../interaction-test/testTargets/docum
 import { DOOR_DEF_GENERATOR, DOOR_DEF_TUNNEL_MAINTENANCE } from '../facilityDoorDefinitions';
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
 import { buildGeneratorControls } from '../power/buildGeneratorControls';
+import { buildRoomSolids } from '../rooms/roomPlans';
 
 export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene): void {
   const { geo, materials } = ctx;
@@ -85,48 +86,10 @@ export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene):
     openOffsetX: 3,
   });
 
-  // ----- Generator units (decorative blocks) ------------------------------
-  // cz/d chosen so the block's near face (z=4.3) stays clear of the player
-  // capsule's reach (colliderRadius 0.35) from the control vantage line at
-  // z=5.2 — the capsule's collision boundary comes no closer than z≈4.85.
-  // The original cz=4,d=2 (near face z=5) overlapped that boundary by 0.15m;
-  // Havok's character controller continuously depenetrated the capsule out
-  // of the block every physics step, producing a slow forward/upward drift
-  // that (over several real seconds, e.g. during the real starter hold —
-  // see tests/e2e/power.spec.ts) eventually walked the camera out of ray
-  // alignment with the wall controls. Confirmed by sampling live player
-  // position during a held interaction: position and velocity followed a
-  // classic damped depenetration curve, not any player/camera-side motion.
-  for (let i = 0; i < 2; i++) {
-    geo.equipmentSolid(`gen-unit-${i}`, {
-      cx: 44 + i * 4,
-      cy: 1,
-      cz: 3.3,
-      w: 3,
-      h: 2,
-      d: 2,
-    });
-  }
-  // Fuel service area (low tank shape)
-  geo.equipmentSolid('gen-fuel-tank', { cx: 53, cy: 0.75, cz: -4, w: 1.5, h: 1.5, d: 2.5 });
-
-  // Battery bank (south-east)
-  for (let i = 0; i < 3; i++) {
-    geo.equipmentSolid(`gen-battery-${i}`, {
-      cx: 52,
-      cy: 0.6,
-      cz: -5 + i * 1.5,
-      w: 1.5,
-      h: 1.2,
-      d: 1,
-    });
-  }
-
-  // Electrical control panel (annex)
-  geo.equipmentSolid('gen-elec-panel', { cx: 41, cy: 1, cz: 3, w: 0.4, h: 2, d: 3 });
-
-  // Maintenance locker
-  geo.equipmentSolid('gen-maint-locker', { cx: 41, cy: 1, cz: -4, w: 0.6, h: 2, d: 0.8 });
+  // Furniture and machines. The sets' near faces stay clear of the player's
+  // reach (radius 0.35) from the control line at z = 5.2: an overlap there
+  // makes the physics creep the player away from the controls they hold.
+  buildRoomSolids(geo, 'generator');
 
   // ----- Main entrance door -----------------------------------------------
   const genDoor = new DoorController(
@@ -182,12 +145,12 @@ export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene):
     count: 10,
   });
 
-  // ----- Maintenance card pickup (maintenance locker) ---------------------
+  // ----- Maintenance card pickup (beside the locker) ----------------------
   const cardDef = FACILITY_PICKUP_DEFS.find((p) => p.id === 'fg-pickup-maintenance-card');
   if (cardDef !== undefined) {
     const target = createPickup(
       cardDef,
-      new Vector3(41.5, 2.1, -4),
+      new Vector3(40.55, 1.2, -2.95),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,
@@ -220,7 +183,7 @@ export function buildGeneratorBuilding(ctx: FacilitySceneContext, scene: Scene):
   }
 
   // ----- Generator maintenance document -----------------------------------
-  const maintDoc = createReadableDocument(scene, new Vector3(43, 1.1, -5.5), {
+  const maintDoc = createReadableDocument(scene, new Vector3(42.25, 1.1, -5.42), {
     id: 'fg-doc-generator-maint-readable',
     documentId: 'doc-generator-maintenance-sheet',
     label: 'MAINTENANCE RECORD',

@@ -15,6 +15,7 @@ import { createPickup } from '../../../game/pickups/PickupController';
 import { createReadableDocument } from '../../interaction-test/testTargets/documentTargets';
 import { DOOR_DEF_SUPERVISOR } from '../facilityDoorDefinitions';
 import { FACILITY_PICKUP_DEFS } from '../facilityItemDefinitions';
+import { buildRoomSolids } from '../rooms/roomPlans';
 
 export function buildSupervisorOffice(ctx: FacilitySceneContext, scene: Scene): void {
   const { geo, materials } = ctx;
@@ -65,29 +66,7 @@ export function buildSupervisorOffice(ctx: FacilitySceneContext, scene: Scene): 
   geo.floor('sup-floor', { cx: 27, cy: 0, cz: -17, w: 14, d: 10 });
   geo.ceiling('sup-ceil', { cx: 27, cy: 3, cz: -17, w: 14, d: 10 });
 
-  // Window cutout on north wall (view toward control building)
-  geo.wallWithOpening('sup-window', {
-    cx: 27,
-    cy: 1.5,
-    cz: -12,
-    wallW: 14,
-    wallH: 3,
-    wallD: 0.4,
-    openW: 2,
-    openH: 1.2,
-    openOffsetX: 3,
-    color: materials.palette.exterior.diffuseColor,
-  });
-
-  // ----- Furniture -------------------------------------------------------
-  // Supervisor desk (large)
-  geo.equipmentSolid('sup-desk', { cx: 27, cy: 0.45, cz: -15, w: 3, h: 0.9, d: 1.5 });
-  // Filing cabinet
-  geo.equipmentSolid('sup-filing', { cx: 33.3, cy: 0.75, cz: -21, w: 0.7, h: 1.5, d: 0.6 });
-  // Wall safe placeholder (mounted on east wall)
-  geo.equipment('sup-safe', { cx: 33.7, cy: 1.5, cz: -15, w: 0.2, h: 0.6, d: 0.5 });
-  // Chair
-  geo.equipment('sup-chair', { cx: 27, cy: 0.25, cz: -16, w: 0.6, h: 0.5, d: 0.6 });
+  buildRoomSolids(geo, 'office');
 
   // ----- Supervisor door -------------------------------------------------
   const supDoor = new DoorController(
@@ -106,7 +85,7 @@ export function buildSupervisorOffice(ctx: FacilitySceneContext, scene: Scene): 
   if (antennaDef !== undefined) {
     const target = createPickup(
       antennaDef,
-      new Vector3(26, 1.1, -14.5),
+      new Vector3(26, 0.96, -14.5),
       scene,
       ctx.inventory,
       ctx.interactionRegistry,
@@ -115,7 +94,7 @@ export function buildSupervisorOffice(ctx: FacilitySceneContext, scene: Scene): 
   }
 
   // ----- Antenna access memo document ------------------------------------
-  const memoDoc = createReadableDocument(scene, new Vector3(28, 1.1, -14.5), {
+  const memoDoc = createReadableDocument(scene, new Vector3(28, 0.96, -14.5), {
     id: 'fg-doc-antenna-memo-readable',
     documentId: 'doc-antenna-access-memo',
     label: 'ROOFTOP ACCESS MEMO',
