@@ -1,5 +1,6 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
@@ -12,7 +13,7 @@ import type { GraphicsTier } from '../../../core/engine/graphicsTier';
 import { SHADOWLESS, type LightZone } from './StationLights';
 import { fromIce, ICE_BASINS, ICE_LEVEL, snowNoise } from './Terrain';
 
-const CELL = 0.16;
+const CELL = 0.11;
 const TILE = 4.2;
 
 /** Meltwater that froze again in the dips of the yard, and mirrors it. */
@@ -60,10 +61,18 @@ export class Ice {
       material.maxSimultaneousLights = tier.maxLightsPerSurface;
     } else {
       material.diffuseTexture = colour;
-      material.diffuseColor = new Color3(0.95, 0.8, 0.78);
+      material.diffuseColor = new Color3(0.93, 0.83, 0.78); // the moon is blue enough
       material.specularColor = new Color3(0.9, 0.95, 1);
       material.specularPower = 220;
-      // No mirror on a phone: it would draw the station a second time.
+      // No mirror on a phone: it would draw the station a second time. The night
+      // sky lies on the ice where one looks along it.
+      const sky = new FresnelParameters();
+      sky.leftColor = new Color3(0.1, 0.15, 0.19);
+      sky.rightColor = new Color3(0.008, 0.014, 0.02);
+      sky.bias = 0.02;
+      sky.power = 2.2;
+      material.emissiveColor = Color3.White();
+      material.emissiveFresnelParameters = sky;
       material.bumpTexture = bumps;
       bumps.level = 0.6;
       material.maxSimultaneousLights = tier.maxLightsPerSurface;
@@ -110,12 +119,14 @@ function sheet(scene: Scene, name: string, [cx, cz, rx, rz]: (typeof ICE_BASINS)
       const [x, z] = [cx - w + (2 * w * i) / nx, cz - d + (2 * d * j) / nz];
       // The shore: where snow lies on the ice, ragged close to.
       const edge = fromIce(x, z) + (snowNoise(x * 7.3, z * 7.3) - 0.5) * 0.12;
-      const inside = Math.min(1, Math.max(0, (1.08 - edge) / 0.3));
+      const inside = Math.min(1, Math.max(0, (1.06 - edge) / 0.11));
+      // White frost has grown in from the shore.
+      const frost = 1 + 1.7 * Math.min(1, Math.max(0, (edge - 0.72) / 0.3)) ** 2;
       p?.push(x, ICE_LEVEL, z);
       n?.push(0, 1, 0);
       t?.push(1, 0, 0, -1);
       uv?.push(x / TILE, z / TILE);
-      c?.push(1, 1, 1, inside);
+      c?.push(frost, frost, frost, inside);
     }
   }
   for (let i = 0; i < nx; i++) {

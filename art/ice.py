@@ -2,8 +2,8 @@
 
     python art/ice.py public/art/surfaces
 
-Black ice with air frozen into it, cracks that branch, and snow dust that the
-wind has combed along one direction. Everything repeats without a seam.
+Grey-blue ice with air frozen into it, cracks that branch, and patches of snow
+that stuck to it. Everything repeats without a seam.
 """
 import sys
 import numpy as np
@@ -58,10 +58,10 @@ for _ in range(900):
     d = np.hypot(gx, gy)
     bubbles[np.ix_(ay, ax)] = np.maximum(bubbles[np.ix_(ay, ax)], np.clip(1.2 - np.abs(d - r) / 0.8, 0, 1) * 0.6)
 
-# Dust in long thin tails, thick where it caught on something.
-dust = noise(70, 7, seed=30) * 0.55 + noise(22, 3, seed=31) * 0.3 + noise(3, 1.4, seed=32) * 0.15
-where = noise(120, 60, seed=33)
-dust = step(0.50, 0.90, dust * 0.72 + where * 0.4)
+# Snow stuck in patches, a little longer the way the wind blew.
+dust = noise(44, 30, seed=30) * 0.52 + noise(13, 9, seed=31) * 0.33 + noise(3, 2.4, seed=32) * 0.15
+where = noise(110, 90, seed=33)
+dust = step(0.60, 0.80, dust * 0.72 + where * 0.4)
 dust *= 0.55 + 0.45 * noise(1.2, seed=34)
 
 height = noise(52, seed=50) * 1.4 + noise(15, seed=51) * 0.32 + dust * 0.5 + noise(1.1, seed=52) * dust * 0.16 - line * 0.24
@@ -71,11 +71,11 @@ l = np.sqrt(gx**2 + gy**2 + 1)
 normal = np.stack([-gx / l, gy / l, 1 / l], -1) * 0.5 + 0.5
 
 mix = lambda a, b, t: a + (b - a) * t[..., None]
-c = np.ones((N, N, 3)) * (np.array([38, 56, 68]) / 255)
-c = mix(c, np.array([92, 122, 138]) / 255, np.clip(air * 0.9 + sheet, 0, 1))
+c = np.ones((N, N, 3)) * (np.array([58, 82, 97]) / 255)
+c = mix(c, np.array([112, 142, 158]) / 255, np.clip(air * 0.9 + sheet, 0, 1))
 c = mix(c, np.array([150, 172, 184]) / 255, np.clip(line * 0.8 + bubbles * 0.45, 0, 1))
 c = mix(c, np.array([196, 206, 218]) / 255, dust)
-rough = 0.05 + 0.07 * noise(24, seed=60) + 0.18 * line + 0.62 * dust + 0.05 * air
+rough = 0.08 + 0.07 * noise(24, seed=60) + 0.18 * line + 0.62 * dust + 0.05 * air
 arm = np.stack([np.ones((N, N)), np.clip(rough, 0, 1), np.zeros((N, N))], -1)
 
 for name, im, q in (("diff", c, 84), ("nor", normal, 88), ("arm", arm, 82)):

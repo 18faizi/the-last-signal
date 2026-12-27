@@ -1,3 +1,4 @@
+import { mouseCaptured } from '../core/input/mouseCapture';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { AssetManager } from '../core/assets/AssetManager';
 import { ASSET_MANIFEST } from '../core/assets/AssetManifest';
@@ -279,7 +280,7 @@ export class GameApplication {
       physicsStatus: appState.physicsStatus,
       meshCount: scene?.meshes.length ?? 0,
       activeCameraName: scene?.activeCamera?.name ?? 'none',
-      pointerLocked: document.pointerLockElement !== null,
+      pointerLocked: mouseCaptured(),
       pressedKeys: snapshotKeys,
       buildMode: this.context.environment.mode,
       extra: this.sceneManager?.currentHandle?.getDebugFields?.() ?? [],

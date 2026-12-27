@@ -129,7 +129,7 @@ export class LightShafts {
     // The haze drifts down and across, slowly.
     this.haze.uOffset = now * (0.006 + 0.03 * storm);
     const strength =
-      this.gain * (0.75 + 1.2 * Math.min(1, storm * 1.3) + (snowNoise(now * 0.5, 4) - 0.5) * 0.1);
+      this.gain * (0.36 + 1.55 * Math.min(1, storm * 1.3) + (snowNoise(now * 0.5, 4) - 0.5) * 0.1);
     this.material.emissiveFresnelParameters?.rightColor.set(strength, strength, strength);
   }
 

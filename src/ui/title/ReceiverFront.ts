@@ -66,7 +66,7 @@ export class ReceiverFront {
     knob.className = 'rx-knob';
     this.pointer.className = 'rx-pointer';
     knob.append(this.pointer);
-    element.append(glass, this.needle, this.eye, knob);
+    element.append(this.needle, glass, this.eye, knob);
     this.bindGlass();
     this.bindKnob(knob);
     this.frame = requestAnimationFrame(this.tick);
@@ -113,10 +113,16 @@ export class ReceiverFront {
     this.tune(first);
   }
 
+  relabel(id: string, label: string): void {
+    const button = this.buttons.get(id);
+    if (button !== undefined) button.textContent = label;
+  }
+
   tune(id: string): void {
     const station = this.stations.find((s) => s.id === id);
     if (station === undefined) return;
     this.target = station.at;
+    this.glass.style.setProperty('--row', String(this.stations.indexOf(station)));
     if (id === this.tuned) return;
     this.tuned = id;
     for (const [key, button] of this.buttons) button.classList.toggle('tuned', key === id);
@@ -217,20 +223,28 @@ export class ReceiverFront {
   private bindGlass(): void {
     const { glass } = this;
     const { signal } = this.gone;
-    let from = 0;
+    let from: readonly [number, number] = [0, 0];
     let pressed = false;
     glass.addEventListener('pointerdown', (event) => {
       if (this.stations.length === 0) return;
       pressed = true;
-      from = event.clientX;
+      from = [event.clientX, event.clientY];
       this.moved = 0;
     });
     const move = (event: PointerEvent): void => {
       if (!pressed) return;
-      this.moved = Math.max(this.moved, Math.abs(event.clientX - from));
-      if (this.moved <= 10) return;
-      this.held = 'glass';
       const box = glass.getBoundingClientRect();
+      const listed = box.height > box.width * 0.35; // held upright, one row each
+      const way = listed ? event.clientY - from[1] : event.clientX - from[0];
+      this.moved = Math.max(this.moved, Math.abs(way));
+      if (this.moved <= 10) return;
+      if (listed) {
+        const row = Math.floor(((event.clientY - box.y) / box.height) * this.stations.length);
+        const station = this.stations[row];
+        if (station !== undefined) this.tune(station.id);
+        return;
+      }
+      this.held = 'glass';
       this.moveTo((event.clientX - box.x) / box.width);
     };
     const up = (): void => {

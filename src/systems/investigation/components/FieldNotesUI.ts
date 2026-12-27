@@ -6,6 +6,7 @@
  * archived documents with page flipping/redactions, and active investigation directives.
  */
 
+import { releaseMouse } from '../../../core/input/mouseCapture';
 import { controlLabel } from '../../../core/input/touchDevice';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import type { FirstPersonController } from '../../../game/player/FirstPersonController';
@@ -192,9 +193,7 @@ export class FieldNotesUI implements Disposable {
     this.isOpenState = true;
     this.lockToken = this.player.acquireInputLock('document');
     this.player.setPointerLockPromptSuppressed(true);
-    if (document.pointerLockElement !== null) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
 
     this.root.hidden = false;
     this.root.style.pointerEvents = 'auto';

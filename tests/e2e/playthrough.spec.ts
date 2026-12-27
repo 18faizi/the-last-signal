@@ -49,7 +49,8 @@ test('the game can be played from the first frame to an ending', async ({ game }
     await game.walkTo(0, 17.6);
     await game.walkTo(0.4, 14);
     await game.walkTo(0.4, 10);
-    await game.walkTo(36, -9);
+    await game.walkTo(36.4, 0); // round the snow carrier
+    await game.walkTo(36.4, -9);
     await game.walkTo(43.5, -7.8);
     await game.openDoor('fg-door-generator', 43.5, -6);
     await game.walkTo(43.5, -4);

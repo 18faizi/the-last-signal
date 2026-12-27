@@ -70,6 +70,8 @@ export class StartMenu {
     this.receiver = new ReceiverFront({
       onTune: (id) => {
         this.warned = false;
+        this.note.classList.remove('menu-warning');
+        this.receiver.relabel('new', 'New game');
         this.say(this.notes[id] ?? '');
       },
       onPick: (id) => this.pick(id),
@@ -235,6 +237,8 @@ export class StartMenu {
         if (this.saved !== null && !this.warned) {
           this.warned = true;
           this.say('This replaces your saved game. Press again to start over.');
+          this.note.classList.add('menu-warning');
+          this.receiver.relabel('new', 'Start over');
           return;
         }
         void this.begin();

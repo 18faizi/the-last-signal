@@ -9,6 +9,7 @@
  * Zone triggers use AABB polling on onBeforeRenderObservable (not Havok).
  * No per-frame Zustand writes — all progression state lives in FacilityRuntimeState.
  */
+import { releaseMouse } from '../../core/input/mouseCapture';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import type { Ray } from '@babylonjs/core/Culling/ray';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -1019,9 +1020,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
       if (!interaction.enterSceneMode('final-decision')) return false;
       decisionInputLock = controller.acquireInputLock('final-decision');
       controller.setPointerLockPromptSuppressed(true);
-      if (document.pointerLockElement !== null) {
-        document.exitPointerLock();
-      }
+      releaseMouse();
       objectiveHUDView.setModalSuppressed(true);
       narrativeRegistry.unlockFact('FinalTerminalAccessed');
       hintController.notifyProgress();
@@ -1375,7 +1374,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
     const holdStill = (): void => {
       titleLock ??= controller.acquireInputLock('menu');
       controller.setPointerLockPromptSuppressed(true);
-      if (document.pointerLockElement !== null) document.exitPointerLock();
+      releaseMouse();
     };
     const openPause = (): void => {
       if (menu === null || menu.isOpen) return;

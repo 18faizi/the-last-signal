@@ -1,3 +1,4 @@
+import { mouseCaptured } from './mouseCapture';
 import type { Disposable } from '../../app/lifecycle/Disposable';
 import { DisposableBag } from '../../app/lifecycle/Disposable';
 import {
@@ -139,7 +140,7 @@ export class InputManager implements Disposable {
       // movementX/Y are only reliable under an active pointer lock (gameplay).
       // When no lock is held (inspection, UI overlays, CI bypass mode) fall back
       // to clientX/Y position deltas so overlay mouse-drag interaction works.
-      if (document.pointerLockElement !== null) {
+      if (mouseCaptured()) {
         this.accumulatedDeltaX += event.movementX;
         this.accumulatedDeltaY += event.movementY;
       } else {

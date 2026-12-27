@@ -7,6 +7,7 @@
  * the view itself, so escape/click handlers never re-enter. Implements
  * InteractionSystem's ReceiverPanelControls contract.
  */
+import { releaseMouse } from '../../../core/input/mouseCapture';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import type { ReceiverController } from '../../receiver/ReceiverController';
 import type { ReceiverPanelView } from '../../../ui/signal/ReceiverPanelView';
@@ -35,9 +36,7 @@ export class ReceiverPanelSession implements ReceiverPanelControls, Disposable {
     this.onClosed = onClosed;
     this.lockToken = this.player.acquireInputLock('receiver');
     this.player.setPointerLockPromptSuppressed(true);
-    if (document.pointerLockElement !== null) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
     this.view.open(() => this.close());
     return true;
   }

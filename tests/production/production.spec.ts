@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { withoutDesktopFeatures } from '../e2e/support/iphone';
 
 const station = (page: Page, id: string) => page.locator(`.rx-station[data-id=${id}]`);
 
@@ -79,6 +80,8 @@ test.describe('on a phone', () => {
     hasTouch,
     viewport: { width: 734, height: 300 },
   });
+
+  test.beforeEach(({ page }) => withoutDesktopFeatures(page));
 
   test('a tap starts the game and the thumb stick reaches the gate', async ({ page }) => {
     test.setTimeout(120_000);

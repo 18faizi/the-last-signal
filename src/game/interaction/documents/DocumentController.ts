@@ -1,3 +1,4 @@
+import { releaseMouse } from '../../../core/input/mouseCapture';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import { GameError } from '../../../core/errors/GameError';
 import type { ErrorReporter } from '../../../core/errors/ErrorReporter';
@@ -63,9 +64,7 @@ export class DocumentController implements Disposable {
     this.onClosed = onClosed;
     this.lockToken = this.player.acquireInputLock('document');
     this.player.setPointerLockPromptSuppressed(true);
-    if (document.pointerLockElement !== null) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
     this.view.open(definition, () => this.close());
     for (const listener of this.openListeners) {
       try {

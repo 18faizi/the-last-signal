@@ -81,10 +81,21 @@ const TRAILS: ReadonlyArray<readonly [Line, number]> = [
   ],
 ];
 
-/** Wheel tracks: where the middle of the vehicle went, and how fresh. */
-const DRIVES: ReadonlyArray<readonly [Line, number]> = [
-  [
-    [
+interface Drive {
+  /** Where the middle of the vehicle went. */
+  readonly line: Line;
+  /** How fresh the tracks are, 0 to 1. */
+  readonly depth: number;
+  /** Middle of the vehicle to the middle of a track, and the track's width. */
+  readonly gauge: number;
+  readonly width: number;
+  /** The vehicle still stands at the end, so the snow there is still broken. */
+  readonly parked?: true;
+}
+
+const DRIVES: readonly Drive[] = [
+  {
+    line: [
       [-92, 1],
       [-80, 0.4],
       [-70, 0.3],
@@ -94,10 +105,27 @@ const DRIVES: ReadonlyArray<readonly [Line, number]> = [
       [-54.6, 7.45],
       [-50.6, 7.5],
     ],
-    0.95,
-  ],
-  [
-    [
+    depth: 0.95,
+    gauge: 0.86,
+    width: 0.42,
+    parked: true,
+  },
+  {
+    line: [
+      [21, 1.6],
+      [27, 1.5],
+      [30.6, -0.4],
+      [32.2, -4.2],
+      [33.3, -7.6],
+      [33.9, -9.4],
+    ],
+    depth: 0.95,
+    gauge: 0.7,
+    width: 0.62,
+    parked: true,
+  },
+  {
+    line: [
       [-92, -1.2],
       [-70, -0.9],
       [-50, -0.5],
@@ -108,10 +136,11 @@ const DRIVES: ReadonlyArray<readonly [Line, number]> = [
       [22, 0.3],
       [37, 0.8],
     ],
-    0.6,
-  ],
+    depth: 0.6,
+    gauge: 0.86,
+    width: 0.42,
+  },
 ];
-const GAUGE = 0.86;
 const WIDTH = 0.42;
 const REPEAT = 0.72;
 const STEP = 0.45;
@@ -172,17 +201,21 @@ export function layOldTracks(
   const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
-  for (const [index, [line, depth]] of DRIVES.entries()) {
+  for (const [index, { line, depth, gauge, width, parked }] of DRIVES.entries()) {
+    const way = [...walkAlong(rounded(line), STEP)];
+    const end = way.at(-1)?.along ?? 0;
     for (const side of [-1, 1]) {
       let previous = -1;
-      for (const { x, z, yaw, along } of walkAlong(rounded(line), STEP)) {
+      for (const { x, z, yaw, along } of way) {
         const [rx, rz] = [Math.cos(yaw), -Math.sin(yaw)];
         const start = positions.length / 3;
         // The wind has filled in long stretches; the far end fades away.
         const wind = snowNoise(along * 0.11 + index * 9, side * 0.35 + 5);
-        const left = depth * Math.min(1, along / 14) * Math.min(1, Math.max(0, (wind - 0.24) * 3));
+        const open = Math.min(1, Math.max(0, (wind - 0.24) * 3));
+        const fresh = parked === true ? Math.min(1, Math.max(0, 1 - (end - along - 5) / 6)) : 0;
+        const left = depth * Math.min(1, along / 14) * Math.max(open, fresh);
         for (let k = 0; k <= CELLS; k++) {
-          const off = side * GAUGE + (k / CELLS - 0.5) * WIDTH;
+          const off = side * gauge + (k / CELLS - 0.5) * width;
           const [px, pz] = [x + rx * off, z + rz * off];
           positions.push(px, snow(px, pz) + 0.005, pz);
           normals.push(0, 1, 0);

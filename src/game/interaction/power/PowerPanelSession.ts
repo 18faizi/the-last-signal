@@ -8,6 +8,7 @@
  * inside the view itself, so escape/click handlers never re-enter.
  * Implements InteractionSystem's PowerPanelControls contract.
  */
+import { releaseMouse } from '../../../core/input/mouseCapture';
 import type { Disposable } from '../../../app/lifecycle/Disposable';
 import type { DistributionPanelController } from '../../electrical/DistributionPanelController';
 import type { DistributionPanelView } from '../../../ui/power/DistributionPanelView';
@@ -37,9 +38,7 @@ export class PowerPanelSession implements PowerPanelControls, Disposable {
     this.panelController.openPanel();
     this.lockToken = this.player.acquireInputLock('power-panel');
     this.player.setPointerLockPromptSuppressed(true);
-    if (document.pointerLockElement !== null) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
     this.view.open(() => this.close());
     return true;
   }

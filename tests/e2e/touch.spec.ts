@@ -1,6 +1,14 @@
 import { devices, type CDPSession, type Locator, type Page } from '@playwright/test';
-import { expect, test } from './support/fixtures';
+import { expect, test as base } from './support/fixtures';
+import { withoutDesktopFeatures } from './support/iphone';
 import type { Game } from './support/game';
+
+const test = base.extend({
+  page: async ({ page }, use) => {
+    await withoutDesktopFeatures(page);
+    await use(page);
+  },
+});
 
 const { userAgent, isMobile, hasTouch } = devices['iPhone 15 landscape'];
 test.use({

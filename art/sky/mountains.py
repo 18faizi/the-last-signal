@@ -302,4 +302,7 @@ if __name__ == "__main__":
     srgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(np.maximum(rgb, 1e-9), 1 / 2.4) - 0.055)
     img = np.concatenate([np.clip(srgb, 0, 1), np.clip(a, 0, 1)], -1)
     img = img * 255 + np.random.default_rng(1).random(img.shape) - 0.5
+    # Miles of cold air lie before them.
+    air = np.array([58, 74, 99])
+    img[..., :3] = air + (img[..., :3] - air) * 0.55
     Image.fromarray(np.clip(img + 0.5, 0, 255).astype(np.uint8), "RGBA").save(f"{out}/mountains.png")

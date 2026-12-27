@@ -100,6 +100,16 @@
   color: #d9d2bd;
 }
 
+.menu-note.menu-warning {
+  z-index: 1;
+  padding: 0.7em 1em 0.55em;
+  margin: -0.5em 0 0 -0.6em;
+  color: #26231c;
+  background: linear-gradient(105deg, #d9cfb4, #c6ba9a);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 60%);
+  rotate: -0.8deg;
+}
+
 .menu-shade {
   position: absolute;
   inset: 0;
@@ -565,18 +575,13 @@
 /* ----- Phones, held sideways ----- */
 
 @media (max-height: 520px) {
-  #loading-root,
-  #start-menu {
-    --rx-h: calc(var(--rx-w) / 5);
-  }
-
   .rx-station {
-    font-size: clamp(14px, 17cqh, 24px);
+    font-size: clamp(14px, 19cqh, 26px);
     padding: 0 0.4em;
   }
 
   .rx-glass:has(.rx-station:nth-of-type(5)) .rx-station {
-    font-size: clamp(13px, 14cqh, 20px);
+    font-size: clamp(13px, 16cqh, 21px);
   }
 
   .menu-sheet .menu-words {
@@ -587,8 +592,9 @@
     left: 0;
     right: 0;
     margin: 0 auto;
-    bottom: calc(var(--rx-h) + 6px);
-    max-height: calc(100% - var(--rx-h) - 12px);
+    z-index: 2; /* over the receiver: there is no room above it */
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-height: calc(100% - 16px);
   }
 
   .panel-sheet {
@@ -636,31 +642,74 @@
     transform: translateX(-11.5%);
   }
 
-  .rx-glass {
-    width: calc(100vw - 20px);
+  /* The end of the front with the eye and the knob; its dial goes on above. */
+  #start-menu {
+    --rx-w: 252vw;
+  }
+
+  #start-menu .rx {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  #start-menu .rx-needle {
+    display: none;
+  }
+
+  #start-menu .rx-glass {
+    --step: 52px;
+    left: auto;
+    right: 0;
     top: auto;
-    left: 11.5%;
-    margin-left: 10px;
-    bottom: 100%;
+    bottom: calc(100% - 1px);
+    width: 100vw;
     height: auto;
     display: flex;
     flex-direction: column;
-    padding-bottom: 14px;
+    padding: 9px 0;
+    border: solid #1d2523;
+    border-width: 13px 14px 12px;
+    border-radius: 9px 9px 0 0;
+    background:
+      repeating-linear-gradient(
+          to bottom,
+          rgb(230 190 120 / 65%) 0 1px,
+          transparent 1px calc(var(--step) / 4)
+        )
+        18px 9px / 13px calc(100% - 18px) no-repeat,
+      linear-gradient(rgb(230 190 120 / 55%), rgb(230 190 120 / 55%)) 18px 9px / 1px
+        calc(100% - 18px) no-repeat,
+      radial-gradient(60% 34% at 50% 0, rgb(255 176 88 / 38%), transparent),
+      radial-gradient(70% 40% at 50% 100%, rgb(255 160 70 / 24%), transparent),
+      linear-gradient(#3a2411, #22150b 45%, #1a1009);
+    box-shadow:
+      0 -1px 0 #4b5a55,
+      inset 0 0 0 2px #0a0c0b,
+      inset 0 7px 14px rgb(0 0 0 / 65%);
   }
 
-  /* The stations stand on the snow there: some dark behind them. */
-  .rx-glass::before {
+  #start-menu .rx-glass::after {
     content: '';
     position: absolute;
-    inset: -40px -10px 0;
-    z-index: -1;
-    background: linear-gradient(to top, rgb(4 8 12 / 86%), rgb(4 8 12 / 62%) 70%, transparent);
+    left: 10px;
+    top: calc(9px + var(--step) * (var(--row, 0) + 0.5));
+    width: 40px;
+    height: 3px;
+    margin-top: -1.5px;
+    background: linear-gradient(#8f2010, #ff5a35 45%, #7d1a0c);
+    box-shadow:
+      0 3px 4px rgb(0 0 0 / 60%),
+      0 0 9px rgb(255 90 40 / 50%);
+    transition: top 0.38s cubic-bezier(0.3, 1.35, 0.5, 1);
+    pointer-events: none;
   }
 
-  .rx-station {
+  #start-menu .rx-station {
     position: static;
     transform: none;
-    height: 50px;
+    height: var(--step);
+    padding-left: 62px;
     font-size: 27px;
   }
 
@@ -674,7 +723,11 @@
     margin: 0 auto;
   }
 
-  .menu-sheet :is(.menu-words, .rx-glass) {
+  .menu-sheet .menu-words {
+    visibility: hidden;
+  }
+
+  #start-menu.menu-sheet .rx-glass {
     visibility: hidden;
   }
 }
