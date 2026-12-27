@@ -159,12 +159,14 @@ test('a new game shows the first objective, and [Q] toggles it', async ({ game }
   expect((await game.flow()).chapter).toBe('Arrival');
   expect(await game.activeObjective()).toBe('obj-reach-gate');
   const hud = game.page.locator('#objective-hud');
-  await expect(hud).toBeVisible();
   await expect(hud).toContainText('Reach the Station Perimeter');
+  await expect(hud).toBeHidden({ timeout: 20_000 }); // it goes by itself
+  await game.page.keyboard.press('KeyQ');
+  await expect(hud).toBeVisible();
+  await game.page.waitForTimeout(6_500);
+  await expect(hud).toBeVisible(); // called up, it stays
   await game.page.keyboard.press('KeyQ');
   await expect(hud).toBeHidden();
-  await game.page.keyboard.press('KeyQ');
-  await expect(hud).toBeVisible();
 });
 
 test('hints follow the active objective and start silent', async ({ game }) => {

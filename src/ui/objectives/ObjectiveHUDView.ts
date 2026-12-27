@@ -149,6 +149,8 @@ export class ObjectiveHUDView {
   }
 
   public toggleManual(): void {
+    // What the player called up stays until they put it away.
+    window.clearTimeout(this.autoHideTimeout);
     this.isUserToggled = !this.isUserToggled;
     this.applyVisibility();
   }

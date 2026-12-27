@@ -1443,6 +1443,7 @@ export const facilityGreyboxSceneDefinition: SceneDefinition = {
           if (titleLock !== null) controller.releaseInputLock(titleLock);
           titleLock = null;
           controller.setPointerLockPromptSuppressed(false);
+          objectiveHUDView.flashReveal();
         },
       });
       openTitle();

@@ -19,6 +19,7 @@ test('the production build starts a new game and exposes no test surface', async
   await page.waitForTimeout(700);
   await page.keyboard.press('Space'); // the typed lines can be skipped
   await expect(menu).toBeHidden({ timeout: 12_000 });
+  await expect(page.locator('#objective-hud')).toBeVisible(); // not spent behind the curtain
   await expect(page.locator('#objective-hud')).toContainText('Reach the Station Perimeter');
 
   // Neither the test bridge nor any of its save/ending helpers ship.
